@@ -1,0 +1,7 @@
+-- LuaCov: the coverage of the new solver only (checked by tools/check_solver.lua), written outside
+-- the sources, mounted read-only (tools/test.sh).
+return {
+  statsfile = "/tmp/luacov.stats.out",
+  reportfile = "/tmp/luacov.report.out",
+  include = { "^Solver/" },
+}

@@ -1,0 +1,5 @@
+-- busted (run by tests/run.sh): every *_spec.lua under tests/, with the coverage measured by LuaCov.
+-- The former tests/test_*.lua keep their own checker.
+return {
+  default = { ROOT = { "tests" }, pattern = "_spec", coverage = true },
+}

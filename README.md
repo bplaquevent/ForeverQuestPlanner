@@ -141,6 +141,10 @@ The Roadbook solver (`Solver.lua`) is plain Lua: it also runs outside the game, 
    made before version 2.58.134 hold them).
 4. `--save <name>` keeps the problem as a test case in `tools/cases/`; `tools/cases/synthetic.lua` is a small one.
 
+## Tests
+
+`tools/test.sh` (Docker needed) runs every check and test in a fixed environment (`tools/docker/Dockerfile`: Debian, Lua 5.1, busted, LuaCov).
+
 ## Localization
 
 All texts are in English in the code. Translations live in `Locales/`:
