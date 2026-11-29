@@ -121,20 +121,20 @@ local function RenderXP()
   local query = State.xpQuery
   local searching = #query > 0
 
-  -- Saved Roadbook: it changes with the list (and when it is adapted), or with "Adapt".
+  -- Saved Roadbook: it changes with the list (and when it is adapted).
   local fz = Geo.Frozen()
 
   local qItems = {}
   -- No Roadbook: how to make one (and why the last computation failed).
   if not fz and not searching then
     if State.lastPlanError then qItems[#qItems + 1] = { text = Color(K.DESC.bad, State.lastPlanError) } end
-    qItems[#qItems + 1] = { text = Color("ffd100", L["No Roadbook. Fill the list with the \"Add\" button (or \"Add all\" on a category) of the Around me, Quest log and Available tabs, and/or let \"Adapt\" fill it: for a play session (the most XP within that time) or a level (reached the fastest), the list is completed or trimmed. The Roadbook is computed at each change of the list: it does every quest of the list in the least time, and the Objective button follows it."]) }
+    qItems[#qItems + 1] = { text = Color("ffd100", L["No Roadbook. Fill the list with the \"Add\" button (or \"Add all\" on a category) of the Around me, Quest log and Available tabs. The Roadbook is computed at each change of the list: it does every quest of the list in the least time, and the Objective button follows it."]) }
   end
   local before = #qItems
   local shown, total = Geo.RoadbookQuestItems(qItems, fz, query)
   if #qItems == before and (searching or fz) then
     qItems[#qItems + 1] = { text = searching and L["No quest matches the search."]
-      or L["The list is empty: add quests with the \"Add\" button of the other tabs, or choose a session or a level."] }
+      or L["The list is empty: add quests with the \"Add\" button of the other tabs."] }
   end
   if fz and #fz.route <= 1 and not searching then qItems[#qItems + 1] = { text = L["No usable quest found around you."] } end
   -- Search active: "shown / total" so that a filtered list is not taken for a short one.
@@ -156,7 +156,7 @@ local STATE_DEFS = {
   { key = "custom", label = L["Roadbook list"], icon = function() return ICON.custom end },
 }
 
--- Filter box, under the search box (same frame as the goal box of the automatic Roadbook): one row
+-- Filter box, under the search box (same frame as the options box of the Roadbook tab): one row
 -- per kind of filter, the list starts below it.
 K.FILTER_BOX_TOP, K.FILTER_ROW_H = -96, 26
 local function FilterBox(panel)

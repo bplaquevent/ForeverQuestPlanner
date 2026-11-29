@@ -94,14 +94,10 @@ function Geo.StepDetailLines(st)
     if task.levelWarn and task.reqLevel then
       add(D.warn, string.format(L["level %d required: not reached by this route"], task.reqLevel))
     end
-    if task.dep then add(D.chain, string.format(L["follow-up of \"%s\""], task.dep.title or "?")) end
   end
   if st.kind == "obj" and st.spot then
     add(st.spots and st.spots > 1 and D.warn or D.meta, string.format(L["spot of %d monsters"], st.spot.n) ..
       (st.spots and st.spots > 1 and L[", the most efficient (travel + density)"] or ""))
-  end
-  if st.kind == "turnin" then
-    if task.quick then add(D.good, L["ready to turn in"]) end
   end
   if task.id and task.stops and st == task.stops[1] then
     if task.warn then add(D.bad, task.warn) end

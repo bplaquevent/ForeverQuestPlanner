@@ -5,9 +5,9 @@ local ADDON_NAME, ns = ...
 local AreaName, DBXP, EVENT_SORTS, GiverText, HasBit = ns.AreaName, ns.DBXP, ns.EVENT_SORTS, ns.GiverText, ns.HasBit
 local IsClassMeta, IsCompleted, IsInLog, IsProfMeta, K, L = ns.IsClassMeta, ns.IsCompleted, ns.IsInLog, ns.IsProfMeta, ns.K, ns.L
 local NextQuests, PlayerBits, PlayerSkills, QDB, QGet = ns.NextQuests, ns.PlayerBits, ns.PlayerSkills, ns.QDB, ns.QGet
-local QuestMeta, QuestPrereqs, State, TrivialRange, AllIds = ns.QuestMeta, ns.QuestPrereqs, ns.State, ns.TrivialRange, ns.AllIds
-local PlayerFaction, QuestAllowed, Print, SkillName = ns.PlayerFaction, ns.QuestAllowed, ns.Print, ns.SkillName
-local IdKind, RequestQuestTags, TagProgress = ns.IdKind, ns.RequestQuestTags, ns.TagProgress
+local QuestMeta, QuestPrereqs, TrivialRange, AllIds = ns.QuestMeta, ns.QuestPrereqs, ns.TrivialRange, ns.AllIds
+local PlayerFaction, QuestAllowed, SkillName = ns.PlayerFaction, ns.QuestAllowed, ns.SkillName
+local IdKind, RequestQuestTags = ns.IdKind, ns.RequestQuestTags
 local Guard = ns.Guard
 
 ---------------------------------------------------------------------------
@@ -21,15 +21,6 @@ local function MarkScanDirty()
   scan.error = nil -- the quests changed: a scan that failed is tried again
 end
 
--- Levels above yours scanned for the Roadbook: a few by default, up to the target level with a
--- "reach level" goal (the Roadbook takes quests on as the expected level rises).
-local function ScanLookahead()
-  local g = State.xpGoal
-  local plevel = UnitLevel("player")
-  if g and g.kind == "level" and g.value - plevel > K.LOOKAHEAD_LEVELS then return g.value - plevel end
-  return K.LOOKAHEAD_LEVELS
-end
-
 local function BuildScanContext()
   local classBit, raceBit = PlayerBits()
   local skills, _, skillsKnown = PlayerSkills()
@@ -40,7 +31,7 @@ local function BuildScanContext()
     raceBit = raceBit,
     skills = skills,
     skillsKnown = skillsKnown,
-    lookahead = ScanLookahead(),
+    lookahead = K.LOOKAHEAD_LEVELS,
     faction = PlayerFaction(),
   }
 end
@@ -345,25 +336,6 @@ local function Refresh() ns.Refresh() end -- the real one is in UI/Window.lua
 
 local StartScan
 
--- Is the scan of the available quests still to wait for? Then it is started if needed and retry(attempt)
--- is called a little later; after K.SCAN_TRIES without a quest tag loaded, the wait is given up: a
--- message, then giveUp().
-K.SCAN_TRIES, K.SCAN_WAIT = 40, 0.5
-local function WaitScan(attempt, retry, giveUp)
-  if not (scan.running or scan.dirty or not scan.entries) then return false end
-  if not scan.running then StartScan() end
-  local loaded = TagProgress()
-  if loaded ~= scan.waitLoaded then scan.waitLoaded, attempt = loaded, 0 end -- the loading goes on
-  attempt = (attempt or 0) + 1
-  if attempt > K.SCAN_TRIES then
-    Print(L["Quest scan is taking too long: try again in a moment."])
-    if giveUp then giveUp() end
-  else
-    C_Timer.After(K.SCAN_WAIT, function() retry(attempt) end)
-  end
-  return true
-end
-
 -- The scan could not end (the error is told by ns.Guard): it is over, another one can start.
 local function ScanFailed()
   scan.running, scan.error = false, L["The scan of the available quests failed."]
@@ -480,6 +452,6 @@ end
 ns.StartItemsChanged = StartItemsChanged
 ns.BuildScanContext, ns.CheckAvailable, ns.Refresh, ns.StartScan, ns.scan = BuildScanContext, CheckAvailable, Refresh, StartScan, scan
 ns.QuestDoubts = QuestDoubts
-ns.WaitScan, ns.ScanIfNeeded = WaitScan, ScanIfNeeded
-ns.MarkScanDirty, ns.WithinReach = MarkScanDirty, WithinReach
+ns.ScanIfNeeded = ScanIfNeeded
+ns.MarkScanDirty = MarkScanDirty
 ns.QuestBlockers = QuestBlockers

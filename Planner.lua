@@ -2,14 +2,14 @@
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
 local ADDON_NAME, ns = ...
-local AllInstance, CheckAvailable, DBXP, Dist, Geo, K, L = ns.AllInstance, ns.CheckAvailable, ns.DBXP, ns.Dist, ns.Geo, ns.K, ns.L
-local Nearest, NextQuests, PlayerPos, PlayerSkills, QDB, QGet = ns.Nearest, ns.NextQuests, ns.PlayerPos, ns.PlayerSkills, ns.QDB, ns.QGet
-local QuestMeta, QuestTargets, AllPrereqs, RemainingTargets = ns.QuestMeta, ns.QuestTargets, ns.AllPrereqs, ns.RemainingTargets
+local Dist, Geo, K, L = ns.Dist, ns.Geo, ns.K, ns.L
+local Nearest, PlayerPos, PlayerSkills, QDB, QGet = ns.Nearest, ns.PlayerPos, ns.PlayerSkills, ns.QDB, ns.QGet
+local QuestTargets, AllPrereqs, RemainingTargets = ns.QuestTargets, ns.AllPrereqs, ns.RemainingTargets
 local Settings, StartPoints, State, TravelSpeed, TurnInText = ns.Settings, ns.StartPoints, ns.State, ns.TravelSpeed, ns.TurnInText
-local UnitTime, WorldPos, scan, LogQuests, AllIds, SkillName = ns.UnitTime, ns.WorldPos, ns.scan, ns.LogQuests, ns.AllIds, ns.SkillName
+local UnitTime, WorldPos, scan, LogQuests, SkillName = ns.UnitTime, ns.WorldPos, ns.scan, ns.LogQuests, ns.SkillName
 local LogEntry, Normalize, GeoReady = ns.LogEntry, ns.Normalize, ns.GeoReady
-local IdKind, LogKind, RequestQuestTags, QuestTagsSettled = ns.IdKind, ns.LogKind, ns.RequestQuestTags, ns.QuestTagsSettled
-local WithinReach, SetKinds = ns.WithinReach, ns.SetKinds
+local RequestQuestTags, QuestTagsSettled = ns.RequestQuestTags, ns.QuestTagsSettled
+local SetKinds = ns.SetKinds
 local Guard, Told = ns.Guard, ns.Told
 
 ---------------------------------------------------------------------------
@@ -163,10 +163,6 @@ end
 ---------------------------------------------------------------------------
 -- Roadbook: XP / time planning along the route
 ---------------------------------------------------------------------------
--- Goal of the automatic Roadbook: { kind = "time", value = s } or { kind = "level", value = level }.
-State.xpGoal = { kind = "time", value = 7200 }
-K.MAX_TAKE_CANDIDATES = 1500      -- safety: quests to pick up considered by the Roadbook, at most
-K.MAX_FOLLOW_DEPTH = 12  -- safety: maximum length of an evaluated quest chain
 K.SLICE_MS = 15          -- maximum computation time per frame (the computation is spread over several frames)
 -- Is the running code part of the spread computation: its coroutine, or the one of a protected call
 -- made by it (State.relayed, Geo.GuardInSteps)?
@@ -377,7 +373,7 @@ local function MakeStops(task, pos, plevel)
   plevel = plevel or UnitLevel("player")
   local speed = TravelSpeed()
   local t = task.targets
-  local stops, from, mob = {}, pos, 0
+  local stops, from = {}, pos
   if task.kind == "take" then
     local places = task.id and Geo.StartPlaces(task.id, pos)
     if places then
@@ -425,7 +421,6 @@ local function MakeStops(task, pos, plevel)
       if not bi then break end
       local r = table.remove(todo, bi)
       local xp = Geo.ObjectiveXP(r, plevel)
-      mob = mob + xp
       local work = r.count * UnitTime(r.tg)
       if bspot then work = work * Geo.SpotFactor(bspot, bkills) end
       local st = { task = task, kind = "obj", p = bp, work = work, r = r, xp = xp,
@@ -465,80 +460,7 @@ local function MakeStops(task, pos, plevel)
     turnin.work = turnin.work + math.max(0, d / K.ESCORT_SPEED - d / speed) + K.ESCORT_MARGIN
   end
   stops[#stops + 1] = turnin
-  task.mobXP = mob
-  task.value = (task.xp or 0) + mob
   return stops
-end
-
--- Quest to pick up (available, or a follow-up unlocked by the plan) -> plannable task.
-function Geo.TakeTask(en, plevel, pos)
-  local t = QuestTargets(en.id)
-  if #t.finish == 0 then return nil end
-  if (t.missing or 0) > 0 then return nil end -- an objective without a position: cannot be planned
-  -- Dungeon, raid or PvP quest: only kept when it is just about talking or delivering (e.g. to an
-  -- NPC in a city); anything that happens inside an instance is rejected too.
-  if Geo.LeftOut(en.id, (IdKind(en.id))) then return nil end
-  if AllInstance(t.finish) or (#t.start > 0 and AllInstance(t.start)) then return nil end
-  local remaining = RemainingTargets(nil, t)
-  for _, r in ipairs(remaining) do if AllInstance(r.tg.points) then return nil end end
-  local task = { id = en.id, title = en.name, level = en.level, kind = "take", xp = en.xp or 0, targets = t,
-    remaining = remaining, starter = en.starter }
-  -- Taken on from the level expected along the route: required level and difficulty setting.
-  local unlock = Geo.UnlockLevel(en)
-  if not unlock then return nil end
-  if unlock > plevel then task.reqLevel = unlock end
-  task.stops = MakeStops(task, pos, plevel)
-  if not task.stops then return nil end
-  return task
-end
-
--- Reverse index "quest -> quests that require it", built once per session.
-function Geo.PreIndex()
-  if Geo.pre then return Geo.pre end
-  local pre = {}
-  for n, id in ipairs(AllIds(QDB.Quest) or {}) do
-    for _, p in ipairs(AllPrereqs(id)) do
-      pre[p] = pre[p] or {}
-      table.insert(pre[p], id)
-    end
-    if n % 400 == 0 then Geo.Yield() end
-  end
-  Geo.pre = pre
-  return pre
-end
-
--- Quests that follow a quest (chain data and prerequisites).
-local function NextIds(id)
-  local ids = {}
-  local m = QuestMeta(id)
-  if m then for _, b in ipairs(NextQuests(m)) do ids[#ids + 1] = b end end
-  for _, b in ipairs(Geo.PreIndex()[id] or {}) do ids[#ids + 1] = b end
-  return ids
-end
-
--- Every quest Geo.Followers may examine after the tasks, to load their tags first: their follow-ups
--- of any depth that the character may take at the levels scanned (ctx).
-function Geo.FollowUpIds(tasks, ctx)
-  local out, seen, todo = {}, {}, {}
-  for _, task in ipairs(tasks) do
-    if task.id then todo[#todo + 1] = { id = task.id, depth = 0 } end
-  end
-  local i = 1
-  while todo[i] do
-    local from = todo[i]
-    if from.depth < K.MAX_FOLLOW_DEPTH then
-      for _, b in ipairs(NextIds(from.id)) do
-        if not seen[b] and WithinReach(b, ctx) then
-          seen[b] = true
-          out[#out + 1] = b
-          todo[#todo + 1] = { id = b, depth = from.depth + 1 }
-        end
-      end
-    end
-    i = i + 1
-    if i % 20 == 0 then Geo.Yield() end
-  end
-  return out
 end
 
 -- Waits, inside a computation spread over frames, for the game's tags of the quests ids.
@@ -547,37 +469,6 @@ function Geo.AwaitTags(ids)
   if not (State.co and coroutine.running() == State.co) then return end
   while not QuestTagsSettled(ids) do coroutine.yield() end
 end
-
--- Follow-ups of a quest that become available once it is turned in.
-function Geo.Followers(task, ctx, plevel)
-  if task.followers then return task.followers end
-  task.followers = {}
-  if not task.id or (task.depth or 0) >= K.MAX_FOLLOW_DEPTH or not task.stops then return task.followers end
-  local ids, seen = NextIds(task.id), {}
-  local done = {}
-  for k, v in pairs(task.done or {}) do done[k] = v end
-  done[task.id] = true
-  local c = setmetatable({ done = done }, { __index = ctx })
-  local from = task.stops[#task.stops].p
-  for _, b in ipairs(ids) do
-    if not seen[b] then
-      seen[b] = true
-      local ok, en = Guard(CheckAvailable, b, c)
-      if ok and en and not en.repMissing and not en.missing and not en.repeatable
-        and ((en.xp or 0) > 0 or plevel >= Geo.MaxLevel())
-        and (Geo.UnlockLevel(en) or math.huge) <= Geo.PlanCeiling(plevel) then
-        local f = Geo.TakeTask(en, plevel, from)
-        if f then
-          f.dep, f.depth, f.done = task, (task.depth or 0) + 1, done
-          task.followers[#task.followers + 1] = f
-        end
-      end
-    end
-  end
-  return task.followers
-end
-
-
 
 function Geo.MaxLevel()
   return (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
@@ -683,17 +574,6 @@ function Geo.ToAbandon(questId)
   return State.abandonIds[questId] or false
 end
 
--- Quest of a kind done in a group (dungeon, raid, PvP; nil: none) kept out of the automatic choice:
--- anything but talking or delivering, even when its targets are outside the instance (e.g. an elite
--- in front of the entrance).
-function Geo.LeftOut(id, kind)
-  if not kind then return false end
-  for _, t in ipairs(Geo.QuestTypes(id)) do
-    if t ~= "talk" and t ~= "delivery" then return true end
-  end
-  return false
-end
-
 -- Whether the game tags a quest of the log as elite (read with the log, QuestLog.lua).
 function Geo.IsGameElite(id)
   local q = LogEntry(id)
@@ -736,88 +616,12 @@ function Geo.IsEliteQuest(id)
   return v
 end
 
--- Level from which the Roadbook takes a quest on: its required level, and its quest level minus the
--- allowed gap ("Difficulty" settings). nil: elite quest while elite quests are excluded.
-function Geo.UnlockLevel(en)
-  local gap = Geo.MaxQuestLevel(en.id, 0, 0)
-  if gap == -math.huge then return nil end
-  return math.max(en.reqLevel or 0, (en.level or 0) - gap)
-end
-
--- Highest unlock level of the quests the Roadbook considers: a few levels above yours, or up to
--- the target level of a "reach level" goal.
-function Geo.PlanCeiling(plevel)
-  local g = State.xpGoal
-  if g and g.kind == "level" then return math.max(plevel + K.LOOKAHEAD_LEVELS, g.value - 1) end
-  return plevel + K.LOOKAHEAD_LEVELS
-end
-
--- Highest quest level the Roadbook takes on, from your level (or the required level, if higher);
--- elite quests are excluded when the "Include elite quests" option is unchecked.
+-- Highest level of a quest whose steps can be brought first (CP.StepLevelOk), from your level (or the
+-- required level, if higher); -math.huge for an elite quest when "Include elite quests" is unchecked.
 function Geo.MaxQuestLevel(id, plevel, reqLevel)
   local elite = Geo.IsEliteQuest(id)
   if elite and Settings().noElite then return -math.huge end -- "Include elite quests" unchecked
   return math.max(plevel, reqLevel or 0) + (elite and K.MAX_ELITE_GAP or K.MAX_LEVEL_GAP)
-end
-
-local function BuildTasks(pos, plevel)
-  local tasks, skipped = {}, 0
-  for _, q in ipairs(LogQuests()) do
-    local xp = q.xp or DBXP(q.id, plevel) or 0
-    local group = q.suggestedGroup and q.suggestedGroup > 1
-    local atMax = plevel >= Geo.MaxLevel()
-    -- Quest ready to turn in: always a candidate (even dungeon, group, gray or high level),
-    -- you only need to visit the NPC: it is cheap.
-    local ready = q.complete and not q.failed
-    if Geo.SkillNeed(q.id, q) then
-      skipped = skipped + 1 -- profession level too low to turn it in
-    elseif not ready and Geo.LeftOut(q.id, (LogKind(q))) then
-      skipped = skipped + 1 -- dungeon, raid or PvP quest: only turned in when it is ready
-    elseif ready or (not q.failed and (xp > 0 or atMax) and not group and (q.level or 0) <= Geo.MaxQuestLevel(q.id, plevel) + 1) then
-      local t = QuestTargets(q.id)
-      local remaining, unmatched = {}, 0
-      if not q.complete then remaining, unmatched = RemainingTargets(q, t) end
-      local inInstance = unmatched > 0 -- objective not found: quest ignored (counted as not located)
-      for _, r in ipairs(remaining) do if AllInstance(r.tg.points) then inInstance = true end end
-      if #t.finish > 0 and AllInstance(t.finish) then inInstance = true end -- turn-in inside the instance
-      if #t.finish > 0 and not inInstance then
-        local task = { id = q.id, title = q.title, level = q.level, kind = q.complete and "turnin" or "do",
-          xp = xp, targets = t, remaining = remaining }
-        task.stops = MakeStops(task, pos, plevel)
-        if ready then task.quick = true end
-        tasks[#tasks + 1] = task
-      else
-        skipped = skipped + 1
-      end
-    else
-      skipped = skipped + 1
-    end
-  end
-
-  -- Quests to pick up: every one available up to the level the Roadbook may reach (the solver takes
-  -- one on from the step where the expected level allows it), nearest first.
-  local near = {}
-  local ceiling = Geo.PlanCeiling(plevel)
-  for _, en in ipairs(scan.entries or {}) do
-    local unlock = Geo.UnlockLevel(en)
-    if not en.lowLevel and not en.repMissing and not en.missing and not en.repeatable
-      and ((en.xp or 0) > 0 or plevel >= Geo.MaxLevel()) and unlock and unlock <= ceiling then
-      local p, d = Nearest(StartPoints(en.id), pos)
-      if p then near[#near + 1] = { en = en, d = d or math.huge } end
-    end
-  end
-  table.sort(near, function(a, b) return a.d < b.d end)
-  local taken = 0
-  for i, n in ipairs(near) do
-    if taken >= K.MAX_TAKE_CANDIDATES then break end
-    local task = Geo.TakeTask(n.en, plevel, pos)
-    if task then
-      tasks[#tasks + 1] = task
-      taken = taken + 1
-    end
-    if i % 10 == 0 then Geo.Yield() end
-  end
-  return tasks, skipped
 end
 
 local function CurrentZoneNames()
@@ -927,5 +731,5 @@ function Geo.AvailableGroups(filter, matches, showLow)
 end
 
 -- Shared with the next files.
-ns.BuildTasks, ns.CurrentMapSet, ns.MakeStops, ns.NearItems = BuildTasks, CurrentMapSet, MakeStops, NearItems
+ns.CurrentMapSet, ns.MakeStops, ns.NearItems = CurrentMapSet, MakeStops, NearItems
 ns.PointInMaps = PointInMaps

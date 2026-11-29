@@ -398,18 +398,13 @@ function Geo.RecallStep(src, destP, gain)
     task = { title = title, xp = 0, hearth = true, spell = src.spell } }
 end
 
--- "Adapt" options: { kind = "time", value = seconds } (most XP in that time) or
--- { kind = "level", value = level } (fastest route to that level).
--- A far level is reached in stages: one computation plans at most this much, then "Adapt"
--- at the end of the Roadbook plans the next stage (with the real XP and flight paths).
-K.LEVEL_PLAN_MAX_TIME = 40 * 3600 -- level goal: longest Roadbook computed
 K.PLAN_TIME = 30                  -- seconds of computation for a Roadbook, at most (solver budget, shown in the waiting messages)
 
 -- Runs the solver (Solver.lua) on a problem (Geo.Problem), inside the computation coroutine.
-function Geo.Solve(P, goal)
+function Geo.Solve(P)
   Solver.yield = Geo.Yield
   Solver.clock = debugprofilestop and function() return debugprofilestop() / 1000 end or nil
-  return Solver.Optimize(P, goal, { maxTime = K.PLAN_TIME, maxRouteTime = K.LEVEL_PLAN_MAX_TIME })
+  return Solver.Optimize(P, "custom", { maxTime = K.PLAN_TIME })
 end
 
 -- Game route from a solver route `sroute` and its evaluation `res`: the game steps of the quests (src),
@@ -508,20 +503,16 @@ function Geo.KeepDone(fz, isDone, rest, restInfo, info)
 end
 
 -- Roadbook computation in the background (spread over several frames).
--- goal: "Adapt" option ({ kind, value }) or "custom" (the list as it is).
 -- cb(route, err, info) when done; a newer request replaces the running one, and its result goes to
 -- the callbacks of both. opts: a Roadbook adapted (Geo.PlanCustom).
-function Geo.RequestPlan(goal, cb, opts)
+function Geo.RequestPlan(cb, opts)
   if cb then
     State.planCbs = State.planCbs or {}
     local dup = false
     for _, f in ipairs(State.planCbs) do if f == cb then dup = true break end end
     if not dup then table.insert(State.planCbs, cb) end
   end
-  local co = coroutine.create(function()
-    if goal == "custom" then return Geo.PlanCustom(opts) end
-    return Geo.PlanGenerate(goal, opts)
-  end)
+  local co = coroutine.create(function() return Geo.PlanCustom(opts) end)
   local function finish(route, err, info)
     State.lastPlanError = not route and err or nil
     local cbs = State.planCbs or {}

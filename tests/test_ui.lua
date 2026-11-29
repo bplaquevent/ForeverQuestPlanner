@@ -61,23 +61,6 @@ check("whole Roadbook: checked again, the default not saved", Geo.MapWholeGet() 
 local text = ns.Normalize("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:16:16|t |AQuestNormal:0:0|a |cffffffffLoup|r")
 check("icons left out of the searched text", not text:find("raid") and not text:find("quest") and text:find("loup") ~= nil)
 
--- a click on the goal already chosen leaves its radio button checked
-local radios = {}
-Geo.Dropdown = function() return Widget() end
-Geo.DropdownSync = function() end
-Geo.MaxLevel = function() return 60 end
-CP.SetGoal = function() end -- the goal is the same: nothing redrawn
-State.xpGoal = { kind = "time", value = 7200 }
-local update = Geo.CreateGoalLine(Widget(), 0, function(_, _, _, onClick)
-  local b = Widget()
-  radios[#radios + 1] = { b = b, click = onClick }
-  return b, 0
-end, function() return Widget(), 0 end, function() end)
-update()
-radios[1].b.checked = false -- the game toggles it on the click
-radios[1].click()
-check("goal clicked again: still checked", radios[1].b.checked == true and radios[2].b.checked == false)
-
 -- quests kept for their steps done, out of the list: shown, without removal, not counted
 Geo.RoadbookQuests = function() return { { id = 1, title = "Alpha", listed = true }, { id = 2, title = "Beta", listed = false } } end
 Geo.RoadbookCategories = function(list) return { { kind = "singles", key = "s", quests = list } } end

@@ -1,19 +1,18 @@
 -- Forever Quest Planner: the Roadbook problem, read from the game for the solver (Solver.lua): world
--- (flight network, docks, passes, innkeepers, flight masters, ways back), character, candidate quests
--- and their follow-ups (automatic Roadbook) or the custom list with its order rules.
+-- (flight network, docks, passes, innkeepers, flight masters, ways back), character, and the Roadbook
+-- list with its order rules.
 -- Built for the planning in game (Geo.Problem, live: each step keeps its game step in `src`) and
 -- captured by /fqp dump into ForeverQuestPlannerBench for the offline test bench (tools/bench.lua):
 -- plain tables only, with the map of the zones around the points (the bench has no map API).
 
 local ADDON_NAME, ns = ...
-local BuildScanContext, BuildTasks, CharKey, Geo, K, L, OM = ns.BuildScanContext, ns.BuildTasks, ns.CharKey, ns.Geo, ns.K, ns.L, ns.OM
+local CharKey, Geo, K, L, OM = ns.CharKey, ns.Geo, ns.K, ns.L, ns.OM
 local PlayerPos, Print, QDB, QGet, Settings, AllPrereqs, State = ns.PlayerPos, ns.Print, ns.QDB, ns.QGet, ns.Settings, ns.AllPrereqs, ns.State
-local TravelSpeed, UnitTime, LogById, WaitScan = ns.TravelSpeed, ns.UnitTime, ns.LogById, ns.WaitScan
+local TravelSpeed, UnitTime, LogById = ns.TravelSpeed, ns.UnitTime, ns.LogById
 local QuestBlockers = ns.QuestBlockers
 
 local Pb = {}
 K.BENCH_VERSION = 2
-K.BENCH_MAX_TASKS = 2000 -- safety: candidate quests and follow-ups, at most
 K.BENCH_MARGIN = 2       -- capture: map cells added around the points
 K.SPOT_ALTS = 8          -- hunting spots offered to the solver for an objective (the densest ones)
 
@@ -59,14 +58,6 @@ function Pb.Step(st, live)
     spots = Pb.Spots(st, live) }
 end
 
-function Pb.Task(task, n, dep, live)
-  local stops = {}
-  for _, s in ipairs(task.stops or {}) do stops[#stops + 1] = Pb.Step(s, live) end
-  return { n = n, id = task.id, title = task.title, kind = task.kind, level = task.level, xp = task.xp,
-    value = task.value, mobXP = task.mobXP, reqLevel = task.reqLevel, quick = task.quick, depth = task.depth,
-    dep = dep, starter = task.starter, escort = task.id and Geo.IsEscort(task.id) or nil, stops = stops }
-end
-
 -- Quest level and base XP (QuestieDB) of every quest met, for the XP at any player level.
 function Pb.AddQuest(P, id, title)
   if not id or P.quests[id] then return end
@@ -76,34 +67,13 @@ function Pb.AddQuest(P, id, title)
     reqLevel = QGet(QDB.Quest, id, "requiredLevel"), blockers = blockers[1] and blockers or nil }
 end
 
--- Candidate quests of the automatic Roadbook (quest log, available ones) and, depth first, every
--- follow-up they unlock (dep = number of the quest it follows).
-function Pb.Tasks(P, pos, plevel, live)
-  local t0 = debugprofilestop()
-  local tasks, skipped = BuildTasks(pos, plevel)
-  local ctx = BuildScanContext()
-  Geo.AwaitTags(Geo.FollowUpIds(tasks, ctx)) -- the follow-ups' kinds decide which are kept
-  local list = {}
-  local function add(task, dep)
-    if #list >= K.BENCH_MAX_TASKS then return end
-    local n = #list + 1
-    list[n] = Pb.Task(task, n, dep, live)
-    Pb.AddQuest(P, task.id, task.title)
-    for _, f in ipairs(Geo.Followers(task, ctx, plevel)) do add(f, n) end
-    Geo.Yield()
-  end
-  for _, task in ipairs(tasks) do add(task, nil) end
-  P.tasks, P.skipped = list, skipped
-  P.buildSeconds = (debugprofilestop() - t0) / 1000 -- wall time, frames included
-end
-
 -- Custom list as the game plans it: its quests, dungeon visits and order rules.
 -- near: steps on the spot first (Geo.ApplyNearFirst).
 -- Returns { tasks, steps, pred, dungeons, unplanned } (game objects), or nil and the reason.
 function Geo.CustomPlanSteps(pos, plevel, near)
   local list = Geo.CustomList()
   local svc = Geo.ServiceStep()
-  if #list == 0 and not svc then return nil, L["The list is empty: add quests with the \"Add\" button of the other tabs, or choose a session or a level."] end
+  if #list == 0 and not svc then return nil, L["The list is empty: add quests with the \"Add\" button of the other tabs."] end
   local logById = LogById()
   local notInLog = {}
   for _, it in ipairs(list) do
@@ -339,12 +309,10 @@ function Pb.Player(P, pos)
   local plevel = UnitLevel("player")
   local maxLevel = Geo.MaxLevel()
   local st = Settings()
-  local g = State.xpGoal
   P.player = { level = plevel, xp = UnitXP("player"), xpMax = UnitXPMax("player"),
     rested = GetXPExhaustion and GetXPExhaustion() or 0, maxLevel = maxLevel, xpNeeded = Geo.XPNeededTable(),
     speed = TravelSpeed(), pos = Geo.CopyPoint(pos), faction = UnitFactionGroup("player"),
     class = select(2, UnitClass("player")), race = select(2, UnitRace("player")),
-    goal = g and { kind = g.kind, value = g.value } or nil,
     settings = { noHearth = st.noHearth, noRecallSpells = st.noRecallSpells, noFMDetour = st.noFMDetour,
       noElite = st.noElite } }
 end
@@ -354,23 +322,21 @@ function Pb.Constants(P)
   for _, name in ipairs({ "PATH_FACTOR", "PASS_PATH_FACTOR", "PASS_MIN", "DANGER_MARGIN", "DANGER_FACTOR",
     "FLIGHT_SPEED", "FLIGHT_OVERHEAD", "TRANSPORT_TIME", "K_HUBS", "CROSS_CONTINENT", "ZONE_CELL", "HEARTH_TIME",
     "HEARTH_CD", "HEARTH_MIN_GAIN", "BIND_WORK", "INN_DETOUR", "OVERHEAD", "MOB_TIME", "ELITE_MOB_TIME",
-    "KILLS_NO_RATE", "DUNGEON_TIME", "LEVEL_PLAN_MAX_TIME", "LOOKAHEAD_LEVELS", "SERVICE_TIME" }) do
+    "KILLS_NO_RATE", "DUNGEON_TIME", "SERVICE_TIME" }) do
     k[name] = K[name]
   end
   P.k = k
 end
 
 -- Roadbook problem from the game, for the solver (inside a computation spread over frames: Geo.Yield).
--- kind: "auto" (candidate quests, with the list cp = Geo.CustomPlanSteps if any), "custom" (the list cp),
--- "none" (world and character).
-function Geo.Problem(kind, pos, cp)
+-- cp: the list (Geo.CustomPlanSteps); without it, the world and the character alone.
+function Geo.Problem(pos, cp)
   local P = { quests = {} }
   Pb.Constants(P)
   Pb.Player(P, pos)
   P.player.posSrc = pos
   Pb.World(P, true)
-  if kind == "auto" then Pb.Tasks(P, pos, P.player.level, true) end
-  if cp then Pb.Custom(P, cp, true) end -- the list (custom; auto: kept or trimmed for the goal)
+  if cp then Pb.Custom(P, cp, true) end
   return P
 end
 
@@ -379,10 +345,7 @@ end
 ---------------------------------------------------------------------------
 -- Capture work, spread over several frames (Geo.Yield).
 function Pb.Capture(P)
-  local pos = P.player.pos
-  local plevel = P.player.level
-  Pb.Tasks(P, pos, plevel)
-  local cp = Geo.CustomPlanSteps(pos, plevel)
+  local cp = Geo.CustomPlanSteps(P.player.pos, P.player.level)
   if cp then Pb.Custom(P, cp) end
   Pb.World(P)
   P.cells = Pb.Grid(P)
@@ -393,7 +356,7 @@ function Pb.Run(P)
     ForeverQuestPlannerBench = ForeverQuestPlannerBench or {}
     ForeverQuestPlannerBench[P.char] = P
     Print(string.format(L["Test bench capture done: %d quests, %d map cells. Type /reload to write it to the file."],
-      #P.tasks, P.cells))
+      P.custom and #P.custom.tasks or 0, P.cells))
   end, function(err)
     Print(L["Capture error: "] .. tostring(err))
   end, function()
@@ -401,40 +364,29 @@ function Pb.Run(P)
   end)
 end
 
--- Roadbooks of the planner on the same problem (comparison base): the duration or level goal
--- chosen, then the custom quest list.
+-- The planner's Roadbook of the same problem (comparison base), when the list has quests.
 function Pb.Baselines(P, done)
-  local todo = {}
-  local g = State.xpGoal
-  if g then todo[#todo + 1] = { name = "auto", goal = g } end
-  if #Geo.CustomList() > 0 then todo[#todo + 1] = { name = "custom", goal = "custom" } end
-  local function nextOne(i)
-    local b = todo[i]
-    if not b then return done() end
-    Geo.RequestPlan(b.goal, function(route, err, info)
-      local out = { err = err, goal = b.goal }
-      if route then
-        out.route = { { kind = "start", p = Geo.CopyPoint(route[1].p), work = 0 } }
-        for k = 2, #route do out.route[k] = Pb.Step(route[k]) end
-      end
-      if info then
-        out.info = { total = info.total, xp = info.xp, mobXP = info.mobXP, count = info.count, skipped = info.skipped,
-          levels = info.levels, plevel = info.plevel, speed = info.speed, goal = info.goal, discovered = info.discovered }
-      end
-      P.baseline[b.name] = out
-      nextOne(i + 1)
-    end)
-  end
-  nextOne(1)
+  if #Geo.CustomList() == 0 then return done() end
+  Geo.RequestPlan(function(route, err, info)
+    local out = { err = err, goal = "custom" }
+    if route then
+      out.route = { { kind = "start", p = Geo.CopyPoint(route[1].p), work = 0 } }
+      for k = 2, #route do out.route[k] = Pb.Step(route[k]) end
+    end
+    if info then
+      out.info = { total = info.total, xp = info.xp, mobXP = info.mobXP, count = info.count, skipped = info.skipped,
+        levels = info.levels, plevel = info.plevel, speed = info.speed, discovered = info.discovered }
+    end
+    P.baseline.custom = out
+    done()
+  end)
 end
 
-function Geo.BenchDump(attempt)
+function Geo.BenchDump()
   if State.co then
     Print(L["A Roadbook computation is running: try again in a moment."])
     return
   end
-  -- The available quests must be scanned (candidates of the automatic Roadbook).
-  if WaitScan(attempt, Geo.BenchDump) then return end
   local pos = PlayerPos()
   if not pos then
     Print(L["Unknown position (in an instance or map unavailable)."])

@@ -136,27 +136,6 @@ ns.RequestQuestTags({ 3100 })
 log.fire("QUEST_DATA_LOAD_RESULT", 3100, true)
 check("QUEST_DATA_LOAD_RESULT handled", ns.QuestTagsSettled({ 3100 }))
 
--- 6. waiting for the scan: attempts counted only without progress
-ns.scan.running, ns.scan.dirty = true, true
-local tries, gaveUp = 0, false
-local wait = {} for i = 1, 100 do wait[i] = 4000 + i end
-ns.RequestQuestTags(wait)
-local function retry(a) if ns.WaitScan(a, retry, function() gaveUp = true end) then tries = tries + 1 end end
-retry(nil)
-for i = 1, 60 do answer(4000 + i) advance(0.5) end
-check("30 s of progress: still waiting", not gaveUp)
-ns.scan.running, ns.scan.dirty, ns.scan.entries = false, false, {}
-advance(1)
-local ended = tries
-advance(60)
-check("scan over: wait ends", not gaveUp and tries == ended)
-ns.scan.running = true
-retry(nil)
-advance(60)
-check("no progress: given up", gaveUp)
-ns.scan.running = false
-timers = {}
-
 -- 7. the scan publishes once the tags are loaded; a change during it asks for another scan
 requests, loaded = {}, {}
 sorts = { [7001] = 3358, [7002] = 10 }
@@ -195,15 +174,6 @@ check("entry kinds", en[7001] and en[7001].kind == "pvp" and en[7001].instance =
 check("changed during the scan: to scan again", ns.scan.dirty == true)
 ns.StartScan() advance(0.1)
 check("second scan: tags known, immediate and clean", ns.scan.running == false and ns.scan.dirty == false and #requests == 2)
-
--- 8. automatic choice
-local types = { [1] = { "talk" }, [2] = { "delivery", "talk" }, [3] = { "slaying" }, [4] = { "delivery", "collect" } }
-Geo.QuestTypes = function(id) return types[id] or {} end
-check("no kind: never left out", not Geo.LeftOut(3, nil))
-for _, k in ipairs({ "dungeon", "raid", "pvp" }) do
-  check(k .. ": talk and delivery kept", not Geo.LeftOut(1, k) and not Geo.LeftOut(2, k))
-  check(k .. ": the rest left out", Geo.LeftOut(3, k) and Geo.LeftOut(4, k))
-end
 
 -- 9. groups of the Available tab
 local function groups(entries, filter)
@@ -283,14 +253,7 @@ check("visit PvP and tagged dungeon: both", visitTitle(3, 1) == "JcJ, Donjon : L
 check("visit: a dungeon only deduced from the instance is not added to a tagged kind", visitTitle(5, 1) == "JcJ : Lieu")
 check("visit: deduced dungeon alone", visitTitle(5) == "Donjon : Lieu")
 
--- 12. follow-ups: gathered, then awaited inside a computation
-Geo.pre = { [10] = { 11, 12 }, [11] = { 13 }, [13] = { 10 }, [20] = { 21 } }
-local lvl = { [12] = 60 }
-QDB.Quest = { Get = function(id, key) if key == "requiredLevel" then return lvl[id] end end }
-env.C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == 21 end
-local f = Geo.FollowUpIds({ { id = 10 }, { id = 20 }, {} }, { plevel = 30, lookahead = 5 })
-table.sort(f)
-check("follow-ups: " .. table.concat(f, ","), table.concat(f, ",") == "10,11,13")
+-- 12. tags awaited inside a computation
 requests, timers = {}, {}
 local resumed = false
 local co = coroutine.create(function() Geo.AwaitTags({ 8001, 8002 }) resumed = true end)

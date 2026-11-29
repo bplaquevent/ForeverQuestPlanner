@@ -76,9 +76,6 @@ On({ "PLAYER_LOGIN" }, function()
   end
   -- Options saved from the settings window or the tabs.
   local st = Settings()
-  if type(st.goal) == "table" and (st.goal.kind == "time" or st.goal.kind == "level") and st.goal.value then
-    State.xpGoal = { kind = st.goal.kind, value = st.goal.value }
-  end
   if st.nearRadius then State.nearRadius = st.nearRadius end
   if st.availFilter then State.availFilter = st.availFilter end
   Guard(Geo.ApplyParams)

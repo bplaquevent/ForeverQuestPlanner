@@ -12,8 +12,7 @@ mkdir "$work/ref" && git archive "$ref" | tar -x -C "$work/ref" || exit 1
 n=0; bad=0; empty=0; wrong=0
 for f in tools/cases/*.lua; do
   b=$(basename "$f" .lua)
-  for opts in "--goal time:7200" "--goal level:38" "--custom 14" "--custom 14 --service" \
-    "--list 8 --goal time:3600" "--list 0 --goal time:3600"; do
+  for opts in "--custom 14" "--custom 14 --service"; do
     n=$((n + 1))
     # $opts is split on purpose (sh). The computing time, which varies, is cut off.
     (cd "$work/ref" && lua5.1 tools/bench.lua "$OLDPWD/$f" $opts --evals 1500 --steps 2>&1 | sed -E 's/, [0-9]+\.[0-9] s$//') > "$work/old.txt"

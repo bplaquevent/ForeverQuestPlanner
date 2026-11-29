@@ -7,7 +7,7 @@ local Geo, CP, GeoReady, Settings, State, TaxiCount = ns.Geo, ns.CP, ns.GeoReady
 
 ---------------------------------------------------------------------------
 -- Saved Roadbook: once computed, the plan no longer changes until its end, or until a
--- recompute request (duration change, Recalculate button).
+-- recompute request (change of the list, Recompute icon).
 ---------------------------------------------------------------------------
 -- Quest steps done inside a dungeon (dungeon step of the custom Roadbook).
 function Geo.SerializeMembers(members)
@@ -36,7 +36,7 @@ end
 local STEP_FIELDS = { "kind", "at", "xp", "work", "gain", "spots", "escort", "glue", "via", "bindDest", "search",
   "done", "afterSource", "skill", "npc", "nopin", "laterFM" }
 local TASK_FIELDS = { "id", "title", "level", "xp", "starter", "reqLevel", "tags", "npc", "mode", "from", "dest",
-  "kind", "quick", "dungeon", "warn", "levelWarn", "orderWarn", "spell", "service", "npcId" }
+  "kind", "dungeon", "warn", "levelWarn", "orderWarn", "spell", "service", "npcId" }
 
 local function CopyFields(from, fields, into)
   for _, k in ipairs(fields) do into[k] = from[k] end
@@ -55,7 +55,6 @@ function Geo.SerializeStep(st)
   rec.count = st.r and st.r.count
   rec.first = t.stops and t.stops[1] == st or nil
   rec.task = CopyFields(t, TASK_FIELDS, {})
-  rec.task.depTitle = t.dep and t.dep.title
   rec.task.destP = Geo.CopyPoint(t.destP)
   return rec
 end
@@ -79,7 +78,6 @@ function Geo.DeserializeStep(rec, tasks)
   local task = tasks[key]
   if not task then
     task = CopyFields(tr, TASK_FIELDS, { stops = {} })
-    task.dep = tr.depTitle and { title = tr.depTitle } or nil
     task.destP = tr.destP
     task.members = Geo.DeserializeMembers(rec.members)
     tasks[key] = task
@@ -93,7 +91,7 @@ function Geo.DeserializeStep(rec, tasks)
 end
 
 -- One Roadbook per character, with its progress: the fastest route doing every quest of the list
--- (info.custom). "Adapt" completes or trims the list, the changes of the list adapt it.
+-- (info.custom). The changes of the list adapt it.
 local frozen -- { route, info } (loaded plan), read through Geo.Frozen()
 
 function Geo.FrozenRec()
@@ -188,7 +186,7 @@ function Geo.TrackingOn()
   return not Geo.Paused() and not Geo.IsFinished()
 end
 
--- Every step of the Roadbook is done: it can only be extended (custom: quests added), generated again or emptied.
+-- Every step of the Roadbook is done: it can only be extended (quests added to the list) or emptied.
 function Geo.IsFinished()
   local fz = Geo.Frozen()
   if not fz or #fz.route < 2 then return false end

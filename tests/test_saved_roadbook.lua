@@ -35,15 +35,6 @@ calls = {}
 Geo.KeepDone = function(fz) return { fz.route[1] } end
 check("no step done: nothing saved", Geo.KeepOnlyDone() == false and #calls == 0)
 
-calls = {}
-Geo.ListFromRoute = function() return {} end
-Geo.CustomList = function() return {} end
-Geo.CustomSetList = function() end
-Geo.SyncQuestLogButton = function() end
-local done, r4 = nil, route(4)
-Geo.AcceptGenerated(r4, info, function(ok) done = ok end)
-check("generated list accepted: saved then redrawn", done == true and table.concat(calls, ",") == "save,map" and Geo.Frozen().route == r4)
-
 Geo.ClearFrozen()
 check("emptied: no plan left", Geo.Frozen() == nil and ns.Settings().roadbook == nil)
 

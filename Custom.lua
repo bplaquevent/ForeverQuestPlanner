@@ -118,7 +118,7 @@ end
 
 -- The only place that puts quests into the list: the new list replaces the old one. A quest that is new in
 -- it and whose QuestieDB data contradict each other (QuestDoubts) is announced, once for everything added
--- by the same action (one quest and its prerequisites, "Add all", a chain, a generated Roadbook).
+-- by the same action (one quest and its prerequisites, "Add all", a chain).
 -- silent: no announcement (lists rebuilt, not added to).
 function Geo.CustomSetList(list, silent)
   local rec = Geo.CustomRec()
@@ -455,7 +455,7 @@ function Geo.CustomChanged()
     if not Geo.KeepOnlyDone() then Geo.ClearFrozen() end
   else
     C_Timer.After(0.6, function()
-      if token == State.customToken and ns.CP then ns.CP.Recompute("custom", true) end
+      if token == State.customToken and ns.CP then ns.CP.Recompute(true) end
     end)
   end
   ns.Refresh()
@@ -718,9 +718,9 @@ function Geo.PlanCustom(opts)
   local cp, err, unplanned = Geo.CustomPlanSteps(pos, UnitLevel("player"), opts and opts.near)
   State.customUnplanned = cp and cp.unplanned or unplanned or {}
   if not cp then return nil, err end
-  local P = Geo.Problem("custom", pos, cp)
+  local P = Geo.Problem(pos, cp)
   P.ban = opts and opts.ban
-  local opt = Geo.Solve(P, "custom")
+  local opt = Geo.Solve(P)
   local route, info = Geo.ListRoute(P, opt)
   info.skipped, info.unplanned = #cp.unplanned, cp.unplanned
   return route, nil, info
@@ -762,104 +762,6 @@ function Geo.TraceService(route)
   Geo.Trace("service", string.format("%s -> %s; start c%s %d,%d; known flight paths %d; steps: %s", tostring(sv.kind),
     tostring(sv.name), tostring(p.c), p.x or 0, p.y or 0, ns.TaxiCount and ns.TaxiCount() or -1, table.concat(parts, " | ")))
 end
-
--- "Adapt" with a duration or level (goal): the list (if any) kept whole and completed with the
--- quests serving the goal best, or, when it alone goes beyond the goal, only its part serving it best
--- (Solver.Optimize). The quests of the list that cannot be located stay in it, unplanned.
-function Geo.PlanGenerate(goal, opts)
-  local pos = PlayerPos()
-  if not pos then return nil, L["Unknown position (in an instance or map unavailable)."] end
-  local plevel = UnitLevel("player")
-  if plevel >= Geo.MaxLevel() then
-    return nil, L["Max level reached: no more XP to earn."]
-  end
-  local cp, unplanned
-  if #Geo.CustomList() > 0 or Geo.ServicePending() then
-    local _, u
-    cp, _, u = Geo.CustomPlanSteps(pos, plevel)
-    unplanned = cp and cp.unplanned or u
-  end
-  local P = Geo.Problem("auto", pos, cp)
-  P.ban = opts and opts.ban
-  local opt = Geo.Solve(P, goal)
-  local route, info = Geo.ListRoute(P, opt)
-  info.unplanned = unplanned
-  return route, nil, info
-end
-
--- Quests of a generated route, in route order (dungeon visits: their quests), then the unplanned
--- quests of the list: the new list. An entry already in the list keeps its fields.
-function Geo.ListFromRoute(route, unplanned)
-  local old = {}
-  for _, e in ipairs(Geo.CustomList()) do old[e.id] = e end
-  local out, seen = {}, {}
-  local function add(id, title, level)
-    if not id or seen[id] or IsCompleted(id) then return end
-    seen[id] = true
-    out[#out + 1] = old[id] or { id = id, title = title or QGet(QDB.Quest, id, "name") or ("#" .. id), level = level or Geo.QuestLevelOf(id) }
-  end
-  for i = 2, #route do
-    local st = route[i]
-    if st.kind == "dungeon" then
-      for _, m in ipairs(st.task.members or {}) do add(m.task and m.task.id, m.task and m.task.title, m.task and m.task.level) end
-    elseif st.task then
-      add(st.task.id, st.task.title, st.task.level)
-    end
-  end
-  for _, u in ipairs(unplanned or {}) do add(u.id, u.title) end
-  for _, e in ipairs(out) do
-    if e.pre and not seen[e.pre] then e.pre = nil end -- added for a quest no longer in the list
-  end
-  return out
-end
-
--- What a proposed list was made from: changes of the list (State.customToken) and computations
--- (CP.computeToken). The list is not locked while the confirmation is open.
-local function ProposalBasis()
-  return tostring(State.customToken) .. "|" .. tostring(ns.CP.computeToken)
-end
-
--- Generated Roadbook: the list becomes its quests (after a confirmation when quests of the list
--- leave it), then it is saved. done(accepted).
--- prepare(route): optional, returns the route to save (the steps done of the former Roadbook put first).
-function Geo.AcceptGenerated(route, info, done, prepare)
-  local list = Geo.ListFromRoute(route, info.unplanned)
-  local keep, dropped = {}, 0
-  for _, e in ipairs(list) do keep[e.id] = true end
-  for _, e in ipairs(Geo.CustomList()) do
-    if not keep[e.id] then dropped = dropped + 1 end
-  end
-  local basis = ProposalBasis()
-  local function apply()
-    if ProposalBasis() ~= basis then -- accepting would drop what was done meanwhile
-      Print(L["The list or the Roadbook changed while the confirmation was open."])
-      return done(false)
-    end
-    Geo.CustomSetList(list)
-    State.customToken = (State.customToken or 0) + 1 -- no pending recompute of the former list
-    State.customUnplanned = info.unplanned
-    Geo.AdoptPlan(prepare and prepare(route) or route, info)
-    Geo.SyncQuestLogButton()
-    done(true)
-  end
-  if dropped == 0 then
-    apply()
-  else
-    StaticPopup_Show("FQP_TRIM_LIST", dropped, nil, { apply = apply, done = done })
-  end
-end
-
-StaticPopupDialogs["FQP_TRIM_LIST"] = {
-  text = L["%d quest(s) of your list do not fit this goal: they leave the list.\n\nKeep the new Roadbook?"],
-  button1 = YES or L["Yes"],
-  button2 = CANCEL or L["Cancel"],
-  OnAccept = function(_, data) if data then data.apply() end end,
-  OnCancel = function(_, data) if data then data.done(false) end end,
-  timeout = 0,
-  whileDead = true,
-  hideOnEscape = true,
-  preferredIndex = 3,
-}
 
 ---------------------------------------------------------------------------
 -- The list's quests as the Roadbook tab shows them: facts and categories

@@ -410,12 +410,6 @@ local function PointText(p)
   return string.format("%s%s (%.0f, %.0f)", AreaName(p.area) or p.zoneName or "?", lv and (" " .. lv) or "", p.mx or 0, p.my or 0)
 end
 
-local function AllInstance(points)
-  if #points == 0 then return false end
-  for _, p in ipairs(points) do if not p.instance then return false end end
-  return true
-end
-
 ---------------------------------------------------------------------------
 -- Transport network: flight paths, boats, zeppelins and airships, read from OpenMap
 -- (OpenMap.MapFlights / MapPlaces: WoW Forever's own tables, kept up to date by OpenMap).
@@ -1204,7 +1198,7 @@ function Geo.GiverPoint(id, pos)
 end
 
 -- Shared with the next files.
-ns.AllInstance, ns.Dist, ns.EntityPoints, ns.Geo, ns.GeoReady = AllInstance, Dist, EntityPoints, Geo, GeoReady
+ns.Dist, ns.EntityPoints, ns.Geo, ns.GeoReady = Dist, EntityPoints, Geo, GeoReady
 ns.Nearest, ns.PlayerPos, ns.PointText, ns.QuestTargets, ns.RemainingTargets = Nearest, PlayerPos, PointText, QuestTargets, RemainingTargets
 ns.RouteText, ns.StartPoints, ns.TaxiCount, ns.KnownFlights, ns.TravelSpeed = RouteText, StartPoints, TaxiCount, KnownFlights, TravelSpeed
 ns.UnitTime, ns.WorldPos = UnitTime, WorldPos

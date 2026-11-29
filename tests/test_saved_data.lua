@@ -55,7 +55,7 @@ do local env, _, log = login({ ForeverQuestPlannerDB = { a = {} } })
 for _, case in ipairs({ { "reset", "FQP_RESET", false }, { "reset all", "FQP_RESET_ALL", true } }) do
   local env, ns, log = login(data(1, 1))
   local cmd, popup, all = case[1], case[2], case[3]
-  ns.Settings().goalLevel = 33
+  ns.Settings().mapWhole = false
   env.SlashCmdList.FOREVERQUESTPLANNER(cmd)
   check(cmd .. ": asks first", log.popups[#log.popups] == popup and charactersKept(env) and learnedKept(ns) and log.reloads == 0)
   ns.State.computing = true
@@ -67,7 +67,7 @@ for _, case in ipairs({ { "reset", "FQP_RESET", false }, { "reset all", "FQP_RES
   env.StaticPopupDialogs[popup].OnAccept()
   check(cmd .. ": characters erased, reload", charactersGone(env) and log.reloads == 1 and stamped(env))
   check(cmd .. ": learned " .. (all and "erased" or "kept"), (all and learnedGone or learnedKept)(ns))
-  check(cmd .. ": former settings not reused", ns.Settings().goalLevel == nil)
+  check(cmd .. ": former settings not reused", ns.Settings().mapWhole == nil)
   local _, _, log2 = login({ ForeverQuestPlannerSettings = env.ForeverQuestPlannerSettings })
   check(cmd .. ": next login silent", not saidCharacters(log2) and not saidLearned(log2))
 end
