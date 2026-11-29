@@ -23,7 +23,8 @@ local env, ns, log = H.session(nil, {
   ["QuestLog.lua"] = function(ns, env)
     ns.LogRecord = function() return { quests = { { id = 1, title = "Q", level = 1, complete = true } } } end
     -- read when QuestAnalysis.lua loads
-    local items = { two = { 40, "INVTYPE_2HWEAPON" }, orb = { 20, "INVTYPE_HOLDABLE" }, big = { 50, "INVTYPE_HOLDABLE" } }
+    local items = { two = { 40, "INVTYPE_2HWEAPON" }, orb = { 20, "INVTYPE_HOLDABLE" },
+      big = { 50, "INVTYPE_HOLDABLE" } }
     env.C_Item = { GetItemInfo = function(l) return l, l, 2, items[l][1], 1, "", "", 1, items[l][2] end }
   end,
   ["QuestAnalysis.lua"] = function(ns)
@@ -44,7 +45,8 @@ env.UnitQuestTrivialLevelRange = function() return 8 end
 ns.QDB.lib, ns.QDB.raceMasks = { Enum = {} }, {}
 Geo.areaToUi, Geo.parent = { [12] = 12 }, {}
 env.CreateVector2D = function(x, y) return { GetXY = function() return x, y end } end
-env.C_Map = { GetWorldPosFromMapPos = function(_, v) local x, y = v:GetXY() return 0, env.CreateVector2D(x * 1000, y * 1000) end,
+env.C_Map = { GetWorldPosFromMapPos = function(_, v) local x, y = v:GetXY() return 0, env.CreateVector2D(x * 1000,
+  y * 1000) end,
   GetMapPosFromWorldPos = function() return nil end }
 ns.OM.Instances = function() return {} end
 Geo.ItemCount = function(id) return bags[id] or 0 end
@@ -62,7 +64,8 @@ local t = targets(1, { objectives = { [5] = { { { 21, 22 }, 23, "Credit" } } } }
 check("kill credit: the monsters of the row", t[1] and t[1].kind == "kill" and #t[1].points == 2 and #t[1].mobIds == 2)
 check("kill credit: level of a monster located", t[1] and t[1].mobLevel == 7)
 t = targets(2, { objectives = { [5] = { { { 21, 22 }, 21, "Talk", 5 } } } })
-check("kill credit with a talk icon: nothing to kill", t[1] and t[1].kind == "talk" and t[1].mobLevel == nil and #t[1].points == 2)
+check("kill credit with a talk icon: nothing to kill", t[1] and t[1].kind == "talk" and t[1].mobLevel == nil
+  and #t[1].points == 2)
 
 -- objectives done at no known place
 check("reputation objective: not located", targets(3, { objectives = { [4] = { 21, 3000 } } }).missing == 1)
@@ -96,7 +99,8 @@ check("too many sources: quest zone, then level: " .. tostring(ids), ids == "109
 check("too many sources: level of the first one kept", t[1] and t[1].mobLevel == 12)
 check("few sources: QuestieDB's order", Geo.DropSources("npc", { 101, 109 }, 9)[1] == 101)
 data.quest[10] = { zoneOrSort = -81 }
-check("no zone nor level: QuestieDB's order", table.concat(Geo.DropSources("npc", drops, 10), " ") == "101 102 103 104 105 106")
+check("no zone nor level: QuestieDB's order", table.concat(Geo.DropSources("npc", drops, 10),
+  " ") == "101 102 103 104 105 106")
 local many = {}
 for i = 1, 7 do data.object[i] = { spawns = { [i == 7 and 12 or 40] = { { 10, 10 } } } } many[i] = i end
 check("objects: the quest's zone first", Geo.DropSources("object", many, 9)[1] == 7)
@@ -110,7 +114,8 @@ Geo.IsEscort = function() return true end
 local p = { c = 0, x = 0, y = 0 }
 local escort = { tg = { kind = "explore", points = { p }, needsSource = true }, count = 1 }
 local item = { tg = { kind = "item", points = { p }, sourceItem = 7 }, count = 1 }
-local task = { id = 8, kind = "take", xp = 10, remaining = { escort, item }, targets = { start = { p }, finish = { p } } }
+local task = { id = 8, kind = "take", xp = 10, remaining = { escort, item }, targets = { start = { p },
+  finish = { p } } }
 local ok, stops = pcall(ns.MakeStops, task, p, 10)
 check("escort waiting for its item: both planned, the item first: " .. tostring(not ok and stops or ""),
   ok and stops and #stops == 4 and stops[2].r == item and stops[3].r == escort)
@@ -137,10 +142,12 @@ end
 
 -- maximum reputation
 local standing
-env.C_Reputation = { GetFactionDataByID = function() return standing and { name = "F", currentStanding = standing } end }
+env.C_Reputation = { GetFactionDataByID = function() return standing and { name = "F",
+  currentStanding = standing } end }
 local ctx = { plevel = 30, range = 8, lookahead = 5, skills = {}, skillsKnown = true }
 local function offered()
-  data.quest = { [1] = { name = "Q", requiredLevel = 28, questLevel = 30, zoneOrSort = 12, startedBy = { { 5 }, {}, {} },
+  data.quest = { [1] = { name = "Q", requiredLevel = 28, questLevel = 30, zoneOrSort = 12, startedBy = { { 5 }, {},
+    {} },
     requiredMaxRep = { 21, 3000 } } }
   return ns.CheckAvailable(1, ctx) ~= nil
 end
@@ -152,7 +159,8 @@ standing = 3000
 check("maximum reached: not offered", not offered())
 
 -- item starting a quest, picked up after the scan
-data.quest = { [1] = { name = "Q", requiredLevel = 1, questLevel = 1, zoneOrSort = 12, startedBy = { { 5 }, {}, { 40 } } } }
+data.quest = { [1] = { name = "Q", requiredLevel = 1, questLevel = 1, zoneOrSort = 12, startedBy = { { 5 }, {},
+  { 40 } } } }
 env.UnitLevel = function() return 1 end
 env.UnitRace = function() return "r", "r", 1 end
 ns.StartScan()
@@ -197,5 +205,6 @@ check("off hand better than the two-hand weapon: upgrade", offHand("big") ~= nil
 
 -- a dependency's error is told
 local ok16 = pcall(ns.realQGet, { Get = function() error("database broke") end }, 1, "name")
-check("a QuestieDB error is told in the chat", ok16 and table.concat(log.chat, "\n"):find("database broke", 1, true) ~= nil)
+check("a QuestieDB error is told in the chat", ok16 and table.concat(log.chat, "\n"):find("database broke", 1,
+  true) ~= nil)
 finish()

@@ -1,12 +1,16 @@
 -- Forever Quest Planner: custom Roadbook: quests chosen by the player, fastest route to do them all.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
-local AreaName, DBXP, Geo, GiverText, IsCompleted, IsInLog, K = ns.AreaName, ns.DBXP, ns.Geo, ns.GiverText, ns.IsCompleted, ns.IsInLog, ns.K
-local L, MakeStops, PlayerPos, Print, QDB, QGet, QuestTargets = ns.L, ns.MakeStops, ns.PlayerPos, ns.Print, ns.QDB, ns.QGet, ns.QuestTargets
+local _, ns = ...
+local AreaName, DBXP, Geo, GiverText, IsCompleted = ns.AreaName, ns.DBXP, ns.Geo, ns.GiverText, ns.IsCompleted
+local IsInLog, K = ns.IsInLog, ns.K
+local L, MakeStops, PlayerPos, Print, QDB, QGet = ns.L, ns.MakeStops, ns.PlayerPos, ns.Print, ns.QDB, ns.QGet
+local QuestTargets = ns.QuestTargets
 local RemainingTargets, Settings, QuestPrereqs, Color = ns.RemainingTargets, ns.Settings, ns.QuestPrereqs, ns.Color
-local PlayerFaction, QuestDoubts, State, PlayerBits, QuestAllowed = ns.PlayerFaction, ns.QuestDoubts, ns.State, ns.PlayerBits, ns.QuestAllowed
-local Analyze, IsClassMeta, IsProfMeta, LogById, LogQuests = ns.Analyze, ns.IsClassMeta, ns.IsProfMeta, ns.LogById, ns.LogQuests
+local PlayerFaction, QuestDoubts, State, PlayerBits = ns.PlayerFaction, ns.QuestDoubts, ns.State, ns.PlayerBits
+local QuestAllowed = ns.QuestAllowed
+local Analyze, IsClassMeta, IsProfMeta, LogById = ns.Analyze, ns.IsClassMeta, ns.IsProfMeta, ns.LogById
+local LogQuests = ns.LogQuests
 local QuestCategory, QuestMeta = ns.QuestCategory, ns.QuestMeta
 local KindTitle, QuestKind, SetKinds = ns.KindTitle, ns.QuestKind, ns.SetKinds
 
@@ -140,7 +144,8 @@ function Geo.CustomSetList(list, silent)
         local pending = Geo.doubtPending
         Geo.doubtPending, Geo.doubtScheduled = nil, nil
         if pending then
-          Print(Color(K.DESC and K.DESC.warn or "ffb060", L["Warning: the QuestieDB data of these quests contradict each other: "]) ..
+          Print(Color(K.DESC and K.DESC.warn or "ffb060",
+            L["Warning: the QuestieDB data of these quests contradict each other: "]) ..
             table.concat(pending, " | "))
         end
       end)
@@ -164,7 +169,8 @@ function Geo.CustomAdd(id, title, level, quiet)
   for _, p in ipairs(Geo.MissingPrereqs(id)) do
     if not Geo.InCustom(p) and not added[p] then
       added[p] = true
-      list[#list + 1] = { id = p, title = QGet(QDB.Quest, p, "name") or ("#" .. p), level = Geo.QuestLevelOf(p), pre = id }
+      list[#list + 1] = { id = p, title = QGet(QDB.Quest, p, "name") or ("#" .. p), level = Geo.QuestLevelOf(p),
+        pre = id }
       pre = pre + 1
     end
   end
@@ -470,7 +476,8 @@ function Geo.CustomTask(e, pos, plevel, logById)
   local q = logById[e.id]
   local t = QuestTargets(e.id)
   if #t.finish == 0 then return nil, L["turn-in NPC not located"] end
-  local task = { id = e.id, title = (q and q.title) or e.title, level = (q and q.level) or e.level, targets = t, custom = true }
+  local task = { id = e.id, title = (q and q.title) or e.title, level = (q and q.level) or e.level, targets = t,
+    custom = true }
   if q then
     if q.failed then return nil, L["failed: abandon it and pick it up again"] end
     task.kind = q.complete and "turnin" or "do"
@@ -509,7 +516,8 @@ end
 function Geo.FlightMasterStep(fm)
   return { kind = "fm", p = fm.p, work = K.OVERHEAD / 2,
     fmHub = { id = fm.id, node = fm.node, name = AreaName(fm.p.area) or fm.name, p = fm.p },
-    task = { title = L["Activate the flight path of "] .. (AreaName(fm.p.area) or fm.name), npc = fm.name, xp = 0, fm = true } }
+    task = { title = L["Activate the flight path of "] .. (AreaName(fm.p.area) or fm.name), npc = fm.name, xp = 0,
+      fm = true } }
 end
 
 -- Kinds an instance visit shows, from its quests (steps); a dungeon when none has one.
@@ -755,12 +763,14 @@ function Geo.TraceService(route)
   local parts = {}
   for i = 2, #route do
     local st = route[i]
-    parts[#parts + 1] = string.format("%s %s @%ds", tostring(st.kind), tostring(st.task and st.task.title or "?"), st.at or 0)
+    parts[#parts + 1] = string.format("%s %s @%ds", tostring(st.kind), tostring(st.task and st.task.title or "?"),
+      st.at or 0)
     if st.kind == "service" then break end
   end
   local p = route[1].p or {}
   Geo.Trace("service", string.format("%s -> %s; start c%s %d,%d; known flight paths %d; steps: %s", tostring(sv.kind),
-    tostring(sv.name), tostring(p.c), p.x or 0, p.y or 0, ns.TaxiCount and ns.TaxiCount() or -1, table.concat(parts, " | ")))
+    tostring(sv.name), tostring(p.c), p.x or 0, p.y or 0, ns.TaxiCount and ns.TaxiCount() or -1, table.concat(parts,
+      " | ")))
 end
 
 ---------------------------------------------------------------------------

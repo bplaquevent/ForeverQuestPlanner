@@ -2,10 +2,11 @@
 -- lines and colours, follow-ups; state filters.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local Geo, ChainInfo, ChainText, Color, FormatNumber = ns.Geo, ns.ChainInfo, ns.ChainText, ns.Color, ns.FormatNumber
 local IsClassMeta, IsCompleted, IsInLog, IsPinned = ns.IsClassMeta, ns.IsCompleted, ns.IsInLog, ns.IsPinned
-local IsQuestComplete, IsWatched, K, L, PinIcon, QuestMeta = ns.IsQuestComplete, ns.IsWatched, ns.K, ns.L, ns.PinIcon, ns.QuestMeta
+local IsQuestComplete, IsWatched, K, L, PinIcon = ns.IsQuestComplete, ns.IsWatched, ns.K, ns.L, ns.PinIcon
+local QuestMeta = ns.QuestMeta
 
 -- Quest state icons (textures available in every client).
 local ICON = {
@@ -177,7 +178,8 @@ end
 
 K.MAX_CHAIN_LINES = 10
 K.CHAIN_INDENT = K.DESC_LINE .. "   "
--- Lines under a quest: its follow-ups (each with its possible rewards; 2nd value: true when some carry item links) as an indented block (title, level, level required, XP), muted
+-- Lines under a quest: its follow-ups (each with its possible rewards; 2nd value: true when some carry item links) as
+-- an indented block (title, level, level required, XP), muted
 -- as they cannot be picked up yet. Beyond K.MAX_CHAIN_LINES, the last ones share a single line.
 function Geo.ChainLines(id)
   local chain = Geo.ChainQuests(id)
@@ -208,4 +210,5 @@ function Geo.ChainLines(id)
 end
 
 -- Shared with the next files.
-ns.ICON, ns.PassStates, ns.StateIcons, ns.journalStates, ns.nearStates = ICON, PassStates, StateIcons, journalStates, nearStates
+ns.ICON, ns.PassStates, ns.StateIcons, ns.journalStates = ICON, PassStates, StateIcons, journalStates
+ns.nearStates = nearStates

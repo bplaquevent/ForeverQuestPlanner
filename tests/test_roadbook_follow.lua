@@ -199,7 +199,8 @@ do
   Geo.Recompute(nil, true)
   local titles = {}
   for i = 2, #Geo.Frozen().route do titles[#titles + 1] = Geo.Frozen().route[i].task.title end
-  check("steps and transports of the quest taken out gone, history kept", table.concat(titles, " ") == "q2 kept q1 visit")
+  check("steps and transports of the quest taken out gone, history kept", table.concat(titles,
+    " ") == "q2 kept q1 visit")
   check("saved", #t.ns.Settings().roadbook.steps == 4)
 end
 

@@ -2,9 +2,11 @@
 -- the "add / remove" buttons of the Roadbook list (with their chain questions).
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
-local Geo, Color, GeoReady, IsInLog, K, L, LogQuests = ns.Geo, ns.Color, ns.GeoReady, ns.IsInLog, ns.K, ns.L, ns.LogQuests
-local PointText, Print, QDB, QGet, Refresh, Settings, State = ns.PointText, ns.Print, ns.QDB, ns.QGet, ns.Refresh, ns.Settings, ns.State
+local _, ns = ...
+local Geo, Color, GeoReady, IsInLog, K, L = ns.Geo, ns.Color, ns.GeoReady, ns.IsInLog, ns.K, ns.L
+local LogQuests = ns.LogQuests
+local PointText, Print, QDB, QGet, Refresh, Settings = ns.PointText, ns.Print, ns.QDB, ns.QGet, ns.Refresh, ns.Settings
+local State = ns.State
 local Guard = ns.Guard
 
 ---------------------------------------------------------------------------
@@ -121,7 +123,8 @@ end
 local pinIcon
 local function PinIcon()
   if pinIcon == nil then
-    pinIcon = Geo.HasAtlas("Waypoint-MapPin-Tracked") and "|A:Waypoint-MapPin-Tracked:18:18|a " or Color("ff66ff", L["[Pin] "])
+    pinIcon = Geo.HasAtlas("Waypoint-MapPin-Tracked") and "|A:Waypoint-MapPin-Tracked:18:18|a " or Color("ff66ff",
+      L["[Pin] "])
   end
   return pinIcon
 end
@@ -255,7 +258,8 @@ StaticPopupDialogs["FQP_ADD_CHAIN"] = {
   timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 }
 StaticPopupDialogs["FQP_REMOVE_CHAIN"] = {
-  text = L["\"%s\" and %d of its follow-up quest(s) are in the Roadbook list. Remove the whole chain, or this quest only?"],
+  text = L["\"%s\" and %d of its follow-up quest(s) are in the Roadbook list. Remove the whole chain, or this " ..
+    "quest only?"],
   button1 = L["Whole chain"],
   button3 = L["This quest only"],
   button2 = CANCEL or L["Cancel"],
@@ -267,13 +271,16 @@ StaticPopupDialogs["FQP_REMOVE_CHAIN"] = {
 -- list: { { id, title, level } }; returns the b1 / b2 buttons of a category bar.
 function Geo.CustomBulkButtons(list)
   local locked = State.computing and true or nil
-  return { text = L["Add all"], disabled = locked, fn = function() if not Geo.ListLocked() then Geo.CustomAddList(list) end end,
+  return { text = L["Add all"], disabled = locked, fn = function() if not Geo.ListLocked() then
+    Geo.CustomAddList(list) end end,
       tip = { L["Add every quest of this category to the Roadbook list"], K.CUSTOM_TIP } },
-    { text = L["Remove all"], disabled = locked, fn = function() if not Geo.ListLocked() then Geo.CustomRemoveList(list) end end,
+    { text = L["Remove all"], disabled = locked, fn = function() if not Geo.ListLocked() then
+      Geo.CustomRemoveList(list) end end,
       tip = { L["Remove every quest of this category from the Roadbook list"], K.CUSTOM_TIP } }
 end
 
 -- Shared with the next files.
-ns.ActivePin, ns.ClearPin, ns.OnWaypointChanged, ns.PinIcon, ns.PinPoint, ns.SetWatched = ActivePin, ClearPin, OnWaypointChanged, PinIcon, PinPoint, SetWatched
+ns.ActivePin, ns.ClearPin, ns.OnWaypointChanged, ns.PinIcon = ActivePin, ClearPin, OnWaypointChanged, PinIcon
+ns.PinPoint, ns.SetWatched = PinPoint, SetWatched
 ns.WatchOnly, ns.IsWatched, ns.OpenQuestDetails = WatchOnly, IsWatched, OpenQuestDetails
 ns.IsPinned = IsPinned

@@ -20,17 +20,22 @@ local function data(dataVersion, learnedVersion)
     ForeverQuestPlannerDB = { ["Other-Realm"] = {} }, ForeverQuestPlannerBench = { x = 1 } }
 end
 local function charactersKept(env) local c = env.ForeverQuestPlannerSettings.chars
-  return c ~= nil and c["Other-Realm"] ~= nil and env.ForeverQuestPlannerDB ~= nil and env.ForeverQuestPlannerBench ~= nil end
+  return c ~= nil and c["Other-Realm"] ~= nil and env.ForeverQuestPlannerDB ~= nil and env.ForeverQuestPlannerBench
+    ~= nil end
 local function charactersGone(env) local c = env.ForeverQuestPlannerSettings.chars
-  return (c == nil or c["Other-Realm"] == nil) and env.ForeverQuestPlannerDB == nil and env.ForeverQuestPlannerBench == nil end
+  return (c == nil or c["Other-Realm"] == nil) and env.ForeverQuestPlannerDB == nil and env.ForeverQuestPlannerBench
+    == nil end
 local function learnedKept(ns) local s = ns.LearnedData()
   local mine, other = s.chars["Test-Realm"], s.chars["Other-Realm"]
-  return mine ~= nil and mine.mountSpeed == 11.2 and mine.bind.name == "Orgrimmar" and other ~= nil and other.mountSpeed == 14
-    and ns.TravelSpeed() == 11.2 and ns.LearnedChar().bind.name == "Orgrimmar" and #s.passes == 1 and s.teleportArrivals[556] ~= nil and s.classTrainers ~= nil and s.classTrainers.SHAMAN[7] == true end
+  return mine ~= nil and mine.mountSpeed == 11.2 and mine.bind.name == "Orgrimmar" and other ~= nil
+    and other.mountSpeed == 14
+    and ns.TravelSpeed() == 11.2 and ns.LearnedChar().bind.name == "Orgrimmar" and #s.passes == 1
+      and s.teleportArrivals[556] ~= nil and s.classTrainers ~= nil and s.classTrainers.SHAMAN[7] == true end
 local function learnedGone(ns) local s = ns.LearnedData()
   return ns.LearnedChar().mountSpeed == nil and ns.LearnedChar().bind == nil and s.chars["Other-Realm"] == nil
     and ns.TravelSpeed() == 7 and #s.passes == 0 and s.teleportArrivals[556] == nil and s.classTrainers == nil end
-local function stamped(env) local r = env.ForeverQuestPlannerSettings return r.dataVersion == 1 and r.learnedVersion == 1 end
+local function stamped(env) local r = env.ForeverQuestPlannerSettings return r.dataVersion == 1
+  and r.learnedVersion == 1 end
 
 do local env, _, log = login({})
   check("first install: stamped, silent", stamped(env) and not saidCharacters(log) and not saidLearned(log)) end
@@ -50,19 +55,22 @@ for _, case in ipairs({ { 1, 1, false, false }, { 0, 1, true, false }, { 2, 1, t
 end
 
 do local env, _, log = login({ ForeverQuestPlannerDB = { a = {} } })
-  check("captures alone: erased, one message", env.ForeverQuestPlannerDB == nil and saidCharacters(log) and not saidLearned(log)) end
+  check("captures alone: erased, one message", env.ForeverQuestPlannerDB == nil and saidCharacters(log)
+    and not saidLearned(log)) end
 
 for _, case in ipairs({ { "reset", "FQP_RESET", false }, { "reset all", "FQP_RESET_ALL", true } }) do
   local env, ns, log = login(data(1, 1))
   local cmd, popup, all = case[1], case[2], case[3]
   ns.Settings().mapWhole = false
   env.SlashCmdList.FOREVERQUESTPLANNER(cmd)
-  check(cmd .. ": asks first", log.popups[#log.popups] == popup and charactersKept(env) and learnedKept(ns) and log.reloads == 0)
+  check(cmd .. ": asks first", log.popups[#log.popups] == popup and charactersKept(env) and learnedKept(ns)
+    and log.reloads == 0)
   ns.State.computing = true
   env.StaticPopupDialogs[popup].OnAccept()
   local shown = #log.popups
   env.SlashCmdList.FOREVERQUESTPLANNER(cmd)
-  check(cmd .. ": refused while computing", log.reloads == 0 and #log.popups == shown and charactersKept(env) and learnedKept(ns))
+  check(cmd .. ": refused while computing", log.reloads == 0 and #log.popups == shown and charactersKept(env)
+    and learnedKept(ns))
   ns.State.computing = nil
   env.StaticPopupDialogs[popup].OnAccept()
   check(cmd .. ": characters erased, reload", charactersGone(env) and log.reloads == 1 and stamped(env))
@@ -74,7 +82,8 @@ end
 
 do local _, ns = login({ ForeverQuestPlannerSettings = { dataVersion = 1, learnedVersion = 1,
     learned = { passes = { PASS, { a = "bad" } }, teleportArrivals = 7 } } })
-  check("damaged pass dropped", #ns.LearnedData().passes == 1 and type(ns.LearnedData().teleportArrivals) == "table") end
+  check("damaged pass dropped", #ns.LearnedData().passes == 1 and type(ns.LearnedData().teleportArrivals)
+    == "table") end
 
 do -- the part learned for one character
   local env, ns, log = login(data(1, 1))
@@ -85,17 +94,20 @@ do -- the part learned for one character
   env.IsMounted = function() return true end
   env.GetUnitSpeed = function() return 0, 9.8 end
   ns.Geo.LearnMountSpeed()
-  check("mount speed learned apart", ns.TravelSpeed() == 9.8 and recs["Test-Realm"].mountSpeed == 11.2 and recs["Third-Realm"].guid == "Player-1-CCCC")
+  check("mount speed learned apart", ns.TravelSpeed() == 9.8 and recs["Test-Realm"].mountSpeed == 11.2
+    and recs["Third-Realm"].guid == "Player-1-CCCC")
   log.who = { name = "Test", guid = "Player-1-AAAA" }
   check("same character: found again", ns.TravelSpeed() == 11.2 and ns.LearnedChar().bind.name == "Orgrimmar")
   -- no identifier: nothing read, nothing lost
   log.who = { name = "Test", guid = nil }
   check("no identifier: nothing read", ns.TravelSpeed() == 7 and ns.LearnedChar().bind == nil)
   ns.Geo.LearnMountSpeed()
-  check("no identifier: nothing written", recs["Test-Realm"].mountSpeed == 11.2 and recs["Test-Realm"].guid == "Player-1-AAAA")
+  check("no identifier: nothing written", recs["Test-Realm"].mountSpeed == 11.2
+    and recs["Test-Realm"].guid == "Player-1-AAAA")
   -- made again under the same name: another identifier
   log.who = { name = "Test", guid = "Player-1-DDDD" }
-  check("made again: starts afresh", ns.TravelSpeed() == 7 and ns.LearnedChar().bind == nil and recs["Test-Realm"].guid == "Player-1-DDDD")
+  check("made again: starts afresh", ns.TravelSpeed() == 7 and ns.LearnedChar().bind == nil
+    and recs["Test-Realm"].guid == "Player-1-DDDD")
   check("made again: others and passes kept", recs["Other-Realm"].mountSpeed == 14 and #ns.LearnedData().passes == 1)
 end
 

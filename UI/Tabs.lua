@@ -1,12 +1,17 @@
 -- Forever Quest Planner: Quest log, Available and Nearby tabs.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
-local Color, CurrentMapSet, EntryHaystack, Geo, GeoReady = ns.Color, ns.CurrentMapSet, ns.EntryHaystack, ns.Geo, ns.GeoReady
-local IsWatched, K, L, MatchWords, MoneyText, NearItems = ns.IsWatched, ns.K, ns.L, ns.MatchWords, ns.MoneyText, ns.NearItems
-local Normalize, PassStates, PlayerPos, Plural, PointText = ns.Normalize, ns.PassStates, ns.PlayerPos, ns.Plural, ns.PointText
-local QuestHaystack, RemainingObjectives, RenderList, Settings = ns.QuestHaystack, ns.RemainingObjectives, ns.RenderList, ns.Settings
-local ShowMessage, ScanIfNeeded, State, StateIcons, journalStates = ns.ShowMessage, ns.ScanIfNeeded, ns.State, ns.StateIcons, ns.journalStates
+local _, ns = ...
+local Color, CurrentMapSet, EntryHaystack, Geo = ns.Color, ns.CurrentMapSet, ns.EntryHaystack, ns.Geo
+local GeoReady = ns.GeoReady
+local IsWatched, K, L, MatchWords, MoneyText = ns.IsWatched, ns.K, ns.L, ns.MatchWords, ns.MoneyText
+local NearItems = ns.NearItems
+local Normalize, PassStates, PlayerPos, Plural = ns.Normalize, ns.PassStates, ns.PlayerPos, ns.Plural
+local PointText = ns.PointText
+local QuestHaystack, RemainingObjectives, RenderList = ns.QuestHaystack, ns.RemainingObjectives, ns.RenderList
+local Settings = ns.Settings
+local ShowMessage, ScanIfNeeded, State, StateIcons = ns.ShowMessage, ns.ScanIfNeeded, ns.State, ns.StateIcons
+local journalStates = ns.journalStates
 local nearStates, panels, scan = ns.nearStates, ns.panels, ns.scan
 local KindNames, KindTitle = ns.KindNames, ns.KindTitle
 
@@ -14,11 +19,13 @@ local KindNames, KindTitle = ns.KindNames, ns.KindTitle
 -- Quest log tab (to do / to abandon)
 ---------------------------------------------------------------------------
 local function AbandonButton(q)
-  return { tip = { L["Abandon"], L["Abandons the quest (asks for confirmation)."] }, fn = function() StaticPopup_Show("FQE_ABANDON", q.title or "?", nil, q.id) end }
+  return { tip = { L["Abandon"], L["Abandons the quest (asks for confirmation)."] },
+    fn = function() StaticPopup_Show("FQE_ABANDON", q.title or "?", nil, q.id) end }
 end
 
 local function QuestLine(q)
-  return Geo.QuestTitle(q.title, { id = q.id, level = q.level, tag = q.tag or "", isClass = q._isClass, isProf = q._isProf })
+  return Geo.QuestTitle(q.title, { id = q.id, level = q.level, tag = q.tag or "", isClass = q._isClass,
+    isProf = q._isProf })
 end
 
 -- Figures of a quest of the log: XP, money, group, interesting reward.
@@ -42,7 +49,8 @@ local function RenderTodo(a)
     if searching then
       local kept = {}
       for _, q in ipairs(quests) do
-        if (#State.todoQuery == 0 or MatchWords(QuestHaystack(q), State.todoQuery)) and PassStates(q.id, journalStates, q._abandon) then
+        if (#State.todoQuery == 0 or MatchWords(QuestHaystack(q), State.todoQuery)) and PassStates(q.id, journalStates,
+          q._abandon) then
           kept[#kept + 1] = q
         end
       end
@@ -63,7 +71,8 @@ local function RenderTodo(a)
     local addAll, removeAll = Geo.CustomBulkButtons(list)
     items[#items + 1] = { header = true, kind = kind, key = key, label = text, b1 = addAll, b2 = removeAll }
     for _, q in ipairs(quests) do
-      local body = "  " .. StateIcons(q.id) .. (q._abandon and Color(K.DESC.abandon, L["[To abandon] "]) or "") .. QuestLine(q)
+      local body = "  " .. StateIcons(q.id) .. (q._abandon and Color(K.DESC.abandon, L["[To abandon] "]) or "") ..
+        QuestLine(q)
       if q._abandon then body = body .. Geo.DescLine(Color(K.DESC.abandon, L["Reason: "] .. q._abandon)) end
       body = body .. detail(q) .. QuestFigures(q)
       if q._chain then body = body .. Geo.DescLine(Color(K.DESC.chain, q._chain)) end
@@ -91,7 +100,9 @@ local function RenderTodo(a)
   end
 
   if #a.abandon > 0 and not searching then
-    items[#items + 1] = { text = Color(K.DESC.abandon, string.format(L["%s recommended for abandoning: orange lines marked [To abandon], in their category."], Plural(#a.abandon, L["quest"]))),
+    items[#items + 1] = { text = Color(K.DESC.abandon,
+      string.format(L["%s recommended for abandoning: orange lines marked [To abandon], in their category."],
+      Plural(#a.abandon, L["quest"]))),
       tint = { 0.9, 0.5, 0.25 }, stripe = { 1, 0.5, 0.15 } }
   end
 
@@ -113,7 +124,8 @@ local function RenderTodo(a)
   end
 
   for _, g in ipairs(a.instances) do
-    category(g.kind, g.kind .. ":" .. g.name, Geo.WithLevel(KindTitle({ g.kind }, g.name), g.name), g.quests, normalDetail)
+    category(g.kind, g.kind .. ":" .. g.name, Geo.WithLevel(KindTitle({ g.kind }, g.name), g.name), g.quests,
+      normalDetail)
   end
 
   if #singles > 0 then
@@ -127,7 +139,8 @@ local function RenderTodo(a)
   local hasQuests = false
   for _, it in ipairs(items) do if it.header then hasQuests = true break end end
   if not hasQuests then
-    items[#items + 1] = { text = searching and L["No quest matches the search or filters."] or L["Your quest log is empty."] }
+    items[#items + 1] = { text = searching and L["No quest matches the search or filters."]
+      or L["Your quest log is empty."] }
   end
   RenderList(panels.groups, "groups", items, searching)
 end
@@ -183,8 +196,10 @@ local function RenderAvailable()
   local groups, total = Geo.AvailableGroups(State.availFilter, searching and function(e)
     return MatchWords(EntryHaystack(e), State.availQuery)
   end or nil, Settings().showLowLevel)
-  local head = string.format(Settings().showLowLevel and L["%s available, low level included, according to QuestieDB. Quests specific to Forever may be missing."]
-    or L["%s available (low level excluded), according to QuestieDB. Quests specific to Forever may be missing."], Plural(total, L["quest"]))
+  local head = string.format(Settings().showLowLevel
+    and L["%s available, low level included, according to QuestieDB. Quests specific to Forever may be missing."]
+    or L["%s available (low level excluded), according to QuestieDB. Quests specific to Forever may be missing."],
+      Plural(total, L["quest"]))
   local items = { { text = Color("aaaaaa", head) } }
   for _, g in ipairs(groups) do
     table.sort(g.list, function(a, b) return (a.level or 0) < (b.level or 0) end)
@@ -193,12 +208,14 @@ local function RenderAvailable()
     local addAll, removeAll = Geo.CustomBulkButtons(list)
     local title = g.kinds and string.format(L["%s (%s)"], g.name, KindNames(g.kinds)) or g.name
     if g.kind ~= "class" then title = Geo.WithLevel(title, g.name) end
-    items[#items + 1] = { header = true, kind = g.kind, key = g.name, label = title .. " - " .. Plural(#g.list, L["quest"]),
+    items[#items + 1] = { header = true, kind = g.kind, key = g.name, label = title .. " - " .. Plural(#g.list,
+      L["quest"]),
       b1 = addAll, b2 = removeAll }
     for _, e in ipairs(g.list) do
       local D = K.DESC
       local text = "  " .. StateIcons(e.id) ..
-        Geo.QuestTitle(e.name, { id = e.id, level = e.level, isClass = e.isClass, isProf = e.isProf, kind = e.kind, instance = e.instance, doubts = e.doubts }) ..
+        Geo.QuestTitle(e.name, { id = e.id, level = e.level, isClass = e.isClass, isProf = e.isProf, kind = e.kind,
+          instance = e.instance, doubts = e.doubts }) ..
         Geo.DescLine(e.starter and Color(D.action, L["Given by: "] .. e.starter) or nil) ..
         Geo.DescLine(Geo.XPText(e.xp, true), Color(D.meta, L["requires level "] .. e.reqLevel),
           e.lowLevel and Color(D.meta, L["low level"]) or nil, e.repeatable and Color(D.meta, L["repeatable"]) or nil,
@@ -218,7 +235,10 @@ local function RenderAvailable()
         place = function() return Geo.GiverPoint(id, PlayerPos()) end, placeTitle = e.name }
     end
   end
-  if total == 0 then items[#items + 1] = { text = searching and L["No quest matches the search."] or L["No quest available for this filter."] } end
+  if total == 0 then
+    items[#items + 1] = { text = searching and L["No quest matches the search."]
+      or L["No quest available for this filter."] }
+  end
   RenderList(panel, "avail", items, searching)
 end
 
@@ -243,20 +263,24 @@ local function RenderNear()
     where = string.format(L["Within %d m"], State.nearRadius)
   end
   local info = where .. L[" - updated automatically every 3 s."]
-  if scan.running then info = info .. "\n" .. Color("ff8040", ScanText(L["Scanning available quests: \"Available quests\" will fill in."])) end
+  if scan.running then
+    info = info .. "\n" .. Color("ff8040", ScanText(L["Scanning available quests: \"Available quests\" will fill in."]))
+  end
   local items = { { text = Color("aaaaaa", info) } }
 
   local function matches(it)
     if not PassStates(it.id, nearStates) then return false end
     if #State.nearQuery == 0 then return true end
-    return MatchWords(Normalize(table.concat({ it.label or "", it.giver or "", it.extra or "", PointText(it.p) }, " ")), State.nearQuery)
+    return MatchWords(Normalize(table.concat({ it.label or "", it.giver or "", it.extra or "", PointText(it.p) }, " ")),
+      State.nearQuery)
   end
 
   -- Quest to turn in or to pick up.
   local function row(it)
     local D = K.DESC
     local take = it.kind == "take"
-    local figures = Geo.DescLine(take and Geo.XPText(it.xp, true) or nil, Color(D.meta, string.format(L["%.0f m"], it.d)),
+    local figures = Geo.DescLine(take and Geo.XPText(it.xp, true) or nil, Color(D.meta, string.format(L["%.0f m"],
+      it.d)),
       (take and it.lowLevel) and Color(D.meta, L["low level"]) or nil)
     local who = (take and L["Given by: "] or L["Turn in to: "]) .. (it.giver or "?")
     local text = "  " .. StateIcons(it.id) ..
@@ -274,7 +298,8 @@ local function RenderNear()
     local D = K.DESC
     local text = "  " .. StateIcons(g.id) .. Geo.QuestTitle(g.label, g.id and { id = g.id, level = g.level } or nil)
     for _, it in ipairs(g.steps) do
-      text = text .. Geo.DescLine(Color(D.action, L["Objective: "] .. (it.extra or "?") .. K.DESC_SEP .. PointText(it.p)),
+      text = text .. Geo.DescLine(Color(D.action, L["Objective: "] .. (it.extra or "?") .. K.DESC_SEP ..
+        PointText(it.p)),
         Color(D.meta, string.format(L["%.0f m"], it.d)))
     end
     text = text .. Geo.ChainTextLine(g.id)
@@ -315,14 +340,16 @@ local function RenderNear()
         end
       end
       local addAll, removeAll = Geo.CustomBulkButtons(quests)
-      items[#items + 1] = { header = true, kind = sec.kind, key = sec.kind, label = sec.label .. " - " .. Plural(#list, sec.unit),
+      items[#items + 1] = { header = true, kind = sec.kind, key = sec.kind, label = sec.label .. " - " .. Plural(#list,
+        sec.unit),
         b1 = addAll, b2 = removeAll }
       for _, it in ipairs(list) do items[#items + 1] = it.steps and questRow(it) or row(it) end
     end
   end
 
   if #found == 0 then
-    items[#items + 1] = { text = State.nearRadius == "zone" and L["Nothing to do in the current zone."] or L["Nothing to do within this radius. Try a larger radius or \"Current zone\"."] }
+    items[#items + 1] = { text = State.nearRadius == "zone" and L["Nothing to do in the current zone."]
+      or L["Nothing to do within this radius. Try a larger radius or \"Current zone\"."] }
   end
   if #State.nearQuery > 0 or next(nearStates) ~= nil then
     local any = false

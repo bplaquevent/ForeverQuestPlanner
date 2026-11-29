@@ -25,20 +25,26 @@ L["%.0f m"] = "%.0f m"
 L["%.1f kyd"] = "%.1f km"
 L["%d quest step(s) inside"] = "%d étape(s) de quête à l'intérieur"
 L["%d quest(s) added to the Roadbook list"] = "%d quête(s) ajoutée(s) à la liste du Roadbook"
-L["%d quest(s) of the chain added to the Roadbook list"] = "%d quête(s) de la suite ajoutée(s) à la liste du Roadbook"
+L["%d quest(s) of the chain added to the Roadbook list"] =
+  "%d quête(s) de la suite ajoutée(s) à la liste du Roadbook"
 L["%d quest(s) removed from the Roadbook list"] = "%d quête(s) retirée(s) de la liste du Roadbook"
-L["%d quests exported, reloading the UI to write the file…"] = "%d quêtes exportées, rechargement de l'interface pour écrire le fichier…"
-L["%d s (up to %d s) · you can keep playing meanwhile"] = "%d s (jusqu'à %d s) · tu peux continuer à jouer pendant ce temps"
+L["%d quests exported, reloading the UI to write the file…"] =
+  "%d quêtes exportées, rechargement de l'interface pour écrire le fichier…"
+L["%d s (up to %d s) · you can keep playing meanwhile"] =
+  "%d s (jusqu'à %d s) · tu peux continuer à jouer pendant ce temps"
 L["%d to abandon"] = "%d à abandonner"
 L["%d tracked"] = "%d suivie(s)"
 L["%d yd"] = "%d m"
 L["%d/%d steps finished"] = "%d/%d étapes terminées"
 L["%s %d required to turn in (you: %d)"] = "%s %d requis pour la rendre (toi : %d)"
 L["%s (%s)"] = "%s (%s)"
-L["%s available (low level excluded), according to QuestieDB. Quests specific to Forever may be missing."] = "%s disponible(s) (hors bas niveau), d'après QuestieDB. Les quêtes propres à Forever peuvent manquer."
-L["%s available, low level included, according to QuestieDB. Quests specific to Forever may be missing."] = "%s disponible(s), bas niveau compris, d'après QuestieDB. Les quêtes propres à Forever peuvent manquer."
+L["%s available (low level excluded), according to QuestieDB. Quests specific to Forever may be missing."] =
+  "%s disponible(s) (hors bas niveau), d'après QuestieDB. Les quêtes propres à Forever peuvent manquer."
+L["%s available, low level included, according to QuestieDB. Quests specific to Forever may be missing."] =
+  "%s disponible(s), bas niveau compris, d'après QuestieDB. Les quêtes propres à Forever peuvent manquer."
 L["%s cannot be planned"] = "%s impossible(s) à planifier"
-L["%s recommended for abandoning: orange lines marked [To abandon], in their category."] = "%s recommandée(s) à l'abandon : lignes orange marquées [À abandonner], dans leur catégorie."
+L["%s recommended for abandoning: orange lines marked [To abandon], in their category."] =
+  "%s recommandée(s) à l'abandon : lignes orange marquées [À abandonner], dans leur catégorie."
 L["%s. Abandon the quest, then pick it up again from %s."] = "%s. Abandonne la quête, puis reprends-la auprès de %s."
 L["%s: %s"] = "%s : %s"
 L["%s: %s required"] = "%s : %s requis"
@@ -55,13 +61,19 @@ L["< Back to the quest log"] = "< Retour au journal"
 L["[Pin] "] = "[Repère] "
 L["[To abandon] "] = "[À abandonner] "
 L["\"%s\""] = "« %s »"
-L["\"%s\" and %d of its follow-up quest(s) are in the Roadbook list. Remove the whole chain, or this quest only?"] = "« %s » et %d de ses quêtes de suite sont dans la liste du Roadbook. Retirer toute la suite, ou cette quête seule ?"
-L["\"%s\" has %d follow-up quest(s). Add it to the Roadbook list with its whole chain, or alone?"] = "« %s » a %d quête(s) de suite. L'ajouter à la liste du Roadbook avec toute sa suite, ou seule ?"
-L["A Roadbook computation is running: try again in a moment."] = "Un calcul de Roadbook est en cours : réessaie dans un instant."
-L["A Roadbook is followed: the map shows only its steps (turn its tracking off to place a pin)."] = "Un Roadbook est suivi : la carte n'affiche que ses étapes (désactive son suivi pour placer un repère)."
+L["\"%s\" and %d of its follow-up quest(s) are in the Roadbook list. Remove the whole chain, or this " ..
+  "quest only?"] = "« %s » et %d de ses quêtes de suite sont dans la liste du Roadbook. Retirer toute la suite, ou "
+  .. "cette quête seule ?"
+L["\"%s\" has %d follow-up quest(s). Add it to the Roadbook list with its whole chain, or alone?"] =
+  "« %s » a %d quête(s) de suite. L'ajouter à la liste du Roadbook avec toute sa suite, ou seule ?"
+L["A Roadbook computation is running: try again in a moment."] =
+  "Un calcul de Roadbook est en cours : réessaie dans un instant."
+L["A Roadbook is followed: the map shows only its steps (turn its tracking off to place a pin)."] =
+  "Un Roadbook est suivi : la carte n'affiche que ses étapes (désactive son suivi pour placer un repère)."
 L["Abandon"] = "Abandonner"
 L["Abandon API not found in this client."] = "API d'abandon introuvable dans ce client."
-L["Abandon the quest \"%s\"?\n\nYour progress on this quest will be lost."] = "Abandonner la quête « %s » ?\n\nLa progression de cette quête sera perdue."
+L["Abandon the quest \"%s\"?\n\nYour progress on this quest will be lost."] =
+  "Abandonner la quête « %s » ?\n\nLa progression de cette quête sera perdue."
 L["Abandons the quest (asks for confirmation)."] = "Abandonne la quête (demande une confirmation)."
 L["Activate nearby flight masters"] = "Activer les maîtres de vol proches"
 L["activate the flight master"] = "activer le maître de vol"
@@ -69,7 +81,8 @@ L["Activate the flight path of "] = "Activer le vol de "
 L["Add"] = "Ajouter"
 L["Add \"%s\" to the Roadbook list?"] = "Ajouter « %s » à la liste du Roadbook ?"
 L["Add all"] = "Tout ajouter"
-L["Add every quest of this category to the Roadbook list"] = "Ajouter toutes les quêtes de cette catégorie à la liste du Roadbook"
+L["Add every quest of this category to the Roadbook list"] =
+  "Ajouter toutes les quêtes de cette catégorie à la liste du Roadbook"
 L["Add to the Roadbook list"] = "Ajouter à la liste du Roadbook"
 L["Added to the Roadbook list: "] = "Ajoutée à la liste du Roadbook : "
 L["airship"] = "dirigeable"
@@ -83,7 +96,8 @@ L["Arrived at the hearthstone destination"] = "Arrivé à destination de la pier
 L["Assassination"] = "Assassinat"
 L["Auto"] = "Auto"
 L["Auto mode off."] = "Mode Auto désactivé."
-L["Auto mode on: each quest you accept is proposed for the Roadbook list."] = "Mode Auto activé : chaque quête acceptée est proposée pour la liste du Roadbook."
+L["Auto mode on: each quest you accept is proposed for the Roadbook list."] =
+  "Mode Auto activé : chaque quête acceptée est proposée pour la liste du Roadbook."
 L["Available"] = "Disponibles"
 L["Available quests"] = "Quêtes disponibles"
 L["Back by hearthstone"] = "Retour par la pierre de foyer"
@@ -98,11 +112,13 @@ L["C_QuestLog API not found, cannot export."] = "API C_QuestLog introuvable, exp
 L["Cancel"] = "Annuler"
 L["Cannot be planned: "] = "Impossible à planifier : "
 L["Capture error: "] = "Erreur de capture : "
-L["Capture interrupted by a Roadbook computation: try again."] = "Capture interrompue par un calcul de Roadbook : réessaie."
+L["Capture interrupted by a Roadbook computation: try again."] =
+  "Capture interrompue par un calcul de Roadbook : réessaie."
 L["Capturing the Roadbook problem for the test bench…"] = "Capture du problème du Roadbook pour le banc d'essai…"
 L["Cast "] = "Lancer "
 L["Center horizontally"] = "Centrer horizontalement"
-L["Chain refused: \"%s\" requires level %d, the quests of the list only reach level %d."] = "Suite refusée : \"%s\" demande le niveau %d, les quêtes de la liste n'atteignent que le niveau %d."
+L["Chain refused: \"%s\" requires level %d, the quests of the list only reach level %d."] =
+  "Suite refusée : \"%s\" demande le niveau %d, les quêtes de la liste n'atteignent que le niveau %d."
 L["Class"] = "Classe"
 L["Class & professions"] = "Classe & métiers"
 L["Class teleports ignored by the Roadbook."] = "Téléportations de classe ignorées par le Roadbook."
@@ -110,7 +126,8 @@ L["Class teleports used by the Roadbook."] = "Téléportations de classe utilis�
 L["Class trainer"] = "Maître de classe"
 L["Click to copy the link"] = "Clic pour copier le lien"
 L["Click: cancel this priority"] = "Clic : annuler cette priorité"
-L["Click: center the map and select the quest in the quest log"] = "Clic : centrer la carte et sélectionner la quête dans le journal"
+L["Click: center the map and select the quest in the quest log"] =
+  "Clic : centrer la carte et sélectionner la quête dans le journal"
 L["Click: go there first, then carry on with the Roadbook"] = "Clic : y aller en priorité, puis reprendre le Roadbook"
 L["Click: open or close the map on the objective"] = "Clic : ouvrir ou fermer la carte sur l'objectif"
 L["Collect"] = "Collecte"
@@ -128,23 +145,41 @@ L["Defaults"] = "Valeurs par défaut"
 L["Delivery"] = "Livraison"
 L["Departure: "] = "Départ : "
 L["Difficulty"] = "Difficulté"
-L["Difficulty, time estimates, Roadbook and Objective options."] = "Difficulté, estimation du temps, options du Roadbook et de l'Objectif."
+L["Difficulty, time estimates, Roadbook and Objective options."] =
+  "Difficulté, estimation du temps, options du Roadbook et de l'Objectif."
 L["Doable single quests"] = "Quêtes isolées faisables"
 L["Doubtful"] = "Douteuse"
 L["Dungeon"] = "Donjon"
 L["dungeon: "] = "donjon : "
 L["Dungeons"] = "Donjons"
-L["Each quest you accept is proposed for the Roadbook list (a window asks each time)."] = "Chaque quête acceptée est proposée pour la liste du Roadbook (une fenêtre demande à chaque fois)."
+L["Each quest you accept is proposed for the Roadbook list (a window asks each time)."] =
+  "Chaque quête acceptée est proposée pour la liste du Roadbook (une fenêtre demande à chaque fois)."
 L["Elite"] = "Élite"
-L["Empties the Roadbook: its steps, their progress and the quest list."] = "Vide le Roadbook : ses étapes, leur progression et la liste de quêtes."
+L["Empties the Roadbook: its steps, their progress and the quest list."] =
+  "Vide le Roadbook : ses étapes, leur progression et la liste de quêtes."
 L["Empty"] = "Vider"
-L["Empty the Roadbook?\n\nIts steps, their progress and the quest list are lost."] = "Vider le Roadbook ?\n\nSes étapes, leur progression et la liste de quêtes sont perdues."
+L["Empty the Roadbook?\n\nIts steps, their progress and the quest list are lost."] =
+  "Vider le Roadbook ?\n\nSes étapes, leur progression et la liste de quêtes sont perdues."
 L["Enchanting"] = "Enchantement"
 L["Engineering"] = "Ingénierie"
 L["enter the instance"] = "entrer dans l'instance"
 L["Erase"] = "Effacer"
-L["Erase ALL the data saved by Forever Quest Planner?\n\nFor EVERY character: settings and window positions, quest lists and Roadbooks, and the captures. What the addon learned in game (zone passes, teleport arrivals, hearthstone places, mount speeds) is erased TOO. This cannot be undone. The interface is then reloaded."] = "Effacer TOUTES les données enregistrées par Forever Quest Planner ?\n\nPour TOUS les personnages : réglages et position des fenêtres, listes de quêtes et Roadbooks, et les captures. Ce que l'addon a appris en jeu (passages de zone, arrivées de téléportation, lieux de pierre de foyer, vitesses de monture) est AUSSI effacé. Cette action est irréversible. L'interface est ensuite rechargée."
-L["Erase the characters' saved data?\n\nFor EVERY character: settings and window positions, quest lists and Roadbooks, and the captures. What the addon learned in game (zone passes, teleport arrivals, hearthstone places, mount speeds) is kept. This cannot be undone. The interface is then reloaded."] = "Effacer les données des personnages ?\n\nPour TOUS les personnages : réglages et position des fenêtres, listes de quêtes et Roadbooks, et les captures. Ce que l'addon a appris en jeu (passages de zone, arrivées de téléportation, lieux de pierre de foyer, vitesses de monture) est conservé. Cette action est irréversible. L'interface est ensuite rechargée."
+L["Erase ALL the data saved by Forever Quest Planner?\n\nFor EVERY character: settings and window " ..
+  "positions, quest lists and Roadbooks, and the captures. What the addon learned in game (zone " ..
+  "passes, teleport arrivals, hearthstone places, mount speeds) is erased TOO. This cannot be " ..
+  "undone. The interface is then reloaded."] =
+  "Effacer TOUTES les données enregistrées par Forever Quest Planner ?\n\nPour TOUS les " ..
+  "personnages : réglages et position des fenêtres, listes de quêtes et Roadbooks, et les " ..
+  "captures. Ce que l'addon a appris en jeu (passages de zone, arrivées de téléportation, lieux " ..
+  "de pierre de foyer, vitesses de monture) est AUSSI effacé. Cette action est irréversible. " ..
+  "L'interface est ensuite rechargée."
+L["Erase the characters' saved data?\n\nFor EVERY character: settings and window positions, quest " ..
+  "lists and Roadbooks, and the captures. What the addon learned in game (zone passes, teleport " ..
+  "arrivals, hearthstone places, mount speeds) is kept. This cannot be undone. The interface is then reloaded."] =
+  "Effacer les données des personnages ?\n\nPour TOUS les personnages : réglages et position des " ..
+  "fenêtres, listes de quêtes et Roadbooks, et les captures. Ce que l'addon a appris en jeu " ..
+  "(passages de zone, arrivées de téléportation, lieux de pierre de foyer, vitesses de monture) " ..
+  "est conservé. Cette action est irréversible. L'interface est ensuite rechargée."
 L["Error after computing the Roadbook: "] = "Erreur après le calcul du Roadbook : "
 L["Escort"] = "Escorte"
 L["escort"] = "escorte"
@@ -224,8 +259,13 @@ L["Low-level quests"] = "Quêtes de bas niveau"
 L["Mailbox"] = "Boîte aux lettres"
 L["Mailbox: "] = "Boîte aux lettres : "
 L["Map drawing error: "] = "Erreur d'affichage sur la carte : "
-L["Marks this step as done (already there, other way of travel…); the Objective button moves to the next step."] = "Marque cette étape comme faite (déjà sur place, autre moyen de transport…) ; le bouton Objectif passe à l'étape suivante."
-L["Marks this step as done; the steps to come are planned again without this transport for the way to the next step."] = "Marque cette étape comme faite ; les étapes à venir sont recalculées sans ce transport pour aller à l'étape suivante."
+L["Marks this step as done (already there, other way of travel…); the Objective button moves to " ..
+  "the next step."] = "Marque cette étape comme faite (déjà sur place, autre moyen de transport…) ; le bouton " ..
+  "Objectif passe à l'étape suivante."
+L["Marks this step as done; the steps to come are planned again without this transport for the way " ..
+  "to the next step."] =
+  "Marque cette étape comme faite ; les étapes à venir sont recalculées sans ce transport pour " ..
+  "aller à l'étape suivante."
 L["Max elite quest level"] = "Niveau de quête élite max"
 L["Max quest level"] = "Niveau de quête max"
 L["Minimap icon"] = "Icône de la minimap"
@@ -249,7 +289,12 @@ L["No quest matches the search or filters."] = "Aucune quête ne correspond à l
 L["No quest matches the search."] = "Aucune quête ne correspond à la recherche."
 L["No quest of the list can be located."] = "Aucune quête de la liste ne peut être localisée."
 L["No results for this search or these filters."] = "Aucun résultat pour cette recherche ou ces filtres."
-L["No Roadbook. Fill the list with the \"Add\" button (or \"Add all\" on a category) of the Around me, Quest log and Available tabs. The Roadbook is computed at each change of the list: it does every quest of the list in the least time, and the Objective button follows it."] = "Aucun Roadbook. Remplis la liste avec le bouton \"Ajouter\" (ou \"Tout ajouter\" sur une catégorie) des onglets Autour de moi, Journal et Disponibles. Le Roadbook est calculé à chaque changement de la liste : il fait toutes les quêtes de la liste au plus vite, et le bouton Objectif le suit."
+L["No Roadbook. Fill the list with the \"Add\" button (or \"Add all\" on a category) of the Around " ..
+  "me, Quest log and Available tabs. The Roadbook is computed at each change of the list: it does " ..
+  "every quest of the list in the least time, and the Objective button follows it."] =
+  "Aucun Roadbook. Remplis la liste avec le bouton \"Ajouter\" (ou \"Tout ajouter\" sur une " ..
+  "catégorie) des onglets Autour de moi, Journal et Disponibles. Le Roadbook est calculé à chaque " ..
+  "changement de la liste : il fait toutes les quêtes de la liste au plus vite, et le bouton Objectif le suit."
 L["No such place found."] = "Aucun lieu de ce type trouvé."
 L["no turn-in NPC of your faction"] = "aucun PNJ de rendu de ta faction"
 L["No usable quest found around you."] = "Aucune quête exploitable trouvée autour de toi."
@@ -262,7 +307,8 @@ L["not located"] = "non localisée"
 L["not planned yet"] = "pas encore planifiée"
 L["Not possible in combat, try again once out of combat."] = "Impossible en combat, réessaie une fois sorti du combat."
 L["Nothing to do in the current zone."] = "Rien à faire dans la zone actuelle."
-L["Nothing to do within this radius. Try a larger radius or \"Current zone\"."] = "Rien à faire dans ce rayon. Essaie un rayon plus grand ou « Zone actuelle »."
+L["Nothing to do within this radius. Try a larger radius or \"Current zone\"."] =
+  "Rien à faire dans ce rayon. Essaie un rayon plus grand ou « Zone actuelle »."
 L["NPC of the other faction: "] = "PNJ de l'autre faction : "
 L["object: "] = "objet : "
 L["Objective"] = "Objectif"
@@ -270,22 +316,33 @@ L["objective"] = "objectif"
 L["Objective completed"] = "Objectif terminé"
 L["Objective: "] = "Objectif : "
 L["Objectives not completed yet: "] = "Objectifs pas encore remplis : "
-L["On, as soon as the Roadbook exists: the Objective button, the map pin and the watched quest follow it. Off: paused until turned on again, even after a change of the list; the Roadbook is only computed again by the Recompute icon or a change of its list (greyed steps). Turning it on computes the steps to come again."] = "Activé, dès que le Roadbook existe : le bouton Objectif, le repère sur la carte et la quête suivie le suivent. Désactivé : en pause jusqu'à la réactivation, même après une modification de la liste ; le Roadbook n'est recalculé que par l'icône Recalculer ou une modification de sa liste (étapes grisées). Réactiver le suivi recalcule les étapes à venir."
+L["On, as soon as the Roadbook exists: the Objective button, the map pin and the watched quest " ..
+  "follow it. Off: paused until turned on again, even after a change of the list; the Roadbook is " ..
+  "only computed again by the Recompute icon or a change of its list (greyed steps). Turning it on " ..
+  "computes the steps to come again."] =
+  "Activé, dès que le Roadbook existe : le bouton Objectif, le repère sur la carte et la quête " ..
+  "suivie le suivent. Désactivé : en pause jusqu'à la réactivation, même après une " ..
+  "modification de la liste ; le Roadbook n'est recalculé que par l'icône Recalculer ou une " ..
+  "modification de sa liste (étapes grisées). Réactiver le suivi recalcule les étapes à venir."
 L["OpenMap is not loaded."] = "OpenMap n'est pas chargé."
 L["OpenMap version not supported (data changed: "] = "Version d'OpenMap non prise en charge (données modifiées : "
 L["opens a chain"] = "ouvre une suite"
 L["Opens the quest in the quest log beside the map."] = "Ouvre la quête dans le journal à côté de la carte."
 L["order of the prerequisites not respected"] = "ordre des prérequis non respecté"
 L["Other"] = "Autre"
-L["other continent: no known route (open a flight master's map to record it)"] = "autre continent : aucun trajet connu (ouvre la carte d'un maître de vol pour l'enregistrer)"
+L["other continent: no known route (open a flight master's map to record it)"] =
+  "autre continent : aucun trajet connu (ouvre la carte d'un maître de vol pour l'enregistrer)"
 L["Pick it up again"] = "La reprendre"
 L["pick up"] = "prendre"
 L["Pick up from "] = "Prendre auprès de "
 L["pick up the quest"] = "prendre la quête"
 L["Pin"] = "Repère"
 L["Pin: "] = "Repère : "
-L["Plans the steps to come again from where you are: the steps done and the tracking are kept."] = "Planifie à nouveau les étapes à venir depuis ta position : les étapes faites et le suivi sont conservés."
-L["Position or hearthstone / teleport cooldowns changed: the steps to come are updated. "] = "Position ou délais de la pierre de foyer / des téléportations changés : les étapes à venir sont mises à jour. "
+L["Plans the steps to come again from where you are: the steps done and the tracking are kept."] =
+  "Planifie à nouveau les étapes à venir depuis ta position : les étapes faites et le suivi sont conservés."
+L["Position or hearthstone / teleport cooldowns changed: the steps to come are updated. "] =
+  "Position ou délais de la pierre de foyer / des téléportations changés : les étapes à venir " ..
+  "sont mises à jour. "
 L["possible place %d/%d"] = "lieu possible %d/%d"
 L["Possible rewards: "] = "Récompenses possibles : "
 L["prerequisite of \"%s\""] = "prérequis de \"%s\""
@@ -295,7 +352,8 @@ L["Professions"] = "Métiers"
 L["PvP"] = "JcJ"
 L["PvP: "] = "JcJ : "
 L["quest"] = "quête"
-L["Quest abandoned, out of the Roadbook list until you answer: "] = "Quête abandonnée, hors de la liste du Roadbook jusqu'à ta réponse : "
+L["Quest abandoned, out of the Roadbook list until you answer: "] =
+  "Quête abandonnée, hors de la liste du Roadbook jusqu'à ta réponse : "
 L["Quest abandoned, to pick up again: "] = "Quête abandonnée, à reprendre : "
 L["Quest already done: "] = "Quête déjà faite : "
 L["Quest giver found: "] = "Donneur de quête trouvé : "
@@ -326,14 +384,21 @@ L["Recompute requested. "] = "Recalcul demandé. "
 L["Recomputing…"] = "Recalcul en cours…"
 L["Recomputing… the Roadbook cannot be changed"] = "Recalcul en cours… le Roadbook ne peut pas être modifié"
 L["Remove"] = "Retirer"
-L["Remove \"%s\" from the list?\n\nThe prerequisite quests added only for it leave too, and the steps to come of the Roadbook are computed again (the steps done stay)."] = "Retirer \"%s\" de la liste ?\n\nLes quêtes prérequises ajoutées seulement pour elle partent aussi, et les étapes à venir du Roadbook sont recalculées (les étapes faites restent)."
+L["Remove \"%s\" from the list?\n\nThe prerequisite quests added only for it leave too, and the " ..
+  "steps to come of the Roadbook are computed again (the steps done stay)."] =
+  "Retirer \"%s\" de la liste ?\n\nLes quêtes prérequises ajoutées seulement pour elle partent " ..
+  "aussi, et les étapes à venir du Roadbook sont recalculées (les étapes faites restent)."
 L["Remove all"] = "Tout retirer"
-L["Remove every quest of this category from the Roadbook list"] = "Retirer toutes les quêtes de cette catégorie de la liste du Roadbook"
+L["Remove every quest of this category from the Roadbook list"] =
+  "Retirer toutes les quêtes de cette catégorie de la liste du Roadbook"
 L["Remove from the list"] = "Retirer de la liste"
 L["Remove from the Roadbook list"] = "Retirer de la liste du Roadbook"
 L["Remove the quest"] = "Retirer la quête"
 L["Removed from the Roadbook list: "] = "Retirée de la liste du Roadbook : "
-L["Removes the quest from the list (with the prerequisites added only for it); the steps to come of the Roadbook are computed again."] = "Retire la quête de la liste (avec les prérequis ajoutés seulement pour elle) ; les étapes à venir du Roadbook sont recalculées."
+L["Removes the quest from the list (with the prerequisites added only for it); the steps to come of " ..
+  "the Roadbook are computed again."] =
+  "Retire la quête de la liste (avec les prérequis ajoutés seulement pour elle) ; les étapes à " ..
+  "venir du Roadbook sont recalculées."
 L["Repair"] = "Réparation"
 L["Repair: "] = "Réparer : "
 L["repeatable"] = "répétable"
@@ -348,11 +413,15 @@ L["Right-click: the steps"] = "Clic droit : les étapes"
 L["Roadbook"] = "Roadbook"
 L["Roadbook computed."] = "Roadbook calculé."
 L["Roadbook emptied."] = "Roadbook vidé."
-L["Roadbook finished: add quests to the list to extend it, or delete it."] = "Roadbook terminé : ajoute des quêtes à la liste pour le prolonger, ou supprime-le."
-L["Roadbook finished: every quest of the list is done."] = "Roadbook terminé : toutes les quêtes de la liste sont faites."
+L["Roadbook finished: add quests to the list to extend it, or delete it."] =
+  "Roadbook terminé : ajoute des quêtes à la liste pour le prolonger, ou supprime-le."
+L["Roadbook finished: every quest of the list is done."] =
+  "Roadbook terminé : toutes les quêtes de la liste sont faites."
 L["Roadbook list"] = "Liste du Roadbook"
-L["Roadbook list: the quests the Roadbook does, along the fastest route."] = "Liste du Roadbook : les quêtes que fait le Roadbook, par le chemin le plus rapide."
-L["Roadbook resumed: the steps to come are computed again. "] = "Reprise du Roadbook : les étapes à venir sont recalculées. "
+L["Roadbook list: the quests the Roadbook does, along the fastest route."] =
+  "Liste du Roadbook : les quêtes que fait le Roadbook, par le chemin le plus rapide."
+L["Roadbook resumed: the steps to come are computed again. "] =
+  "Reprise du Roadbook : les étapes à venir sont recalculées. "
 L["Roadbook settings"] = "Réglages du Roadbook"
 L["Roadbook step"] = "Étape du Roadbook"
 L["Roadbook step %d"] = "Étape %d du Roadbook"
@@ -362,31 +431,38 @@ L["Roadbook trace is empty."] = "Le journal du Roadbook est vide."
 L["Roadbook trace off (/fqp trace on to record)."] = "Journal du Roadbook désactivé (/fqp trace on pour enregistrer)."
 L["Roadbook trace off."] = "Journal du Roadbook désactivé."
 L["Roadbook trace on."] = "Journal du Roadbook activé."
-L["Roadbook trace: %d line(s), the last 20 (all of them in the saved data)."] = "Journal du Roadbook : %d ligne(s), les 20 dernières (toutes dans les données sauvegardées)."
+L["Roadbook trace: %d line(s), the last 20 (all of them in the saved data)."] =
+  "Journal du Roadbook : %d ligne(s), les 20 dernières (toutes dans les données sauvegardées)."
 L["Roadbook update error: "] = "Erreur de mise à jour du Roadbook : "
 L["Route: "] = "Trajet : "
 L["s"] = " pa"
 L["saves ~"] = "gain ~"
-L["Scanning available quests: \"Available quests\" will fill in."] = "Analyse des quêtes disponibles en cours : « Quêtes disponibles » va se compléter."
+L["Scanning available quests: \"Available quests\" will fill in."] =
+  "Analyse des quêtes disponibles en cours : « Quêtes disponibles » va se compléter."
 L["Scanning the QuestieDB database…"] = "Analyse de la base QuestieDB en cours…"
 L["Search…"] = "Rechercher…"
 L["Sell and buy: "] = "Vendre et acheter : "
 L["Service cancelled. "] = "Service annulé. "
 L["Service done"] = "Service rendu"
-L["Settings are saved. They apply to the next Roadbook computation; \"Defaults\" resets the difficulty and the estimates."] = "Les réglages sont enregistrés. Ils s'appliquent au prochain calcul du Roadbook ; \"Valeurs par défaut\" réinitialise la difficulté et les estimations."
+L["Settings are saved. They apply to the next Roadbook computation; \"Defaults\" resets the " ..
+  "difficulty and the estimates."] =
+  "Les réglages sont enregistrés. Ils s'appliquent au prochain calcul du Roadbook ; \"Valeurs par " ..
+  "défaut\" réinitialise la difficulté et les estimations."
 L["Shift-drag: move"] = "Maj-glisser : déplacer"
 L["Show"] = "Afficher"
 L["Show objective"] = "Afficher l'objectif"
 L["Show the quest"] = "Voir la quête"
 L["Show:"] = "Afficher :"
-L["Shows or hides the information at the top of the panel (quests, steps, XP, travel, warnings)."] = "Affiche ou masque les informations en haut du panneau (quêtes, étapes, XP, voyage, alertes)."
+L["Shows or hides the information at the top of the panel (quests, steps, XP, travel, warnings)."] =
+  "Affiche ou masque les informations en haut du panneau (quêtes, étapes, XP, voyage, alertes)."
 L["skill %d/%d"] = "compétence %d/%d"
 L["Skill level reached"] = "Niveau de compétence atteint"
 L["Skinning"] = "Dépeçage"
 L["Skip"] = "Passer"
 L["Slaying"] = "Élimination"
 L["spot of %d monsters"] = "spot de %d monstres"
-L["started by an item (%s): the giver listed may not give it"] = "lancée par un objet (%s) : le donneur indiqué ne la donne peut-être pas"
+L["started by an item (%s): the giver listed may not give it"] =
+  "lancée par un objet (%s) : le donneur indiqué ne la donne peut-être pas"
 L["Stay close to "] = "Reste près de "
 L["Stay close to %s, then turn in to %s"] = "Reste près de %s, puis rends la quête à %s"
 L["Step done ahead: "] = "Étape faite en avance : "
@@ -401,20 +477,36 @@ L["Talk to "] = "Parler à "
 L["teleport"] = "téléportation"
 L["Teleport done"] = "Téléportation faite"
 L["teleports: %d rune(s)"] = "téléportations : %d rune(s)"
-L["Test bench capture done: %d quests, %d map cells. Type /reload to write it to the file."] = "Capture du banc d'essai terminée : %d quêtes, %d cases de carte. Tape /reload pour l'écrire dans le fichier."
-L["Text already selected: Ctrl+C to copy, Escape to close."] = "Texte déjà sélectionné : Ctrl+C pour copier, Échap pour fermer."
-L["The list is empty: add quests with the \"Add\" button of the other tabs."] = "La liste est vide : ajoute des quêtes avec le bouton \"Ajouter\" des autres onglets."
+L["Test bench capture done: %d quests, %d map cells. Type /reload to write it to the file."] =
+  "Capture du banc d'essai terminée : %d quêtes, %d cases de carte. Tape /reload pour l'écrire " ..
+  "dans le fichier."
+L["Text already selected: Ctrl+C to copy, Escape to close."] =
+  "Texte déjà sélectionné : Ctrl+C pour copier, Échap pour fermer."
+L["The list is empty: add quests with the \"Add\" button of the other tabs."] =
+  "La liste est vide : ajoute des quêtes avec le bouton \"Ajouter\" des autres onglets."
 L["the NPC"] = "le PNJ"
-L["The quest giver is not at this place: the step is marked done and the Objective button moves to the next place to check."] = "Le donneur de quête n'est pas à cet endroit : l'étape est marquée faite et le bouton Objectif passe au lieu suivant à vérifier."
-L["The Roadbook is being computed: it can be changed when it is ready."] = "Le Roadbook est en cours de calcul : il pourra être modifié quand il sera prêt."
-L["The Roadbook is being computed: its list can be changed when it is ready."] = "Le Roadbook est en cours de calcul : sa liste pourra être modifiée quand il sera prêt."
+L["The quest giver is not at this place: the step is marked done and the Objective button moves to " ..
+  "the next place to check."] =
+  "Le donneur de quête n'est pas à cet endroit : l'étape est marquée faite et le bouton Objectif " ..
+  "passe au lieu suivant à vérifier."
+L["The Roadbook is being computed: it can be changed when it is ready."] =
+  "Le Roadbook est en cours de calcul : il pourra être modifié quand il sera prêt."
+L["The Roadbook is being computed: its list can be changed when it is ready."] =
+  "Le Roadbook est en cours de calcul : sa liste pourra être modifiée quand il sera prêt."
 L["The Roadbook is empty: no step to follow."] = "Le Roadbook est vide : aucune étape à suivre."
 L["The scan of the available quests failed."] = "Le scan des quêtes disponibles a échoué."
 L["This client cannot place a pin here (%s)."] = "Ce client ne permet pas de poser un repère ici (%s)."
 L["This quest only"] = "Cette quête seule"
-L["This Roadbook has no step: add quests to its list."] = "Ce Roadbook n'a aucune étape : ajoute des quêtes à sa liste."
-L["This version cannot use the characters' saved data (settings, quest lists, Roadbooks): it has been erased, for every character."] = "Cette version ne peut pas utiliser les données des personnages (réglages, listes de quêtes, Roadbooks) : elles ont été effacées, pour tous les personnages."
-L["This version cannot use what the addon learned in game (zone passes, teleport arrivals, hearthstone places, mount speeds): it has been erased."] = "Cette version ne peut pas utiliser ce que l'addon a appris en jeu (passages de zone, arrivées de téléportation, lieux de pierre de foyer, vitesses de monture) : ces données ont été effacées."
+L["This Roadbook has no step: add quests to its list."] =
+  "Ce Roadbook n'a aucune étape : ajoute des quêtes à sa liste."
+L["This version cannot use the characters' saved data (settings, quest lists, Roadbooks): it has " ..
+  "been erased, for every character."] =
+  "Cette version ne peut pas utiliser les données des personnages (réglages, listes de quêtes, " ..
+  "Roadbooks) : elles ont été effacées, pour tous les personnages."
+L["This version cannot use what the addon learned in game (zone passes, teleport arrivals, " ..
+  "hearthstone places, mount speeds): it has been erased."] =
+  "Cette version ne peut pas utiliser ce que l'addon a appris en jeu (passages de zone, arrivées de " ..
+  "téléportation, lieux de pierre de foyer, vitesses de monture) : ces données ont été effacées."
 L["Time estimates"] = "Estimation du temps"
 L["Time in a dungeon (Roadbook list)"] = "Temps dans un donjon (liste du Roadbook)"
 L["Time per elite monster"] = "Temps par monstre élite"
@@ -424,12 +516,16 @@ L["To abandon"] = "À abandonner"
 L["To pick up"] = "À prendre"
 L["to pick up"] = "à prendre"
 L["To turn in"] = "À rendre"
-L["Too many expanded lines: collapse some categories, pick a narrower filter or search."] = "Trop de lignes dépliées : replie des catégories, choisis un filtre plus précis ou fais une recherche."
+L["Too many expanded lines: collapse some categories, pick a narrower filter or search."] =
+  "Trop de lignes dépliées : replie des catégories, choisis un filtre plus précis ou fais une recherche."
 L["Tracked"] = "Suivie"
 L["Tracking"] = "Suivi"
 L["Tracking on."] = "Suivi activé."
 L["Tracking on: the steps to come are computed again. "] = "Suivi activé : les étapes à venir sont recalculées. "
-L["Tracking paused: until you turn it on again, the Roadbook is only computed again by the Recompute icon or a change of its list."] = "Suivi en pause : tant que tu ne le réactives pas, le Roadbook n'est recalculé que par l'icône Recalculer ou une modification de sa liste."
+L["Tracking paused: until you turn it on again, the Roadbook is only computed again by the Recompute " ..
+  "icon or a change of its list."] =
+  "Suivi en pause : tant que tu ne le réactives pas, le Roadbook n'est recalculé que par l'icône " ..
+  "Recalculer ou une modification de sa liste."
 L["Train with "] = "S'entraîner auprès de "
 L["Train: "] = "S'entraîner : "
 L["trainer not located"] = "maître de métier non localisé"
@@ -445,7 +541,8 @@ L["Turn OpenMap's map on to see the Roadbook on it."] = "Active la carte d'OpenM
 L["turn-in NPC not located"] = "PNJ de rendu non localisé"
 L["Turned in"] = "Rendues"
 L["turned in"] = "rendue"
-L["Unable to convert QuestieDB positions to this client's map."] = "Impossible de convertir les positions QuestieDB sur la carte de ce client."
+L["Unable to convert QuestieDB positions to this client's map."] =
+  "Impossible de convertir les positions QuestieDB sur la carte de ce client."
 L["Unable to read the QuestieDB quest list."] = "Impossible de lire la liste des quêtes de QuestieDB."
 L["Unfriendly"] = "Inamical"
 L["Unknown position (in an instance or map unavailable)."] = "Position inconnue (en instance ou carte indisponible)."
@@ -456,27 +553,36 @@ L["used afterwards by the route"] = "utilisé ensuite par la route"
 L["Vendor"] = "Marchand"
 L["walk %.0f m"] = "à pied %.0f m"
 L["walk to %s (%.0f m)"] = "à pied jusqu'à %s (%.0f m)"
-L["Warning: the QuestieDB data of these quests contradict each other: "] = "Attention : les données QuestieDB de ces quêtes se contredisent : "
-L["Warning: this quest is not for your class or race."] = "Attention : cette quête n'est pas pour ta classe ou ta race."
+L["Warning: the QuestieDB data of these quests contradict each other: "] =
+  "Attention : les données QuestieDB de ces quêtes se contredisent : "
+L["Warning: this quest is not for your class or race."] =
+  "Attention : cette quête n'est pas pour ta classe ou ta race."
 L["weekly"] = "hebdo"
 L["Whole chain"] = "Toute la suite"
 L["Whole Roadbook on the map"] = "Roadbook entier sur la carte"
 L["Within %d m"] = "Dans un rayon de %d m"
-L["Wrong destination: %s instead of %s. The route will be computed again on landing."] = "Mauvaise destination : %s au lieu de %s. Le trajet sera recalculé à l'atterrissage."
+L["Wrong destination: %s instead of %s. The route will be computed again on landing."] =
+  "Mauvaise destination : %s au lieu de %s. Le trajet sera recalculé à l'atterrissage."
 L["Wrong destination: new route. "] = "Mauvaise destination : nouveau trajet. "
 L["Yes"] = "Oui"
-L["You abandoned \"%s\".\n\nRemove it from the list, or keep it and pick it up again? The steps to come of the Roadbook are computed again (the steps done stay)."] = "Tu as abandonné \"%s\".\n\nLa retirer de la liste, ou la garder et la reprendre ? Les étapes à venir du Roadbook sont recalculées (les étapes faites restent)."
+L["You abandoned \"%s\".\n\nRemove it from the list, or keep it and pick it up again? The steps to " ..
+  "come of the Roadbook are computed again (the steps done stay)."] =
+  "Tu as abandonné \"%s\".\n\nLa retirer de la liste, ou la garder et la reprendre ? Les étapes à " ..
+  "venir du Roadbook sont recalculées (les étapes faites restent)."
 L["Your quest log is empty."] = "Ton journal de quêtes est vide."
 L["zeppelin"] = "zeppelin"
 L["Zone "] = "Zone "
 L["Zone pass learned: %s - %s."] = "Passage entre zones appris : %s - %s."
 L["Zone passes from QuestieDB's patrols unavailable: "] = "Passages issus des rondes de QuestieDB indisponibles : "
 L["Zone passes: %d learned on foot, %d in all."] = "Passages entre zones : %d appris à pied, %d en tout."
-L["|cffff6060Error while updating the window|r (copy it to report it):\n"] = "|cffff6060Erreur pendant la mise à jour de la fenêtre|r (copie-la pour la signaler) :\n"
-L["|cffff6060Error while validating the checkpoint|r (copy it to report it):\n"] = "|cffff6060Erreur pendant la validation du checkpoint|r (copie-la pour la signaler) :\n"
+L["|cffff6060Error while updating the window|r (copy it to report it):\n"] =
+  "|cffff6060Erreur pendant la mise à jour de la fenêtre|r (copie-la pour la signaler) :\n"
+L["|cffff6060Error while validating the checkpoint|r (copy it to report it):\n"] =
+  "|cffff6060Erreur pendant la validation du checkpoint|r (copie-la pour la signaler) :\n"
 L["|cffff6060Error|r (copy it to report it):\n"] = "|cffff6060Erreur|r (copie-la pour la signaler) :\n"
 L["|cffff6060Roadbook computation error|r: "] = "|cffff6060Erreur du calcul du Roadbook|r : "
-L["|cffff6060The game did not take the abandon into account.|r Abandon it from the quest log (L)."] = "|cffff6060L'abandon n'a pas été pris en compte par le jeu.|r Abandonne-la depuis le journal de quêtes (L)."
+L["|cffff6060The game did not take the abandon into account.|r Abandon it from the quest log (L)."] =
+  "|cffff6060L'abandon n'a pas été pris en compte par le jeu.|r Abandonne-la depuis le journal de quêtes (L)."
 L["|cffffff00Click|r: Roadbook / close the window"] = "|cffffff00Clic|r : Roadbook / fermer la fenêtre"
 L["|cffffff00Drag|r: move the icon"] = "|cffffff00Glisser|r : déplacer l'icône"
 L["|cffffff00Right-click|r: settings"] = "|cffffff00Clic droit|r : réglages"

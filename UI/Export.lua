@@ -1,7 +1,7 @@
 -- Forever Quest Planner: the quest log as text, to export.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local CoinText = ns.CoinText
 local ChainInfo, ChainText, L, LogRecord, Snapshot = ns.ChainInfo, ns.ChainText, ns.L, ns.LogRecord, ns.Snapshot
 local TrivialRange, TurnInText, UpdateScrollBar, panels = ns.TrivialRange, ns.TurnInText, ns.UpdateScrollBar, ns.panels

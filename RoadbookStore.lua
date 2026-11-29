@@ -2,7 +2,7 @@
 -- loaded after a /reload, emptied.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local Geo, CP, GeoReady, Settings, State, TaxiCount = ns.Geo, ns.CP, ns.GeoReady, ns.Settings, ns.State, ns.TaxiCount
 
 ---------------------------------------------------------------------------
@@ -27,7 +27,8 @@ function Geo.DeserializeMembers(list)
   local out = {}
   for _, m in ipairs(list) do
     out[#out + 1] = { kind = m.kind, xp = m.xp, task = { id = m.id, title = m.title, level = m.level },
-      r = m.objName and { tg = { name = m.objName, kind = m.objKind, sourceItem = m.objSource }, count = m.count } or nil }
+      r = m.objName and { tg = { name = m.objName, kind = m.objKind, sourceItem = m.objSource }, count = m.count }
+        or nil }
   end
   return out
 end
@@ -46,7 +47,8 @@ end
 function Geo.SerializeStep(st)
   local t = st.task or {}
   local rec = CopyFields(st, STEP_FIELDS, {})
-  rec.fmHub = st.fmHub and { id = st.fmHub.id, node = st.fmHub.node, name = st.fmHub.name, p = Geo.CopyPoint(st.fmHub.p) } or nil
+  rec.fmHub = st.fmHub and { id = st.fmHub.id, node = st.fmHub.node, name = st.fmHub.name,
+    p = Geo.CopyPoint(st.fmHub.p) } or nil
   rec.members = Geo.SerializeMembers(t.members)
   rec.spotN = st.spot and st.spot.n
   rec.p = Geo.CopyPoint(st.p)
@@ -85,7 +87,8 @@ function Geo.DeserializeStep(rec, tasks)
   local st = CopyFields(rec, STEP_FIELDS, { task = task })
   st.work, st.p, st.fmHub = rec.work or 0, rec.p or {}, rec.fmHub
   st.spot = rec.spotN and { n = rec.spotN } or nil
-  st.r = rec.objName and { tg = { name = rec.objName, kind = rec.objKind, sourceItem = rec.objSource }, count = rec.count } or nil
+  st.r = rec.objName and { tg = { name = rec.objName, kind = rec.objKind, sourceItem = rec.objSource },
+    count = rec.count } or nil
   if rec.first then task.stops[1] = st end
   return st
 end

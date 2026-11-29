@@ -1,9 +1,10 @@
 -- Forever Quest Planner: Roadbook: transport stops, hearthstone and class teleports, planning with the solver (PlanXP).
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local AreaName, Dist, Geo, K, L, Print = ns.AreaName, ns.Dist, ns.Geo, ns.K, ns.L, ns.Print
-local Settings, LearnedData, LearnedChar, Solver, TaxiCount, WorldPos = ns.Settings, ns.LearnedData, ns.LearnedChar, ns.Solver, ns.TaxiCount, ns.WorldPos
+local Settings, LearnedData, LearnedChar, Solver = ns.Settings, ns.LearnedData, ns.LearnedChar, ns.Solver
+local TaxiCount, WorldPos = ns.TaxiCount, ns.WorldPos
 local State = ns.State
 
 ---------------------------------------------------------------------------
@@ -201,9 +202,8 @@ function Geo.GuessBind(name)
       if z == "sub" then sub = true end
     end
   end
-  if p then -- luacheck: ignore 542
-    -- starting area
-  elseif #list == 1 then
+  -- (a starting area, found above, needs nothing more)
+  if not p and #list == 1 then
     p = list[1]
     if sub then
       local q = {}
@@ -211,14 +211,14 @@ function Geo.GuessBind(name)
       q.approx = true
       p = q
     end
-  elseif #list > 1 then
+  elseif not p and #list > 1 then
     local c, x, y, n = list[1].c, 0, 0, 0
     for _, q in ipairs(list) do
       if q.c == c then x, y, n = x + q.x, y + q.y, n + 1 end
     end
     p = Geo.MapPoint({ c = c, x = x / n, y = y / n })
     p.approx = true
-  else
+  elseif not p then
     for zid in pairs(zones) do
       local w = WorldPos(zid, 50, 50)
       if w then
@@ -370,7 +370,9 @@ function Geo.RecallChanged(saved, now)
   for k, v in pairs(a) do
     local w = b[k]
     if not w then return true, k .. " no longer available" end
-    if w.charges ~= v.charges then return true, k .. " charges " .. tostring(v.charges) .. " -> " .. tostring(w.charges) end
+    if w.charges ~= v.charges then
+      return true, k .. " charges " .. tostring(v.charges) .. " -> " .. tostring(w.charges)
+    end
     local sv, nv = v.ready or 0, w.ready or 0
     -- Usable now (0) against on cooldown: a change; both on cooldown: the end time moved.
     if (sv == 0) ~= (nv == 0) or (sv ~= 0 and math.abs(nv - sv) > K.RECALL_TOLERANCE) then
@@ -398,7 +400,8 @@ function Geo.RecallStep(src, destP, gain)
     task = { title = title, xp = 0, hearth = true, spell = src.spell } }
 end
 
-K.PLAN_TIME = 30                  -- seconds of computation for a Roadbook, at most (solver budget, shown in the waiting messages)
+-- seconds of computation for a Roadbook, at most (solver budget, shown in the waiting messages)
+K.PLAN_TIME = 30
 
 -- Runs the solver (Solver.lua) on a problem (Geo.Problem), inside the computation coroutine.
 function Geo.Solve(P)

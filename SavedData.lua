@@ -1,7 +1,7 @@
 -- Forever Quest Planner: the saved data of the characters and what the addon learned in game, the
 -- versions of their formats and their erasing.
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 
 -- Formats of the data the addon saves, apart: a number is raised by every change that makes the data
 -- it covers unusable (a field renamed, moved, or of another type or meaning; not a new field that may

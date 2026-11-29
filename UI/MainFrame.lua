@@ -1,12 +1,15 @@
 -- Forever Quest Planner: main window, export to file, minimap button.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
-local AddFilterRow, FilterBox, AddStateFilters, CONTENT_WIDTH, CP = ns.AddFilterRow, ns.FilterBox, ns.AddStateFilters, ns.CONTENT_WIDTH, ns.CP
+local _, ns = ...
+local AddFilterRow, FilterBox, AddStateFilters = ns.AddFilterRow, ns.FilterBox, ns.AddStateFilters
+local CONTENT_WIDTH, CP = ns.CONTENT_WIDTH, ns.CP
 local CreateFilterPanel, CreateScrollPanel, Geo, K, L = ns.CreateFilterPanel, ns.CreateScrollPanel, ns.Geo, ns.K, ns.L
-local LOW_LEVEL_TOGGLE, ParseQuery, Print, Refresh, SelectTab = ns.LOW_LEVEL_TOGGLE, ns.ParseQuery, ns.Print, ns.Refresh, ns.SelectTab
+local LOW_LEVEL_TOGGLE, ParseQuery, Print, Refresh = ns.LOW_LEVEL_TOGGLE, ns.ParseQuery, ns.Print, ns.Refresh
+local SelectTab = ns.SelectTab
 local Settings, Snapshot, State, StopNearTicker = ns.Settings, ns.Snapshot, ns.State, ns.StopNearTicker
-local expandedCategories, journalStates, nearStates, panels = ns.expandedCategories, ns.journalStates, ns.nearStates, ns.panels
+local expandedCategories, journalStates, nearStates = ns.expandedCategories, ns.journalStates, ns.nearStates
+local panels = ns.panels
 local tabButtons = ns.tabButtons
 
 -- Roadbook tab, options at the top:
@@ -181,7 +184,8 @@ local function CreateMainFrame()
   glow:SetAlpha(0.5)
   gear:SetScript("OnClick", function() Geo.ToggleSettings() end)
   gear:SetScript("OnEnter", function(self)
-    Geo.ShowTip(self, L["Roadbook settings"], L["Difficulty, time estimates, Roadbook and Objective options."], "ANCHOR_BOTTOM")
+    Geo.ShowTip(self, L["Roadbook settings"], L["Difficulty, time estimates, Roadbook and Objective options."],
+      "ANCHOR_BOTTOM")
   end)
   gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
@@ -217,7 +221,8 @@ local function CreateMainFrame()
     State.todoQuery = ParseQuery(text)
     Refresh()
   end })
-  AddStateFilters(panels.groups, { turnin = true, inprogress = true, watched = true, pinned = true, abandon = true, custom = true }, journalStates)
+  AddStateFilters(panels.groups, { turnin = true, inprogress = true, watched = true, pinned = true, abandon = true,
+    custom = true }, journalStates)
   local exportButton = CreateFrame("Button", nil, panels.groups, "UIPanelButtonTemplate")
   exportButton:SetSize(150, 22)
   exportButton:SetPoint("TOPRIGHT", -12, -70)
@@ -254,7 +259,8 @@ local function CreateMainFrame()
     State.nearQuery = ParseQuery(text)
     Refresh()
   end, toggle = LOW_LEVEL_TOGGLE, caption = L["Radius:"] })
-  AddStateFilters(panels.near, { turnin = true, inprogress = true, watched = true, pinned = true, available = true, custom = true }, nearStates)
+  AddStateFilters(panels.near, { turnin = true, inprogress = true, watched = true, pinned = true, available = true,
+    custom = true }, nearStates)
   panels.xp = CreateRoadbookPanel(f)
 
   f:SetScript("OnShow", function()

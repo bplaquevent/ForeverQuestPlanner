@@ -24,7 +24,8 @@ local bind = { kind = "bind", p = inn, task = {} }
 follow(bind)
 pos = { c = 0, x = 3, y = 4 }
 log.fire("HEARTHSTONE_BOUND")
-check("bound at the planned inn: its place kept, step done", recorded == inn and #done == 1 and restamped == 1 and rechecked == 0)
+check("bound at the planned inn: its place kept, step done", recorded == inn and #done == 1 and restamped == 1
+  and rechecked == 0)
 
 follow(bind)
 pos = { c = 0, x = 2000, y = 0 }

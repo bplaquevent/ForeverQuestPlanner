@@ -2,11 +2,7 @@
 -- list (a real new WoW API: add it here; a name from another file is imported from ns).
 std = "lua51"
 cache = false -- the sources are mounted read-only (tools/test.sh)
-max_line_length = false -- the project sets no limit
-exclude_files = { "tools/cases" } -- captures: data
-ignore = { "211/ADDON_NAME" } -- every addon file starts with "local ADDON_NAME, ns = ..."
--- the former solver is not touched any more: it goes away once the new one replaces it
-files["Solver.lua"] = { ignore = { "311" } }
+exclude_files = { "tools/cases" } -- captured data, not written by hand
 files["tests/**/*_spec.lua"] = { std = "+busted" }
 
 -- written by the addon (the other ones are only read)

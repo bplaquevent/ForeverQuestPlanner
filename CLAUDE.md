@@ -60,7 +60,7 @@ Find code with `grep -n "function Name\|Name =" *.lua UI/*.lua` instead of readi
 
 ## Sharing names between files
 
-- Each file starts with `local ADDON_NAME, ns = ...` and imports what it uses: `local A, B = ns.A, ns.B`.
+- Each file starts with `local _, ns = ...` (`local ADDON_NAME, ns = ...` where the name is used) and imports what it uses: `local A, B = ns.A, ns.B`.
   It ends with `-- Shared with the next files.` followed by `ns.X = X` for the locals other files use.
 - A file can only import from files loaded before it. For a call to a later file, call `ns.Name()` at runtime
   (example: `Refresh` in `Available.lua` forwards to the real one in `UI/Window.lua`).
@@ -82,6 +82,9 @@ Find code with `grep -n "function Name\|Name =" *.lua UI/*.lua` instead of readi
 
 ## Conventions
 
+- No luacheck rule is disabled (no `ignore`, no limit switched off, no inline directive): the code is made to comply.
+  Lines of 120 characters at most. An import or export line too long is split into several whole statements, never
+  wrapped: `tools/check_imports.lua` reads them line by line.
 - Never drop an error: call the addon's own functions and the dependencies' through `ns.Guard` (as `pcall`, the error
   told in the chat once). Bare `pcall` is for the game calls expected to fail, and for a call that tells its own message.
 - No new hand-written list or list row of game data (zones, quests, NPCs, words…): take it from the game or the

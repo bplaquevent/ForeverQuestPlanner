@@ -3,7 +3,7 @@
 -- or the old standalone quest log (QuestLogFrame, above "Abandon").
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local Geo, L, State = ns.Geo, ns.L, ns.State
 
 local buttons = {} -- host frame -> button

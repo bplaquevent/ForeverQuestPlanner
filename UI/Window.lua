@@ -1,15 +1,19 @@
 -- Forever Quest Planner: Roadbook tab, filters, tab selection, Refresh.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local PlayerPos = ns.PlayerPos
-local Analyze, CP, Color, CreateScrollPanel, CreateSearchBox = ns.Analyze, ns.CP, ns.Color, ns.CreateScrollPanel, ns.CreateSearchBox
-local Geo, GeoReady, ICON, K, L, MatchWords, Normalize = ns.Geo, ns.GeoReady, ns.ICON, ns.K, ns.L, ns.MatchWords, ns.Normalize
+local Analyze, CP, Color, CreateScrollPanel = ns.Analyze, ns.CP, ns.Color, ns.CreateScrollPanel
+local CreateSearchBox = ns.CreateSearchBox
+local Geo, GeoReady, ICON, K, L, MatchWords = ns.Geo, ns.GeoReady, ns.ICON, ns.K, ns.L, ns.MatchWords
+local Normalize = ns.Normalize
 local PinIcon, Plural, Print, RemainingObjectives = ns.PinIcon, ns.Plural, ns.Print, ns.RemainingObjectives
 local Snapshot = ns.Snapshot
-local RenderAvailable, RenderExport, RenderList, RenderNear = ns.RenderAvailable, ns.RenderExport, ns.RenderList, ns.RenderNear
+local RenderAvailable, RenderExport, RenderList = ns.RenderAvailable, ns.RenderExport, ns.RenderList
+local RenderNear = ns.RenderNear
 local FocusExport = ns.FocusExport
-local RenderTodo, Settings, ShowMessage, State, StateIcons = ns.RenderTodo, ns.Settings, ns.ShowMessage, ns.State, ns.StateIcons
+local RenderTodo, Settings, ShowMessage, State = ns.RenderTodo, ns.Settings, ns.ShowMessage, ns.State
+local StateIcons = ns.StateIcons
 local expandedCategories, panels, tabButtons = ns.expandedCategories, ns.panels, ns.tabButtons
 local ErrorTrace, Guard = ns.ErrorTrace, ns.Guard
 local Refresh -- the window's refresh, defined below (Available.lua forwards to it)
@@ -41,14 +45,16 @@ local function RoadbookQuestText(it)
     notes[#notes + 1] = place and Geo.WithLevel(Color(D.meta, K.KIND_NOTE[it.kind] .. place), place)
       or Color(D.meta, K.KIND_LABEL[it.kind])
   end
-  local text = "  " .. StateIcons(it.id) .. Geo.QuestTitle(it.title, { id = it.id, level = it.level, doubts = it.doubts }) ..
+  local text = "  " .. StateIcons(it.id) .. Geo.QuestTitle(it.title, { id = it.id, level = it.level,
+    doubts = it.doubts }) ..
     Geo.DescLine(status, unpack(notes))
   local rest = q and not q.complete and RemainingObjectives(q) or ""
   if rest ~= "" then text = text .. Geo.DescLine(Color(D.action, rest)) end
   text = text .. Geo.DoubtLine(it.doubts)
   if not it.forPlayer then text = text .. Geo.DescLine(Color(D.bad, L["not for your class or race"])) end
   if it.unplanned then
-    text = text .. Geo.DescLine(Color(D.bad, it.reason and (L["Cannot be planned: "] .. it.reason) or L["not planned yet"]))
+    text = text .. Geo.DescLine(Color(D.bad, it.reason and (L["Cannot be planned: "] .. it.reason)
+      or L["not planned yet"]))
   end
   return text
 end
@@ -74,9 +80,13 @@ function Geo.RoadbookQuestItems(items, fz, query)
       shown[#shown + 1] = it
       if it.listed then listedShown = listedShown + 1 end
       lines[it] = { text = text, questID = it.log and id or nil, linkQuest = id,
-        place = not (it.log or it.done) and function() return Geo.GiverPoint(id, PlayerPos()) end or nil, placeTitle = title,
-        b3 = it.listed and not it.done and { text = L["Remove"], fn = function() CP.ConfirmSkipQuest({ task = { id = id, title = title } }) end,
-          tip = { L["Remove"], L["Removes the quest from the list (with the prerequisites added only for it); the steps to come of the Roadbook are computed again."] } } or nil }
+        place = not (it.log or it.done) and function() return Geo.GiverPoint(id, PlayerPos()) end or nil,
+          placeTitle = title,
+        b3 = it.listed and not it.done and { text = L["Remove"], fn = function() CP.ConfirmSkipQuest({ task = { id = id,
+          title = title } }) end,
+          tip = { L["Remove"],
+            L["Removes the quest from the list (with the prerequisites added only for it); the steps to come of " ..
+            "the Roadbook are computed again."] } } or nil }
     end
   end
   if #shown == 0 then return 0, listed end
@@ -128,7 +138,10 @@ local function RenderXP()
   -- No Roadbook: how to make one (and why the last computation failed).
   if not fz and not searching then
     if State.lastPlanError then qItems[#qItems + 1] = { text = Color(K.DESC.bad, State.lastPlanError) } end
-    qItems[#qItems + 1] = { text = Color("ffd100", L["No Roadbook. Fill the list with the \"Add\" button (or \"Add all\" on a category) of the Around me, Quest log and Available tabs. The Roadbook is computed at each change of the list: it does every quest of the list in the least time, and the Objective button follows it."]) }
+    qItems[#qItems + 1] = { text = Color("ffd100",
+      L["No Roadbook. Fill the list with the \"Add\" button (or \"Add all\" on a category) of the Around " ..
+      "me, Quest log and Available tabs. The Roadbook is computed at each change of the list: it does " ..
+      "every quest of the list in the least time, and the Objective button follows it."]) }
   end
   local before = #qItems
   local shown, total = Geo.RoadbookQuestItems(qItems, fz, query)
@@ -136,7 +149,9 @@ local function RenderXP()
     qItems[#qItems + 1] = { text = searching and L["No quest matches the search."]
       or L["The list is empty: add quests with the \"Add\" button of the other tabs."] }
   end
-  if fz and #fz.route <= 1 and not searching then qItems[#qItems + 1] = { text = L["No usable quest found around you."] } end
+  if fz and #fz.route <= 1 and not searching then
+    qItems[#qItems + 1] = { text = L["No usable quest found around you."] }
+  end
   -- Search active: "shown / total" so that a filtered list is not taken for a short one.
   local count = Plural(shown, L["quest"])
   if searching and total > shown then count = shown .. " / " .. Plural(total, L["quest"]) end
@@ -379,4 +394,5 @@ end
 
 -- Shared with the next files.
 ns.AddFilterRow, ns.FilterBox = AddFilterRow, FilterBox
-ns.AddStateFilters, ns.CreateFilterPanel, ns.LOW_LEVEL_TOGGLE, ns.Refresh, ns.SelectTab, ns.StopNearTicker = AddStateFilters, CreateFilterPanel, LOW_LEVEL_TOGGLE, Refresh, SelectTab, StopNearTicker
+ns.AddStateFilters, ns.CreateFilterPanel, ns.LOW_LEVEL_TOGGLE = AddStateFilters, CreateFilterPanel, LOW_LEVEL_TOGGLE
+ns.Refresh, ns.SelectTab, ns.StopNearTicker = Refresh, SelectTab, StopNearTicker

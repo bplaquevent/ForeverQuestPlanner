@@ -1,6 +1,6 @@
 -- Forever Quest Planner: fixed facts of the game (Classic rules), not read from any source.
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local L = ns.L
 
 -- Professions, by skill line id: name = shown to the player; en = name looked for in the quest log's objectives;

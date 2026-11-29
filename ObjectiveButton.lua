@@ -2,9 +2,11 @@
 -- the service shortcuts under it.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
-local Geo, ActivePin, CP, Color, Dist, FormatTime, GeoReady = ns.Geo, ns.ActivePin, ns.CP, ns.Color, ns.Dist, ns.FormatTime, ns.GeoReady
-local GetObjectives, ICON, IsInLog, K, L, PlayerPos, PointText = ns.GetObjectives, ns.ICON, ns.IsInLog, ns.K, ns.L, ns.PlayerPos, ns.PointText
+local _, ns = ...
+local Geo, ActivePin, CP, Color, Dist, FormatTime = ns.Geo, ns.ActivePin, ns.CP, ns.Color, ns.Dist, ns.FormatTime
+local GeoReady = ns.GeoReady
+local GetObjectives, ICON, IsInLog, K, L, PlayerPos = ns.GetObjectives, ns.ICON, ns.IsInLog, ns.K, ns.L, ns.PlayerPos
+local PointText = ns.PointText
 local Print, Refresh, Settings, State, TurnInText = ns.Print, ns.Refresh, ns.Settings, ns.State, ns.TurnInText
 local ErrorTrace, Guard = ns.ErrorTrace, ns.Guard
 
@@ -12,7 +14,8 @@ local ErrorTrace, Guard = ns.ErrorTrace, ns.Guard
 -- is adapted while followed (the followed step stays shown, the click works on it). No
 -- Roadbook: the window opens on its tab, where one is made. Roadbook not followed: it starts and
 -- the steps panel (RoadbookPanel.lua) is shown. Followed: the steps panel is shown or hidden.
--- Left click: the map opens on the followed step (closed when already open); a Roadbook not followed is tracked (the steps
+-- Left click: the map opens on the followed step (closed when already open); a Roadbook not followed is tracked (the
+-- steps
 -- panel shown, the map left closed). Right click: the steps panel shown or hidden.
 function CP.ObjectiveClickUnsafe(button)
   -- Roadbook being computed: nothing, unless it is adapted while followed (its step stays shown).
@@ -97,7 +100,8 @@ function CP.StepSummary(s)
     local icon, action = Geo.RecallText(s)
     return icon .. " " .. (task.title or "?"), action
   elseif s.kind == "travel" then
-    return "|TInterface\\Minimap\\Tracking\\FlightMaster:14:14|t " .. CP.Capitalize(task.mode == "flight" and L["Flight"] or K.MODE_NAME[task.mode] or task.mode or L["Transport"]) ..
+    return "|TInterface\\Minimap\\Tracking\\FlightMaster:14:14|t " .. CP.Capitalize(task.mode == "flight"
+      and L["Flight"] or K.MODE_NAME[task.mode] or task.mode or L["Transport"]) ..
       L[" to "] .. (task.dest or "?"), parts(L["Departure: "] .. (task.from or "?"), place)
   elseif s.kind == "dungeon" then
     local left = 0
@@ -106,7 +110,8 @@ function CP.StepSummary(s)
       parts(string.format(L["%d quest step(s) inside"], left), place, "~" .. FormatTime(s.work or 0))
   elseif s.kind == "skill" then
     local sk = s.skill
-    return "|TInterface\\Icons\\INV_Misc_Book_11:14:14|t " .. string.format(L["Raise the %s skill to level %d"], sk.name, sk.need),
+    return "|TInterface\\Icons\\INV_Misc_Book_11:14:14|t " .. string.format(L["Raise the %s skill to level %d"],
+      sk.name, sk.need),
       parts(s.npc and (L["Train with "] .. s.npc) or L["trainer not located"], s.npc and place or nil,
         string.format(L["skill %d/%d"], sk.have, sk.need), task.title)
   elseif s.kind == "service" then
@@ -121,7 +126,8 @@ function CP.StepSummary(s)
       parts(Color(K.DESC.bad, L["Escort failed: abandon the quest and pick it up again"]))
   elseif s.escort then
     local stay = s.kind == "turnin"
-      and string.format(L["Stay close to %s, then turn in to %s"], CP.EscortNpc(task), nameOnly(TurnInText(task.id)) or "?")
+      and string.format(L["Stay close to %s, then turn in to %s"], CP.EscortNpc(task), nameOnly(TurnInText(task.id))
+        or "?")
       or L["Stay close to "] .. CP.EscortNpc(task)
     local xp = s.kind == "turnin" and Geo.XPText(task.xp) or nil
     return K.ESCORT_ICON .. " " .. L["Escort: "] .. (task.title or "?"), parts(stay, place, xp)
@@ -176,7 +182,9 @@ function CP.RefreshButton()
     local sub = CP.PackInfos(b.sub, d, maxW)
     if types ~= "" then sub = types .. ((sub and sub ~= "") and ("\n" .. sub) or "") end
     -- Roadbook adapted while followed: the step stays shown meanwhile, replaced at the end if needed.
-    if State.computing then sub = Color(K.DESC.busy, L["Recomputing…"]) .. ((sub and sub ~= "") and ("\n" .. sub) or "") end
+    if State.computing then
+      sub = Color(K.DESC.busy, L["Recomputing…"]) .. ((sub and sub ~= "") and ("\n" .. sub) or "")
+    end
     b.sub:SetText(sub)
     b.current = s
   else
@@ -212,7 +220,8 @@ function CP.TextWidth(fs, text)
 end
 
 -- Upper case first letter (ASCII or accented French letter, after any color code).
-K.UPPER_ACCENTS = { ["é"] = "É", ["è"] = "È", ["ê"] = "Ê", ["à"] = "À", ["â"] = "Â", ["î"] = "Î", ["ô"] = "Ô",
+K.UPPER_ACCENTS = { ["é"] = "É", ["è"] = "È", ["ê"] = "Ê", ["à"] = "À", ["â"] = "Â", ["î"] = "Î", ["ô"] =
+  "Ô",
   ["û"] = "Û", ["ç"] = "Ç" }
 function CP.Capitalize(line)
   local prefix, rest = "", line
@@ -297,7 +306,8 @@ end
 
 function CP.CreateCheckpointButton()
   if CP.checkpointButton then return end
-  local b = CreateFrame("Button", "ForeverQuestPlannerCheckpoint", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  local b = CreateFrame("Button", "ForeverQuestPlannerCheckpoint", UIParent, BackdropTemplateMixin
+    and "BackdropTemplate" or nil)
   b:SetSize(230, 56)
   -- Dark tooltip-like frame, golden border (the style of every window of the addon).
   Geo.FrameStyle(b)
@@ -372,7 +382,8 @@ function CP.CreateCheckpointButton()
   b:SetClampedToScreen(true)
   b:RegisterForDrag("LeftButton")
   local pos = Settings().checkpointPos
-  if pos then b:SetPoint(pos[1], UIParent, pos[1], pos[2], pos[3]) else b:SetPoint("CENTER", UIParent, "CENTER", 0, -220) end
+  if pos then b:SetPoint(pos[1], UIParent, pos[1], pos[2], pos[3]) else b:SetPoint("CENTER", UIParent, "CENTER", 0,
+    -220) end
   b:SetScript("OnDragStart", function(self)
     if IsShiftKeyDown and IsShiftKeyDown() then self:StartMoving() end -- Shift + drag: move the button
   end)

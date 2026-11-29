@@ -1,6 +1,6 @@
 -- Forever Quest Planner: the capture of the quest log (Snapshot) and how it is read.
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local AreaName, CharKey, CleanText, DBXP, L, Print = ns.AreaName, ns.CharKey, ns.CleanText, ns.DBXP, ns.L, ns.Print
 local QDB, QuestMeta = ns.QDB, ns.QuestMeta
 

@@ -2,7 +2,7 @@
 -- A walk from a zone to another goes through a pass (Geo.WalkWay, Geo.lua); those learned in game
 -- (the player walked from one zone to the other) are added to these (Geo.Passes).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 
 -- Passes given by the Warcraft Wiki: { uiMapID, x, y (0-100 on that zone's map), uiMapID of the
 -- zone on the other side }. Only rows the wiki locates (most of its zone pages list neighbours
@@ -10,7 +10,8 @@ local ADDON_NAME, ns = ...
 ns.PASSES = {
   { 1446, 27, 56, 1449 }, -- Tanaris -> Un'Goro Crater, Thistleshrub Valley (warcraft.wiki.gg/wiki/Un%27Goro_Crater)
   { 1449, 29, 21, 1451 }, -- Un'Goro Crater -> Silithus, north-west path (warcraft.wiki.gg/wiki/Silithus)
-  { 1427, 34, 74, 1428 }, -- Searing Gorge -> Burning Steppes through Blackrock Mountain (warcraft.wiki.gg/wiki/Blackrock_Mountain)
+  -- Searing Gorge -> Burning Steppes through Blackrock Mountain (warcraft.wiki.gg/wiki/Blackrock_Mountain)
+  { 1427, 34, 74, 1428 },
 }
 
 -- QuestieDB NPCs whose patrol crosses from a zone to another: their paths' ends on both sides of a

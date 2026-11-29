@@ -43,7 +43,10 @@ while arg[i] do
   end
   i = i + 1
 end
-if not file then fail("usage: lua5.1 tools/bench.lua <file> [--char NAME] [--save NAME] [--steps] [--evals N] [--custom N] [--service]") end
+if not file then
+  fail("usage: lua5.1 tools/bench.lua <file> [--char NAME] [--save NAME] [--steps] [--evals N] [--custom " ..
+    "N] [--service]")
+end
 if opts.service and not opts.custom then fail("--service: with --custom") end
 
 -- Solver (an addon file: called with the addon name and namespace).
@@ -88,7 +91,9 @@ local function Serialize(v, indent, out)
   elseif t == "table" then
     local keys, n = {}, #v
     for k in pairs(v) do
-      if not (type(k) == "number" and k >= 1 and k <= n and k == math.floor(k)) and k ~= "W" and k ~= "prepared" then keys[#keys + 1] = k end
+      if not (type(k) == "number" and k >= 1 and k <= n and k == math.floor(k)) and k ~= "W" and k ~= "prepared" then
+        keys[#keys + 1] = k
+      end
     end
     table.sort(keys, function(a, b)
       if type(a) == type(b) then return a < b end
@@ -147,7 +152,8 @@ if opts.save then
   if not opts.save:match("^[%w_-]+$") then fail("--save: letters, digits, - and _ only") end
   os.execute("mkdir -p '" .. root .. "/tools/cases'")
   local path = root .. "/tools/cases/" .. opts.save .. ".lua"
-  local out = { "-- Roadbook problem captured by /fqp dump (" .. tostring(P.char) .. ", " .. tostring(P.date) .. ").\nreturn " }
+  local out = { "-- Roadbook problem captured by /fqp dump (" .. tostring(P.char) .. ", " .. tostring(P.date) ..
+    ").\nreturn " }
   Serialize(P, "", out)
   out[#out + 1] = "\n"
   local f = io.open(path, "w") or fail("cannot write " .. path)
@@ -159,10 +165,12 @@ end
 local pl, w = P.player, P.world
 print(string.format("== %s, captured %s (format %s)", tostring(P.char), tostring(P.date), tostring(P.version)))
 print(string.format("Character: %s %s level %d (%d / %d XP, %d rested), speed %.1f, in %s",
-  tostring(pl.race), tostring(pl.class), pl.level, pl.xp or 0, pl.xpMax or 0, pl.rested or 0, pl.speed, ZoneName(P, pl.pos)))
+  tostring(pl.race), tostring(pl.class), pl.level, pl.xp or 0, pl.xpMax or 0, pl.rested or 0, pl.speed,
+    ZoneName(P, pl.pos)))
 local knownN = 0
 for _, n in ipairs(w.nodes) do if n.known then knownN = knownN + 1 end end
-print(string.format("World: %d flight nodes (%d known), %d flight lines, %d docks, %d lines, %d passes, %d innkeepers, %d zones, %d cells",
+print(string.format("World: %d flight nodes (%d known), %d flight lines, %d docks, %d lines, %d passes, %d innkeepers, "
+  .. "%d zones, %d cells",
   #w.nodes, knownN, #w.edges, #w.docks, #w.links, #w.passes, #w.inns, Count(w.zones), P.cells or 0))
 for _, s in ipairs(w.recall) do
   local dest = s.bind and ("bind: " .. tostring(w.bindName)) or ZoneName(P, s.p)
@@ -266,15 +274,19 @@ if opts.custom or (P.custom and P.custom.steps) then
   local co = S.Optimize(P, "custom", { maxEvals = opts.evals and tonumber(opts.evals) or nil })
   local levelWarn = 0
   for _, v in ipairs(co.res.violations) do if v.kind == "level" then levelWarn = levelWarn + 1 end end
-  print(string.format("  optimized total %s, %d XP, %d quests below their level; %d evaluations, %d rebuilds kept, %.1f s",
+  print(
+    string.format("  optimized total %s, %d XP, %d quests below their level; %d evaluations, %d rebuilds kept, %.1f s",
     Time(co.res.time), co.res.xp, levelWarn, co.evals, co.rebuilt or 0, co.seconds or 0))
   if opts.steps then
     for k = 2, #co.route do
       local st = co.route[k]
-      print(string.format("  %4d %-7s %-50s %9s  %s", k - 1, st.kind, tostring(st.title or ""):sub(1, 50), Time(co.res.at[k]),
+      print(string.format("  %4d %-7s %-50s %9s  %s", k - 1, st.kind, tostring(st.title or ""):sub(1, 50),
+        Time(co.res.at[k]),
         ZoneName(P, st.p)))
     end
   end
   if opts.service then PrintServiceFirst(co.route) end
 end
-if not (opts.custom or (P.custom and P.custom.steps)) then print("No list in this capture: use --custom N on a former one.") end
+if not (opts.custom or (P.custom and P.custom.steps)) then
+  print("No list in this capture: use --custom N on a former one.")
+end

@@ -8,7 +8,8 @@ env.GetMaxPlayerLevel = function() return 60 end
 
 -- a Roadbook saved by the former version, with its reserved quests
 local st = ns.Settings()
-st.roadbook = { saved = "10:00", start = { c = 0, x = 0, y = 0 }, steps = { { kind = "fm", p = { c = 0, x = 1, y = 1 }, task = { title = "a" } } },
+st.roadbook = { saved = "10:00", start = { c = 0, x = 0, y = 0 }, steps = { { kind = "fm", p = { c = 0, x = 1, y = 1 },
+  task = { title = "a" } } },
   info = { count = 1, xp = 0, total = 0, custom = true, later = { { id = 9, title = "Old", reason = "mount" } } } }
 Geo.KnownNodes = function() return {}, 0 end -- known flight paths: read from OpenMap
 Geo.ready = true

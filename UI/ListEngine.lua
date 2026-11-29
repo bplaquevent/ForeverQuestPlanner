@@ -2,8 +2,9 @@
 -- scrolling, searches, and the frame style of every window.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
-local Color, Geo, IsInLog, K, L, QDB, QGet, Refresh, State = ns.Color, ns.Geo, ns.IsInLog, ns.K, ns.L, ns.QDB, ns.QGet, ns.Refresh, ns.State
+local _, ns = ...
+local Color, Geo, IsInLog, K, L, QDB, QGet = ns.Color, ns.Geo, ns.IsInLog, ns.K, ns.L, ns.QDB, ns.QGet
+local Refresh, State = ns.Refresh, ns.State
 local Normalize, OpenQuestDetails = ns.Normalize, ns.OpenQuestDetails
 
 ---------------------------------------------------------------------------
@@ -225,7 +226,9 @@ local function ListRow(panel, i)
   r.trash:SetPoint("TOPLEFT", 8, -5)
   local tex = r.trash:CreateTexture(nil, "ARTWORK")
   tex:SetAllPoints()
-  if not (Geo.HasAtlas(K.TRASH_ATLAS) and pcall(tex.SetAtlas, tex, K.TRASH_ATLAS)) then tex:SetTexture(K.TRASH_TEXTURE) end
+  if not (Geo.HasAtlas(K.TRASH_ATLAS) and pcall(tex.SetAtlas, tex, K.TRASH_ATLAS)) then
+    tex:SetTexture(K.TRASH_TEXTURE)
+  end
   r.trash:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
   r.trash:Hide()
   -- Section title line: thin golden rule under the text.
@@ -288,7 +291,8 @@ local function ButtonGrid(items)
   return { width = width, used = used, offsets = offsets, total = -x }
 end
 
--- items: { header = true, kind, key, label, b1, b2, b3 } | { text, b1, b2, b3, trash, tint, stripe }  (b = { text, fn, tip })
+-- items: { header = true, kind, key, label, b1, b2, b3 } | { text, b1, b2, b3, trash, tint, stripe } (b = { text, fn,
+-- tip })
 -- trash: clickable trash icon at the left of the line (b without text).
 -- Categories are collapsed by default and every time the window opens.
 -- Categories expanded while the window is open; everything collapses again each time it opens.
@@ -438,7 +442,8 @@ local function RenderList(panel, tabKey, items, forceOpen)
     r.text:ClearAllPoints()
     r.text:SetPoint("TOPLEFT", 10, -6)
     r.text:SetWidth(width - 16)
-    r.text:SetText(Color("ff8040", L["Too many expanded lines: collapse some categories, pick a narrower filter or search."]))
+    r.text:SetText(Color("ff8040",
+      L["Too many expanded lines: collapse some categories, pick a narrower filter or search."]))
     r:SetHeight(26)
     y = y - 26
   end
@@ -533,7 +538,8 @@ end
 
 local function EntryHaystack(e)
   if not e._hay then
-    e._hay = Normalize(table.concat({ e.name or "", e.area or "", e.instance or "", e.starter or "", e.starterZone or "" }, " "))
+    e._hay = Normalize(table.concat({ e.name or "", e.area or "", e.instance or "", e.starter or "", e.starterZone
+      or "" }, " "))
   end
   return e._hay
 end
@@ -632,6 +638,8 @@ function Geo.CreateWindow(name, title, w, h)
 end
 
 -- Shared with the next files.
-ns.CONTENT_WIDTH, ns.CreateScrollPanel, ns.CreateSearchBox, ns.EntryHaystack, ns.MatchWords, ns.ParseQuery = CONTENT_WIDTH, CreateScrollPanel, CreateSearchBox, EntryHaystack, MatchWords, ParseQuery
-ns.Plural, ns.QuestHaystack, ns.RenderList, ns.ShowMessage, ns.UpdateScrollBar, ns.expandedCategories = Plural, QuestHaystack, RenderList, ShowMessage, UpdateScrollBar, expandedCategories
+ns.CONTENT_WIDTH, ns.CreateScrollPanel, ns.CreateSearchBox = CONTENT_WIDTH, CreateScrollPanel, CreateSearchBox
+ns.EntryHaystack, ns.MatchWords, ns.ParseQuery = EntryHaystack, MatchWords, ParseQuery
+ns.Plural, ns.QuestHaystack, ns.RenderList, ns.ShowMessage = Plural, QuestHaystack, RenderList, ShowMessage
+ns.UpdateScrollBar, ns.expandedCategories = UpdateScrollBar, expandedCategories
 ns.panels, ns.tabButtons = panels, tabButtons

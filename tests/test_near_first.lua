@@ -56,7 +56,8 @@ end
 do
   local task, steps = quest({ "kill", 3000 }, { "talk", 20 })
   local kill, talk = steps[1], steps[2]
-  check("an objective kept at its place: after the one before it", after(Geo.CustomConstraints({ task }), talk, kill) == 1)
+  check("an objective kept at its place: after the one before it", after(Geo.CustomConstraints({ task }), talk,
+    kill) == 1)
   local n, pred = nearFirst(task, steps, talk)
   check("nearby alone: not brought first", n == 0 and after(pred, kill, talk) == 0)
   n = nearFirst(task, steps, kill, talk)

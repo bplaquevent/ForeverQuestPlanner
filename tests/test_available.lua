@@ -64,7 +64,8 @@ check("a prerequisite of another race does not count", quest({ single = { 7 } })
 completed = {}
 en = quest({ group = { 2 }, requiredSkill = { 197, 50 }, startedBy = { { 5 }, {}, { 40 } } })
 check("quest, profession and starting item missing, in this order", en.missing and #en.missing.texts == 3
-  and en.missing.texts[1]:find("Two", 1, true) and en.missing.texts[2] == "skill197 50" and en.missing.texts[3]:find("Item 40", 1, true))
+  and en.missing.texts[1]:find("Two", 1, true) and en.missing.texts[2] == "skill197 50" and en.missing.texts[3]:find(
+    "Item 40", 1, true))
 items = 1
 check("starting item in the bags", quest({ startedBy = { { 5 }, {}, { 40 } } }).missing == nil)
 finish()

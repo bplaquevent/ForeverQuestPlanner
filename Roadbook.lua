@@ -2,11 +2,15 @@
 -- the recomputations, the game events that move it forward.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
-local ClearPin, Color, Dist, Geo, GeoReady, GetObjectives = ns.ClearPin, ns.Color, ns.Dist, ns.Geo, ns.GeoReady, ns.GetObjectives
-local IsCompleted, IsInLog, K, L, PinPoint, PlayerPos, Print = ns.IsCompleted, ns.IsInLog, ns.K, ns.L, ns.PinPoint, ns.PlayerPos, ns.Print
-local QDB, QGet, Refresh, Settings, Snapshot, KnownFlights = ns.QDB, ns.QGet, ns.Refresh, ns.Settings, ns.Snapshot, ns.KnownFlights
-local State, TravelSpeed, WatchOnly, IsWatched, SetWatched = ns.State, ns.TravelSpeed, ns.WatchOnly, ns.IsWatched, ns.SetWatched
+local _, ns = ...
+local ClearPin, Color, Dist, Geo, GeoReady = ns.ClearPin, ns.Color, ns.Dist, ns.Geo, ns.GeoReady
+local GetObjectives = ns.GetObjectives
+local IsCompleted, IsInLog, K, L, PinPoint = ns.IsCompleted, ns.IsInLog, ns.K, ns.L, ns.PinPoint
+local PlayerPos, Print = ns.PlayerPos, ns.Print
+local QDB, QGet, Refresh, Settings, Snapshot = ns.QDB, ns.QGet, ns.Refresh, ns.Settings, ns.Snapshot
+local KnownFlights = ns.KnownFlights
+local State, TravelSpeed, WatchOnly, IsWatched = ns.State, ns.TravelSpeed, ns.WatchOnly, ns.IsWatched
+local SetWatched = ns.SetWatched
 local MarkScanDirty, LogEntry, IsQuestComplete = ns.MarkScanDirty, ns.LogEntry, ns.IsQuestComplete
 local Guard, AllPrereqs = ns.Guard, ns.AllPrereqs
 
@@ -38,7 +42,8 @@ function CP.EscortFailed(s)
   CP.escortFailNotified = s
   local take = s.task.stops and s.task.stops[1]
   Print(Color(K.DESC.bad, L["Escort failed: "]) ..
-    string.format(L["%s. Abandon the quest, then pick it up again from %s."], s.task.title or "?", CP.EscortNpc(s.task)))
+    string.format(L["%s. Abandon the quest, then pick it up again from %s."], s.task.title or "?",
+      CP.EscortNpc(s.task)))
   if take and take.kind == "take" then
     Geo.MarkDone(take, false)
     CP.FocusStep(take)
@@ -619,7 +624,9 @@ function CP.QuestRemoved(id)
   end
   title = title or tostring(id)
   CP.Withdraw(id, title)
-  local text = string.format(L["You abandoned \"%s\".\n\nRemove it from the list, or keep it and pick it up again? The steps to come of the Roadbook are computed again (the steps done stay)."], title)
+  local text = string.format(
+    L["You abandoned \"%s\".\n\nRemove it from the list, or keep it and pick it up again? The steps to " ..
+    "come of the Roadbook are computed again (the steps done stay)."], title)
   CP.Ask("FQP_QUEST_ABANDONED", text, { id = id, title = title })
 end
 
@@ -743,7 +750,10 @@ end
 -- Roadbook, its steps and their progress are kept (computed again only by the Recompute icon or a change of its list).
 function CP.TrackOff(quiet)
   CP.StopFocus()
-  if not quiet then Print(L["Tracking paused: until you turn it on again, the Roadbook is only computed again by the Recompute icon or a change of its list."]) end
+  if not quiet then
+    Print(L["Tracking paused: until you turn it on again, the Roadbook is only computed again by the Recompute " ..
+      "icon or a change of its list."])
+  end
   C_Timer.After(0.1, Refresh)
 end
 
@@ -923,7 +933,9 @@ end
 -- Asks before skipping a quest (CP.SkipQuest): every step of the quest leaves the Roadbook.
 function CP.ConfirmSkipQuest(s)
   local title = s.task.title or tostring(s.task.id)
-  local text = string.format(L["Remove \"%s\" from the list?\n\nThe prerequisite quests added only for it leave too, and the steps to come of the Roadbook are computed again (the steps done stay)."], title)
+  local text = string.format(
+    L["Remove \"%s\" from the list?\n\nThe prerequisite quests added only for it leave too, and the " ..
+    "steps to come of the Roadbook are computed again (the steps done stay)."], title)
   StaticPopup_Show("FQP_SKIP_QUEST", text, nil, { s = s })
 end
 
@@ -1054,8 +1066,10 @@ function CP.TakeOff(s)
   local chosen = CP.taxiChosen
   CP.taxiChosen = nil
   CP.flightStep = s
-  if s.task.mode == "flight" and chosen and s.task.dest and chosen ~= s.task.dest and not CP.NearDest(chosen, s.task.destP) then
-    Print(string.format(L["Wrong destination: %s instead of %s. The route will be computed again on landing."], chosen, s.task.dest))
+  if s.task.mode == "flight" and chosen and s.task.dest and chosen ~= s.task.dest and not CP.NearDest(chosen,
+    s.task.destP) then
+    Print(string.format(L["Wrong destination: %s instead of %s. The route will be computed again on landing."], chosen,
+      s.task.dest))
     return
   end
   CP.AdvanceFocus()
@@ -1308,7 +1322,8 @@ function CP.OnGameEvent(event, a1, a2)
     if back1 or back2 then CP.WhenIdle(Geo.CustomChanged) end
   end
   if event == "QUEST_ACCEPTED" then Guard(CP.AutoAddAccepted, a1, a2) end
-  if event == "QUEST_LOG_UPDATE" and CP.checkpointButton then C_Timer.After(0.2, function() Guard(CP.RefreshButton) end) end
+  if event == "QUEST_LOG_UPDATE" and CP.checkpointButton then C_Timer.After(0.2,
+    function() Guard(CP.RefreshButton) end) end
   -- Landing after a flight taken during a focus.
   if event == "FQP_TAXI_LANDED" and CP.flying then
     CP.flying = nil -- the focus already moved to the next step at take-off

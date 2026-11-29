@@ -54,14 +54,18 @@ Geo.MapSync = function() end
 Geo.MapWholeSet(false)
 check("whole Roadbook: unchecked", Geo.MapWholeGet() == false)
 Geo.MapWholeSet(true)
-check("whole Roadbook: checked again, the default not saved", Geo.MapWholeGet() == true and ns.Settings().mapWhole == nil)
+check("whole Roadbook: checked again, the default not saved", Geo.MapWholeGet() == true
+  and ns.Settings().mapWhole == nil)
 
 -- searches read the text shown, not the file names of its icons
-local text = ns.Normalize("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:16:16|t |AQuestNormal:0:0|a |cffffffffLoup|r")
-check("icons left out of the searched text", not text:find("raid") and not text:find("quest") and text:find("loup") ~= nil)
+local text = ns.Normalize(
+  "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:16:16|t |AQuestNormal:0:0|a |cffffffffLoup|r")
+check("icons left out of the searched text", not text:find("raid") and not text:find("quest")
+  and text:find("loup") ~= nil)
 
 -- quests kept for their steps done, out of the list: shown, without removal, not counted
-Geo.RoadbookQuests = function() return { { id = 1, title = "Alpha", listed = true }, { id = 2, title = "Beta", listed = false } } end
+Geo.RoadbookQuests = function() return { { id = 1, title = "Alpha", listed = true }, { id = 2, title = "Beta",
+  listed = false } } end
 Geo.RoadbookCategories = function(list) return { { kind = "singles", key = "s", quests = list } } end
 local bulk
 Geo.CustomBulkButtons = function(ids) bulk = ids return {}, { text = "all" } end
@@ -133,7 +137,8 @@ Geo.areaToUi, Geo.parent, Geo.ready = {}, {}, true
 CP.Replan = function() error("replan broke") end
 Geo.SetPaused(true)
 local raised = not pcall(CP.ServiceClick, "vendor")
-check("service shortcut in error: nothing left pending, the pause stays", not raised and Geo.Paused() and pending == nil)
+check("service shortcut in error: nothing left pending, the pause stays", not raised and Geo.Paused()
+  and pending == nil)
 check("and told", chat():find("replan broke", 1, true) ~= nil)
 
 -- an error of the quest log button is told
@@ -169,7 +174,8 @@ local function header(forceOpen)
   local scroll = Widget()
   scroll.child = Widget()
   local pane = { scroll = scroll, contentWidth = 400 }
-  ns.RenderList(pane, "t" .. tostring(forceOpen), { { header = true, kind = "zone", key = "k", label = "Zone" } }, forceOpen)
+  ns.RenderList(pane, "t" .. tostring(forceOpen), { { header = true, kind = "zone", key = "k", label = "Zone" } },
+    forceOpen)
   for _, w in ipairs(widgets) do if w.mouse ~= nil and w.bg then return w end end
 end
 local folded, forced = header(false), header(true)

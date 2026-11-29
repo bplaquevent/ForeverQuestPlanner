@@ -52,11 +52,13 @@ local function walk(at)
 end
 learned({})
 walk(3000)
-check("walk: learned", #ns.Geo.LearnedPasses() == 1 and ns.Geo.LearnedPasses()[1].a == 10 and ns.Geo.LearnedPasses()[1].b == 20
+check("walk: learned", #ns.Geo.LearnedPasses() == 1 and ns.Geo.LearnedPasses()[1].a == 10
+  and ns.Geo.LearnedPasses()[1].b == 20
   and ns.Geo.LearnedPasses()[1].x == 3000 and ns.Geo.LearnedPasses()[1].n == 1)
 check("walk: list updated", #ns.Geo.Passes() == 4)
 walk(3100)
-check("walk again within 150 yards: counted, not doubled", #ns.Geo.LearnedPasses() == 1 and ns.Geo.LearnedPasses()[1].n == 2)
+check("walk again within 150 yards: counted, not doubled", #ns.Geo.LearnedPasses() == 1
+  and ns.Geo.LearnedPasses()[1].n == 2)
 walk(3400)
 check("walk farther: another pass", #ns.Geo.LearnedPasses() == 2 and #ns.Geo.Passes() == 5)
 finish()

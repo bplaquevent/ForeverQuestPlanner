@@ -1,11 +1,12 @@
 -- Forever Quest Planner: Roadbook: XP and travel time model, monster spots, priorities.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local Dist, Geo, K, L = ns.Dist, ns.Geo, ns.K, ns.L
 local Nearest, PlayerPos, PlayerSkills, QDB, QGet = ns.Nearest, ns.PlayerPos, ns.PlayerSkills, ns.QDB, ns.QGet
 local QuestTargets, AllPrereqs, RemainingTargets = ns.QuestTargets, ns.AllPrereqs, ns.RemainingTargets
-local Settings, StartPoints, State, TravelSpeed, TurnInText = ns.Settings, ns.StartPoints, ns.State, ns.TravelSpeed, ns.TurnInText
+local Settings, StartPoints, State, TravelSpeed = ns.Settings, ns.StartPoints, ns.State, ns.TravelSpeed
+local TurnInText = ns.TurnInText
 local UnitTime, WorldPos, scan, LogQuests, SkillName = ns.UnitTime, ns.WorldPos, ns.scan, ns.LogQuests, ns.SkillName
 local LogEntry, Normalize, GeoReady = ns.LogEntry, ns.Normalize, ns.GeoReady
 local RequestQuestTags, QuestTagsSettled = ns.RequestQuestTags, ns.QuestTagsSettled
@@ -380,7 +381,8 @@ local function MakeStops(task, pos, plevel)
       -- Quest giver moving between places: one step per place to check (search = { i, n }), all
       -- before the objectives; those left go once the quest is picked up (Roadbook.lua).
       for i, p in ipairs(places) do
-        stops[#stops + 1] = { task = task, kind = "take", p = p, work = K.OVERHEAD / 2, search = { i = i, n = #places } }
+        stops[#stops + 1] = { task = task, kind = "take", p = p, work = K.OVERHEAD / 2, search = { i = i,
+          n = #places } }
       end
       from = places[1]
     else
@@ -656,7 +658,8 @@ end
 -- The available quests (scan.entries) a filter of the "Available" tab shows, grouped, the groups in
 -- their order. filter: "all", "zone", "dungeon", "pvp", "class", "custom" (the Roadbook list);
 -- matches(entry): the search, optional; showLow: low-level quests too. Returns the groups
--- ({ name, kind ("zone", "dungeon", "raid", "pvp", "class"), kinds (all of them, or nil), list = entries }) and the number of quests.
+-- ({ name, kind ("zone", "dungeon", "raid", "pvp", "class"), kinds (all of them, or nil), list = entries }) and the
+-- number of quests.
 function Geo.AvailableGroups(filter, matches, showLow)
   local zoneNames = filter == "zone" and CurrentZoneNames() or nil
   local hereMaps = filter == "zone" and CurrentMapSet() or {}

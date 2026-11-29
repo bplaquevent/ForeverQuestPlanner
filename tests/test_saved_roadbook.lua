@@ -30,7 +30,8 @@ check("adopting: saved then redrawn, once", table.concat(calls, ",") == "save,ma
 calls = {}
 CP.StepDone = function() return true end
 Geo.KeepDone = function(fz) return fz.route end
-check("only the steps done kept: saved then redrawn", Geo.KeepOnlyDone() == true and table.concat(calls, ",") == "save,map")
+check("only the steps done kept: saved then redrawn", Geo.KeepOnlyDone() == true and table.concat(calls,
+  ",") == "save,map")
 calls = {}
 Geo.KeepDone = function(fz) return { fz.route[1] } end
 check("no step done: nothing saved", Geo.KeepOnlyDone() == false and #calls == 0)

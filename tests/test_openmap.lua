@@ -79,7 +79,8 @@ local stitch = {
     pins[#pins + 1] = p
     return p
   end,
-  AddLine = function(set, u1, v1, u2, v2, w) note("AddLine", set.key, string.format("%.4f %.4f %.4f %.4f", u1, v1, u2, v2), w) end,
+  AddLine = function(set, u1, v1, u2, v2, w) note("AddLine", set.key, string.format("%.4f %.4f %.4f %.4f", u1, v1, u2,
+    v2), w) end,
   AddPath = function(set, pts, w) note("AddPath", set.key, table.concat(pts, " "), w) end,
   FromYards = function(c, x, y) return x / 10000 + c, y / 10000 end,
 }
@@ -92,11 +93,13 @@ local api = {
   RegisterCallback = function(owner, event) note("RegisterCallback", owner, event) end,
   RegisterMenuToggle = function(owner, spec) note("RegisterMenuToggle", owner, spec.id, spec.section) end,
 }
-local openMap = { MapFlights = { nodes = nodes, paths = paths }, MapPlaces = { transports = transports, instances = instances },
+local openMap = { MapFlights = { nodes = nodes, paths = paths }, MapPlaces = { transports = transports,
+  instances = instances },
   MapLevels = levels, MapStitch = stitch, GetModule = function() return worldmap end }
 local questie = {
   RequireContract = function() return true end,
-  Quest = { Get = function() end }, Npc = { Get = function() end }, Object = { Get = function() end }, Item = { Get = function() end },
+  Quest = { Get = function() end }, Npc = { Get = function() end }, Object = { Get = function() end },
+    Item = { Get = function() end },
   Support = { Get = function(name) return name == "QuestXP" and { db = {} } or { private = { dungeons = {} } } end },
   Enum = { raceMaskById = {} },
 }
@@ -146,7 +149,8 @@ section("world", { nodes = world.nodes, edges = world.edges, docks = world.docks
 local route = {
   { kind = "start", p = { c = 1, x = 0, y = 0 } },
   { kind = "take", p = { c = 1, x = 1000, y = 2000 }, task = { id = 1, title = "A" } },
-  { kind = "travel", p = { c = 1, x = 3000, y = 4000 }, task = { mode = "flight", destP = { c = 0, x = 100, y = 100 } } },
+  { kind = "travel", p = { c = 1, x = 3000, y = 4000 }, task = { mode = "flight", destP = { c = 0, x = 100,
+    y = 100 } } },
   { kind = "hearth", p = { c = 0, x = 6000, y = 100 }, task = { title = "home" } },
   { kind = "obj", p = { c = 0, ui = 14, mx = 50, my = 60 }, task = { id = 1, title = "A" } },
 }
@@ -156,7 +160,8 @@ Geo.MapPanelSync = function() note("panel") end
 Geo.WalkWay = function() return 1, { { c = 1, x = 5, y = 6 } } end
 ns.PlayerPos = function() return { c = 1, x = 10, y = 20 } end
 env.WorldMapFrame = { IsShown = function() return true end, HookScript = function() end }
-env.GameTooltip = { SetOwner = function() end, AddLine = function(_, t) note("tooltip", t) end, Show = function() note("tooltip shown") end, Hide = function() end }
+env.GameTooltip = { SetOwner = function() end, AddLine = function(_, t) note("tooltip", t) end,
+  Show = function() note("tooltip shown") end, Hide = function() end }
 calls = {}
 Geo.MapInit()
 flush("map at login")

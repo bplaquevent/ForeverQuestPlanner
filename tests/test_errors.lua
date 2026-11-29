@@ -9,11 +9,13 @@ local function lines(word)
 end
 
 local ok, a, b = ns.Guard(function(x, y) return x + y, nil end, 1, 2)
-check("success: pcall's results, silent", ok == true and a == 3 and b == nil and lines("(copie-la pour la signaler)") == 0)
+check("success: pcall's results, silent", ok == true and a == 3 and b == nil and lines("(copie-la pour la signaler)")
+  == 0)
 local function broken() error("boom") end
 ok = ns.Guard(broken)
 check("failure: returned, not raised", ok == false)
-check("told in the chat, with the file and line", lines("(copie-la pour la signaler)") == 1 and lines("boom") == 1 and lines("test_errors.lua:") == 1)
+check("told in the chat, with the file and line", lines("(copie-la pour la signaler)") == 1 and lines("boom") == 1
+  and lines("test_errors.lua:") == 1)
 ns.Guard(broken)
 ns.Guard(broken)
 check("the same error: once", lines("boom") == 1)

@@ -5,9 +5,10 @@
 -- captured by /fqp dump into ForeverQuestPlannerBench for the offline test bench (tools/bench.lua):
 -- plain tables only, with the map of the zones around the points (the bench has no map API).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local CharKey, Geo, K, L, OM = ns.CharKey, ns.Geo, ns.K, ns.L, ns.OM
-local PlayerPos, Print, QDB, QGet, Settings, AllPrereqs, State = ns.PlayerPos, ns.Print, ns.QDB, ns.QGet, ns.Settings, ns.AllPrereqs, ns.State
+local PlayerPos, Print, QDB, QGet, Settings = ns.PlayerPos, ns.Print, ns.QDB, ns.QGet, ns.Settings
+local AllPrereqs, State = ns.AllPrereqs, ns.State
 local TravelSpeed, UnitTime, LogById = ns.TravelSpeed, ns.UnitTime, ns.LogById
 local QuestBlockers = ns.QuestBlockers
 
@@ -53,7 +54,8 @@ function Pb.Step(st, live)
   return { kind = st.kind, p = Geo.CopyPoint(st.p), work = st.work, xp = st.xp, id = t.id, title = t.title, obj = o,
     glue = st.glue or nil, escort = st.escort or nil, via = st.via, bindDest = st.bindDest,
     fmNode = st.fmNode or (st.fmHub and st.fmHub.node) or nil,
-    spotN = st.spot and st.spot.n, at = st.at, search = st.search, mode = t.mode, members = members, inside = st.inside and true or nil,
+    spotN = st.spot and st.spot.n, at = st.at, search = st.search, mode = t.mode, members = members, inside = st.inside
+      and true or nil,
     reqLevel = st.kind == "take" and not t.levelWarn and t.reqLevel or nil, src = live and st or nil,
     spots = Pb.Spots(st, live) }
 end
@@ -73,7 +75,9 @@ end
 function Geo.CustomPlanSteps(pos, plevel, near)
   local list = Geo.CustomList()
   local svc = Geo.ServiceStep()
-  if #list == 0 and not svc then return nil, L["The list is empty: add quests with the \"Add\" button of the other tabs."] end
+  if #list == 0 and not svc then
+    return nil, L["The list is empty: add quests with the \"Add\" button of the other tabs."]
+  end
   local logById = LogById()
   local notInLog = {}
   for _, it in ipairs(list) do
@@ -181,7 +185,8 @@ function Pb.Network(w, live)
     w.passes = Geo.Passes()
   else
     w.passes = {}
-    for _, ps in ipairs(Geo.Passes()) do w.passes[#w.passes + 1] = { c = ps.c, x = ps.x, y = ps.y, a = ps.a, b = ps.b } end
+    for _, ps in ipairs(Geo.Passes()) do w.passes[#w.passes + 1] = { c = ps.c, x = ps.x, y = ps.y, a = ps.a,
+      b = ps.b } end
   end
   if live then
     -- Zone of a point (map API, cached by Geo.ZoneIdAt), its name and its levels (OpenMap), read when needed.
@@ -201,7 +206,8 @@ function Pb.World(P, live)
   local w = {}
   Pb.Network(w, live)
   w.inns = {}
-  for _, inn in ipairs(Geo.Innkeepers()) do w.inns[#w.inns + 1] = { id = inn.id, name = inn.name, p = Geo.CopyPoint(inn.p) } end
+  for _, inn in ipairs(Geo.Innkeepers()) do w.inns[#w.inns + 1] = { id = inn.id, name = inn.name,
+    p = Geo.CopyPoint(inn.p) } end
   w.fms = {}
   for _, fm in ipairs(Geo.FlightMasters()) do
     w.fms[#w.fms + 1] = { id = fm.id, node = fm.node, name = fm.name, p = Geo.CopyPoint(fm.p) }

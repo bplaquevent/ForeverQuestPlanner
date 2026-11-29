@@ -1,9 +1,11 @@
 -- Forever Quest Planner: game events and slash commands.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
-local CP, CreateMinimapButton, ExportAndSave, Geo, InitDeps, K = ns.CP, ns.CreateMinimapButton, ns.ExportAndSave, ns.Geo, ns.InitDeps, ns.K
-local L, OnWaypointChanged, PlayerPos, Print, Color, Refresh = ns.L, ns.OnWaypointChanged, ns.PlayerPos, ns.Print, ns.Color, ns.Refresh
+local _, ns = ...
+local CP, CreateMinimapButton, ExportAndSave, Geo = ns.CP, ns.CreateMinimapButton, ns.ExportAndSave, ns.Geo
+local InitDeps, K = ns.InitDeps, ns.K
+local L, OnWaypointChanged, PlayerPos, Print, Color = ns.L, ns.OnWaypointChanged, ns.PlayerPos, ns.Print, ns.Color
+local Refresh = ns.Refresh
 local ScheduleSnapshot, Settings, Snapshot, State = ns.ScheduleSnapshot, ns.Settings, ns.Snapshot, ns.State
 local ToggleMainFrame, MarkScanDirty = ns.ToggleMainFrame, ns.MarkScanDirty
 local CheckDataVersion, EraseData, LearnedChar = ns.CheckDataVersion, ns.EraseData, ns.LearnedChar
@@ -69,10 +71,13 @@ On({ "PLAYER_LOGIN" }, function()
   end
   local lostCharacters, lostLearned = CheckDataVersion()
   if lostCharacters then
-    Print(Color("ff8000", L["This version cannot use the characters' saved data (settings, quest lists, Roadbooks): it has been erased, for every character."]))
+    Print(Color("ff8000",
+      L["This version cannot use the characters' saved data (settings, quest lists, Roadbooks): it has " ..
+      "been erased, for every character."]))
   end
   if lostLearned then
-    Print(Color("ff8000", L["This version cannot use what the addon learned in game (zone passes, teleport arrivals, hearthstone places, mount speeds): it has been erased."]))
+    Print(Color("ff8000", L["This version cannot use what the addon learned in game (zone passes, teleport arrivals, "
+      .. "hearthstone places, mount speeds): it has been erased."]))
   end
   -- Options saved from the settings window or the tabs.
   local st = Settings()
@@ -234,8 +239,16 @@ local function ResetPopup(text, learned)
     preferredIndex = 3,
   }
 end
-StaticPopupDialogs["FQP_RESET"] = ResetPopup(L["Erase the characters' saved data?\n\nFor EVERY character: settings and window positions, quest lists and Roadbooks, and the captures. What the addon learned in game (zone passes, teleport arrivals, hearthstone places, mount speeds) is kept. This cannot be undone. The interface is then reloaded."], false)
-StaticPopupDialogs["FQP_RESET_ALL"] = ResetPopup(L["Erase ALL the data saved by Forever Quest Planner?\n\nFor EVERY character: settings and window positions, quest lists and Roadbooks, and the captures. What the addon learned in game (zone passes, teleport arrivals, hearthstone places, mount speeds) is erased TOO. This cannot be undone. The interface is then reloaded."], true)
+StaticPopupDialogs["FQP_RESET"] = ResetPopup(
+  L["Erase the characters' saved data?\n\nFor EVERY character: settings and window positions, quest " ..
+  "lists and Roadbooks, and the captures. What the addon learned in game (zone passes, teleport " ..
+  "arrivals, hearthstone places, mount speeds) is kept. This cannot be undone. The interface is then reloaded."],
+  false)
+StaticPopupDialogs["FQP_RESET_ALL"] = ResetPopup(
+  L["Erase ALL the data saved by Forever Quest Planner?\n\nFor EVERY character: settings and window " ..
+  "positions, quest lists and Roadbooks, and the captures. What the addon learned in game (zone " ..
+  "passes, teleport arrivals, hearthstone places, mount speeds) is erased TOO. This cannot be " ..
+  "undone. The interface is then reloaded."], true)
 
 SLASH_FOREVERQUESTPLANNER1 = "/fqp"
 SlashCmdList.FOREVERQUESTPLANNER = function(msg)
@@ -254,7 +267,8 @@ SlashCmdList.FOREVERQUESTPLANNER = function(msg)
   elseif msg == "teleport" or msg == "teleports" or msg == "tp" then
     local st = Settings()
     st.noRecallSpells = not st.noRecallSpells or nil
-    Print(st.noRecallSpells and L["Class teleports ignored by the Roadbook."] or L["Class teleports used by the Roadbook."])
+    Print(st.noRecallSpells and L["Class teleports ignored by the Roadbook."]
+      or L["Class teleports used by the Roadbook."])
     Refresh()
   elseif msg == "icon" then
     local s = Settings()

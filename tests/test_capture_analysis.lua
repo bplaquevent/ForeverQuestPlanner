@@ -22,7 +22,8 @@ env.UnitQuestTrivialLevelRange = function() return 5 end
 env.GetMoney = function() return 0 end
 env.GetRealZoneText = function() return "Zone" end
 env.date = function() return "now" end
-ns.QDB.Quest, ns.QDB.Npc, ns.QDB.Item, ns.QDB.Object = { Get = function() end }, { Get = function() end }, { Get = function() end }, { Get = function() end }
+ns.QDB.Quest, ns.QDB.Npc, ns.QDB.Item, ns.QDB.Object = { Get = function() end }, { Get = function() end },
+  { Get = function() end }, { Get = function() end }
 ns.QDB.dungeons, ns.QDB.dungeonOf = {}, {}
 
 local function count(a)
