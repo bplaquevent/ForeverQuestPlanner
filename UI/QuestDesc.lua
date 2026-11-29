@@ -124,11 +124,6 @@ function Geo.XPText(xp, approx, suffix)
   return Color(K.DESC.xp, (approx and "~" or "+") .. FormatNumber(xp) .. " XP" .. (suffix or ""))
 end
 
-local function IconLegend(withAvailable)
-  return Color("aaaaaa", ICON.turnin .. L[" to turn in   "] .. ICON.inprogress .. L[" in progress   "] .. ICON.watched ..
-    L[" tracked   "] .. PinIcon() .. L["pin"] .. (withAvailable and ("   " .. ICON.available .. L[" to pick up"]) or ""))
-end
-
 -- Quest states (for filters): turnin, inprogress, watched, pinned, available.
 local function QuestStates(questId)
   local st = {}

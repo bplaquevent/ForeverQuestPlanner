@@ -5,7 +5,6 @@ local check, finish = H.checker()
 
 local pins = { cleared = 0, pinned = 0 }
 local message
-local _, count = nil, 0
 local env, ns, log = H.session(nil, {
   ["UI/ListEngine.lua"] = function(ns)
     ns.UpdateScrollBar = function() end
@@ -40,7 +39,7 @@ local function Widget()
     CreateFontString = function() return Widget() end,
     GetChildren = function() end,
   }
-  return setmetatable(w, { __index = function(self, k)
+  return setmetatable(w, { __index = function(_, k)
     if methods[k] then return methods[k] end
     if type(k) == "string" and k:match("^Get") then return function() return 10 end end
     if type(k) == "string" and k:match("^%u") then return function() end end

@@ -143,7 +143,7 @@ The Roadbook solver (`Solver.lua`) is plain Lua: it also runs outside the game, 
 
 ## Tests
 
-`tools/test.sh` (Docker needed) runs every check and test in a fixed environment (`tools/docker/Dockerfile`: Debian, Lua 5.1, busted, LuaCov).
+`tools/test.sh` (Docker needed) runs every check and test in a fixed environment (`tools/docker/Dockerfile`: Debian, Lua 5.1, busted, LuaCov, luacheck).
 
 ## Localization
 

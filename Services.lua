@@ -183,7 +183,6 @@ function Geo.NearestService(kind, pos)
     byCont[c] = byCont[c] or {}
     table.insert(byCont[c], e)
   end
-  local refs = {}
   local function nearest(entries, ref)
     local scored = {}
     for _, e in ipairs(entries) do

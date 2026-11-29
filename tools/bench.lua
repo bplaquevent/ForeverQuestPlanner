@@ -218,12 +218,12 @@ end
 -- List made of the candidate quests of a former capture: their steps with a quest's order rules (pick-up first,
 -- free objectives in any order, fixed ones at their place, turn-in last).
 local function CustomFrom(n)
-  local out, byN, ci = { tasks = {}, steps = {}, pred = {} }, {}, 0
+  local out, ci = { tasks = {}, steps = {}, pred = {} }, 0
   for _, t in ipairs(P.tasks or {}) do
     if #out.tasks >= n then break end
     if not t.dep then
       out.tasks[#out.tasks + 1] = { id = t.id, title = t.title }
-      local ti, first, last = #out.tasks, nil, nil
+      local ti = #out.tasks
       local list = {}
       for k, s in ipairs(t.stops) do
         local st = {}
@@ -237,7 +237,6 @@ local function CustomFrom(n)
       for k, st in ipairs(list) do
         if st.glue and k > 1 then st.glueTo = list[k - 1].ci end
       end
-      byN[t.n] = list
     end
   end
   if opts.service then

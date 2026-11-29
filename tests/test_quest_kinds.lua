@@ -34,7 +34,6 @@ env.C_QuestLog = {
   RequestLoadQuestByID = function(id) requests[#requests + 1] = id end,
 }
 local function answer(id) loaded[id] = true ns.QuestDataLoaded(id) end
-local refreshes = 0
 
 -- fake QuestieDB: quest zone or sort, and one instance (area 500, alternate 501) and a battleground 3358
 local sorts = {}

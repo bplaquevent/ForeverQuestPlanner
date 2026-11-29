@@ -454,7 +454,7 @@ end
 -- 13. the login asks for the Roadbook to be resumed
 do
   local asked = 0
-  local env, ns, log = H.session(nil, { ["ObjectiveButton.lua"] = function() end })
+  local _, ns, log = H.session(nil, { ["ObjectiveButton.lua"] = function() end })
   ns.CP.ScheduleResume = function() asked = asked + 1 end
   log.fire("PLAYER_LOGIN")
   check("resumed after the login", asked == 1)

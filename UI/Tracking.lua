@@ -131,10 +131,6 @@ local function IsPinned(questId)
   return pin and pin.questId == questId or false
 end
 
-local function PinTag(questId)
-  return IsPinned(questId) and PinIcon() or ""
-end
-
 -- Follows a QuestieDB point: OpenMap's waypoint (the game's pin and arrow, TomTom's too).
 local function PinPoint(p, title, label, questId)
   if not p then

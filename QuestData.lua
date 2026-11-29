@@ -239,12 +239,12 @@ local function SpawnPlace(entity, id)
   local spawns = QGet(entity, id, "spawns")
   local zone, x, y
   if type(spawns) == "table" then
-    for zoneId, pts in pairs(spawns) do
+    local zoneId, pts = next(spawns) -- one place is enough: the first zone
+    if zoneId then
       zone = AreaName(zoneId)
       if type(pts) == "table" and pts[1] and pts[1][1] and pts[1][1] >= 0 then
         x, y = pts[1][1], pts[1][2]
       end
-      break
     end
   end
   return name, zone, x, y

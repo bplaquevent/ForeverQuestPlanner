@@ -347,7 +347,7 @@ function CP.DoTrackOn()
     ok, res = pcall(CP.Replan, L["Tracking on: the steps to come are computed again. "])
   else
     ok, res = pcall(CP.Recompute, true)
-    res = ok and State.computing and true or false
+    if ok then res = State.computing and true or false end
   end
   if not ok then Print(L["Roadbook update error: "] .. tostring(res)) end
   if not (ok and res) then CP.FocusNext(false) end

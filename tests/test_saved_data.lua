@@ -1,7 +1,7 @@
 -- Saved data: login and /fqp reset [all] through the real Core.lua and Events.lua.
 local H = dofile("tests/harness.lua")
 local check, finish = H.checker()
-local session, login = H.session, H.login
+local login = H.login
 
 local function said(log, text)
   for _, m in ipairs(log.chat) do if m:find(text, 1, true) then return true end end
@@ -45,7 +45,7 @@ for _, case in ipairs({ { 1, 1, false, false }, { 0, 1, true, false }, { 2, 1, t
   check(name .. ": messages", saidCharacters(log) == case[3] and saidLearned(log) == case[4])
   check(name .. ": stamped", stamped(env))
   check(name .. ": settings usable", ns.Settings() == env.ForeverQuestPlannerSettings.chars["Test-Realm"])
-  local env2, _, log2 = login({ ForeverQuestPlannerSettings = env.ForeverQuestPlannerSettings })
+  local _, _, log2 = login({ ForeverQuestPlannerSettings = env.ForeverQuestPlannerSettings })
   check(name .. ": next login silent", not saidCharacters(log2) and not saidLearned(log2))
 end
 
@@ -72,7 +72,7 @@ for _, case in ipairs({ { "reset", "FQP_RESET", false }, { "reset all", "FQP_RES
   check(cmd .. ": next login silent", not saidCharacters(log2) and not saidLearned(log2))
 end
 
-do local env, ns = login({ ForeverQuestPlannerSettings = { dataVersion = 1, learnedVersion = 1,
+do local _, ns = login({ ForeverQuestPlannerSettings = { dataVersion = 1, learnedVersion = 1,
     learned = { passes = { PASS, { a = "bad" } }, teleportArrivals = 7 } } })
   check("damaged pass dropped", #ns.LearnedData().passes == 1 and type(ns.LearnedData().teleportArrivals) == "table") end
 

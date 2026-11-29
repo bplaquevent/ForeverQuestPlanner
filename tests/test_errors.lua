@@ -1,7 +1,7 @@
 -- Errors of the addon's calls: the caller goes on, the error is told in the chat once (ns.Guard).
 local H = dofile("tests/harness.lua")
 local check, finish = H.checker()
-local env, ns, log = H.session() -- no login: its faked dependencies would fail and be told too
+local _, ns, log = H.session() -- no login: its faked dependencies would fail and be told too
 local function lines(word)
   local n = 0
   for _, m in ipairs(log.chat) do if m:find(word, 1, true) then n = n + 1 end end
@@ -21,6 +21,7 @@ for i = 1, 20 do ns.Guard(function() error("other " .. i) end) end
 check("at most 10 different errors per session", lines("(copie-la pour la signaler)") == 10)
 
 -- through a game event: the quest followed up by the Roadbook fails, the other handlers go on
+local env
 env, ns, log = H.login()
 local snapshots = 0
 env.C_Timer = { After = function() snapshots = snapshots + 1 end, NewTicker = function() end }

@@ -73,11 +73,10 @@ end
 
 -- the saved Roadbook, read again as after a reload
 local function replans(...)
-  local task, steps = quest(...)
-  local route, levels, tasks = { { kind = "start", p = here } }, { 30 }, {}
+  local _, steps = quest(...)
+  local route, tasks = { { kind = "start", p = here } }, {}
   for _, s in ipairs(steps) do
     route[#route + 1] = Geo.DeserializeStep(Geo.SerializeStep(s), tasks)
-    levels[#levels + 1] = 30
   end
   Geo.Frozen = function() return { route = route } end
   local asked = 0

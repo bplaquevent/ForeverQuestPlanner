@@ -564,7 +564,7 @@ function Geo.Docks()
   if Geo.docks then return Geo.docks end
   local faction = UnitFactionGroup and UnitFactionGroup("player")
   local docks, links = {}, {}
-  local function dockAt(c, x, y, mode, route)
+  local function dockAt(c, x, y, route)
     for i, d in ipairs(docks) do
       if d.p.c == c and math.abs(d.p.x - x) < K.DOCK_MERGE and math.abs(d.p.y - y) < K.DOCK_MERGE then return i end
     end
@@ -574,8 +574,8 @@ function Geo.Docks()
   for _, t in ipairs(Geo.Transports()) do
     local mode = Geo.IsShip(t.kind) and t.kind
     if mode and (t.faction == "Neutral" or t.faction == faction) then
-      local a = dockAt(t.from.c, t.from.x, t.from.y, mode, t.route)
-      local b = dockAt(t.to.c, t.to.x, t.to.y, mode, t.route)
+      local a = dockAt(t.from.c, t.from.x, t.from.y, t.route)
+      local b = dockAt(t.to.c, t.to.x, t.to.y, t.route)
       links[#links + 1] = { a, b, mode }
     end
   end

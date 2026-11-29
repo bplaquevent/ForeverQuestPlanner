@@ -45,7 +45,7 @@ check("quest read with pauses: planned", ok and cp and #cp.tasks == 1 and #cp.un
 check("its pauses reach the game", pauses >= 2)
 
 broken = true
-local _, ok2, nothing, why, unplanned = compute(plan)
+local _, ok2, nothing, _, unplanned = compute(plan)
 check("a quest in error: unplanned, with the error", ok2 and nothing == nil and unplanned and unplanned[1]
   and unplanned[1].reason:find("quest data broke", 1, true) ~= nil)
 check("and told in the chat", table.concat(log.chat, "\n"):find("quest data broke", 1, true) ~= nil)

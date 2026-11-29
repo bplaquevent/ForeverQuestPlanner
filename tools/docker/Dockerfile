@@ -1,4 +1,4 @@
-# Test environment of the addon (tools/test.sh): Lua 5.1 (the game's), busted and luacov.
+# Test environment of the addon (tools/test.sh): Lua 5.1 (the game's), busted, luacov and luacheck.
 # Every version is fixed: the base image by its digest, the Debian packages by the archive of one day
 # (snapshot.debian.org, "main" only: the day the base image names in its own apt sources) and by their
 # version numbers, luacov by its commit. To take security fixes in: move the digest, the date and the
@@ -36,7 +36,9 @@ FROM base
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     lua5.1=5.1.5-11 \
+    lua-argparse=0.7.1-2 \
     lua-busted=2.2.0-1 \
+    lua-check=1.2.0-1 \
     lua-cliargs=3.0.2-1 \
     lua-dkjson=2.8-1 \
     lua-filesystem=1.8.0-3+b2 \

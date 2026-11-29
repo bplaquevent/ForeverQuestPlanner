@@ -201,7 +201,7 @@ function Geo.GuessBind(name)
       if z == "sub" then sub = true end
     end
   end
-  if p then
+  if p then -- luacheck: ignore 542
     -- starting area
   elseif #list == 1 then
     p = list[1]
