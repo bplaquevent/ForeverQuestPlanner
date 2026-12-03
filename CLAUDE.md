@@ -1,19 +1,39 @@
 # Forever Quest Planner
 
-World of Warcraft addon for the **Forever** server (client 1.60.1, Interface 16001: Classic-era API, Lua 5.1).
-QuestieDB (quest data, NPC/object spawns, chains) and OpenMap (map, flight network) are required dependencies (`## Dependencies` in the `.toc`):
-call their data and functions directly (OpenMap's through `ns.OM`, `OpenMapLink.lua`), never copy them or write code paths that work without them.
-No way to run the game here: check with `tools/test.sh` (needs Docker running), which runs in the test image (`tools/docker/`: Lua 5.1, busted, luacov,
-every version fixed) `tools/check.sh` (compiles every file, luacheck with `.luacheckrc`, which holds the one list of the game's globals, `ns.X` imported before its export, new solver conventions)
-and `tests/run.sh` (tests with the game faked by `tests/harness.lua`: a test replaces a name of `ns` between two files, never the code's text;
+@.specify/memory/constitution.md
+
+The constitution above holds every rule of the project; this file is the technical guide only.
+
+World of Warcraft addon for the **Forever** server (client 1.60.1, Interface 16001: Classic-era API, Lua 5.1),
+depending on QuestieDB (quest data, NPC/object spawns, chains) and OpenMap (map, flight network).
+No way to run the game here: check with `tools/test.sh` (needs Docker running), which runs in the test image
+(`tools/docker/`: Lua 5.1, busted, luacov, luacheck, git) `tools/check.sh` (compiles every file, luacheck with
+`.luacheckrc`, which holds the one list of the game's globals, `ns.X` imported before its export, new solver
+conventions, references of the constitution) and `tests/run.sh` (tests with the game faked by `tests/harness.lua`,
 then the busted specs `tests/**/*_spec.lua` and the new solver's coverage).
-New solver (branch `rewrite/solver`, files `Solver/` as the `.toc` lists them, `ns.RouteSolver.<Module>.<Function>`): rules in `docs/solver/*.md`
-(`- [x] **XX-01** …`, `[x]` = validated by the user: no test nor code before that; a test names the rules it proves in its `it` title),
-one `describe("Module.Function")` per function in `tests/solver/`, no local function and no module function kept in a local (so a test can stub it),
-every line covered (`tools/check_solver.lua` checks all of it).
-A change of the game logic comes with its test in `tests/test_*.lua`.
-Roadbook solver: test bench `lua5.1 tools/bench.lua <SavedVariables or tools/cases/*.lua>` on a problem captured by `/fqp dump`;
-`tools/bench_compare.sh` checks that a change leaves the routes of the saved cases as they are.
+New solver: files `Solver/` as the `.toc` lists them, `ns.RouteSolver.<Module>.<Function>`, tests in `tests/solver/`;
+`tools/check_solver.lua` checks its conventions (see its header).
+Roadbook solver: test bench `lua5.1 tools/bench.lua <SavedVariables or tools/cases/*.lua>` on a problem captured by
+`/fqp dump`; `tools/bench_compare.sh` checks that a change leaves the routes of the saved cases as they are.
+
+## Workflow with OpusPlan
+
+The model setting `opusplan` runs Opus in plan mode and Sonnet otherwise. Every judgement happens in plan mode;
+leaving plan mode (ExitPlanMode) is the maintainer's validation; execution only transcribes what was approved.
+
+| spec-kit step | Mode | What happens |
+|---|---|---|
+| `/speckit-constitution`, `/speckit-specify`, `/speckit-clarify` | Plan | Read code and sources, ask questions, write the artifact's full text in the plan file |
+| ExitPlanMode | - | The maintainer validates the specification (or the amendment) |
+| Writing the artifact | Execution | Run the `/speckit-*` command with the approved text, unchanged |
+| `/speckit-plan`, `/speckit-tasks` | Plan | Design (alternatives × principles table), then tasks precise enough to need no decision: file, function, expected test |
+| ExitPlanMode | - | The maintainer validates the plan and the tasks |
+| Writing, then `/speckit-analyze` | Execution, then plan | The commands write the files; the read-only analysis is done in plan mode, an inconsistency goes back to its step |
+| `/speckit-implement` | Execution | The tasks of `tasks.md`, tests first, `tools/test.sh` green; a task needing a decision not written down stops and goes back to plan mode |
+| Review, `/speckit-converge` | Plan | Compare the code with the specification, review, then commit once the maintainer agrees |
+
+The artifact's text goes through the plan file because plan mode can only edit that file: the spec-kit scripts
+(creating `specs/NNN-…`) cannot run there.
 
 ## Files (load order = `ForeverQuestPlanner.toc`)
 
@@ -60,53 +80,27 @@ Find code with `grep -n "function Name\|Name =" *.lua UI/*.lua` instead of readi
 
 ## Sharing names between files
 
-- Each file starts with `local _, ns = ...` (`local ADDON_NAME, ns = ...` where the name is used) and imports what it uses: `local A, B = ns.A, ns.B`.
-  It ends with `-- Shared with the next files.` followed by `ns.X = X` for the locals other files use.
-- A file can only import from files loaded before it. For a call to a later file, call `ns.Name()` at runtime
-  (example: `Refresh` in `Available.lua` forwards to the real one in `UI/Window.lua`).
+The import and export rules are in the constitution (Code Rules); `tools/check_imports.lua` checks them.
+
+- Example of a forward call: `Refresh` in `Available.lua` forwards at run time to the real one in `UI/Window.lua`.
 - Saved data: `Settings()` returns the character's own table (`ForeverQuestPlannerSettings.chars[CharKey()]`,
   one record per thing: `custom`, `roadbook`, `pin`, `mapSaved`, `dismissedPlaces`, `trackingPaused`);
   what is learned in game is apart, to be kept longer, in `LearnedData()` (zone passes, teleport arrivals, for
   every character) and `LearnedChar()` (mount speed, bind point: the current character's, dropped
-  when the game's identifier of the character differs).
-- No migration code: the code only knows the current form of the saved data. A change that makes saved data
-  unusable (a field renamed, moved, of another type or meaning; not a new field that may be absent) raises the
-  number of its set (`SavedData.lua`): `DATA_VERSION` for the characters' data and the captures, `LEARNED_VERSION` for
-  what was learned (`LearnedData()`, `LearnedChar()` included). The addon then erases that set at login, for every character. The
-  developer's own data is converted outside the game by a throwaway script, never committed.
+  when the game's identifier of the character differs). `DATA_VERSION` / `LEARNED_VERSION` (`SavedData.lua`)
+  number their forms.
 - Mutable variables read by several files live in the `State` table (`State.mainFrame`, `State.currentTab`,
   `State.availFilter`, `State.nearRadius`, search queries, the running computation
-  `State.computing` / `State.co` / `State.planCbs`…). Never export a local that is reassigned later.
-- Lua limits: 200 locals per function/file and 60 upvalues per function. That is why constants are in `K` and many
-  functions are fields of `Geo` / `CP` instead of locals: add new functions there.
-
-## Conventions
-
-- No luacheck rule is disabled (no `ignore`, no limit switched off, no inline directive): the code is made to comply.
-  Lines of 120 characters at most. An import or export line too long is split into several whole statements, never
-  wrapped: `tools/check_imports.lua` reads them line by line.
-- Never drop an error: call the addon's own functions and the dependencies' through `ns.Guard` (as `pcall`, the error
-  told in the chat once). Bare `pcall` is for the game calls expected to fail, and for a call that tells its own message.
-- No new hand-written list or list row of game data (zones, quests, NPCs, words…): take it from the game or the
-  dependencies, or learn it in game. The existing lists (`Data/`, and some in the code), which predate this rule,
-  are still to be audited one by one; nothing is removed from them without the user's agreement.
-- Correct or complete the input data, never special-case it in the game code: no `if` on one line, zone, NPC or quest
-  in `Geo.lua`, `Route.lua`… One function per kind of data (example: `Geo.Transports`) reads the source's own value
-  first, then the supplement of `Data/Supplements.lua` (with a comment citing its source), then a default.
-  When the source gives the value itself, the supplement row is deleted and no code changes.
-
-- Code, comments and `L["…"]` keys in English. Every new user-visible string goes through `L["English text"]`
-  and gets its French translation in `Locales/frFR.lua` (keys roughly alphabetical).
-- Quest descriptions (every tab and the Objective button): white title with badges, then indented lines
-  (`K.DESC_LINE`) in a fixed order: what to do and where, figures (XP in blue `K.DESC.xp`), follow-ups,
-  warnings, blockers, rewards; informations separated by `K.DESC_SEP` (" · "). Reuse the `Geo.*` helpers.
-- Each user-visible change bumps the patch number of `## Version` in the `.toc`; update `README.md` when a feature
-  or command changes.
-- Commit messages: English, a short title (`Area: change`), then a short paragraph explaining the why.
-  A commit that settles a GitHub issue ends its paragraph with `Fixes #n`.
+  `State.computing` / `State.co` / `State.planCbs`…).
+- Lua limits (200 locals, 60 upvalues per function): that is why constants are in `K` and many functions are
+  fields of `Geo` / `CP` instead of locals: add new functions there.
+- Translations: French in `Locales/frFR.lua`, keys roughly alphabetical.
+- Quest descriptions (every tab and the Objective button; to move to their own specification): white title with
+  badges, then indented lines (`K.DESC_LINE`) in a fixed order: what to do and where, figures (XP in blue
+  `K.DESC.xp`), follow-ups, warnings, blockers, rewards; informations separated by `K.DESC_SEP` (" · ").
+  Build them with the `Geo.*` helpers of `UI/QuestDesc.lua`.
 
 ## Issues
 
 Work is tracked in GitHub Issues (labels: `bug`, `enhancement`, `solver`, `roadbook`, `map`, `ui`, `data`).
-Read them with `gh issue list` / `gh issue view <n>` when the user cites a number or a topic.
-Open, comment on or close an issue only when asked: it is public.
+Read them with `gh issue list` / `gh issue view <n>` when the maintainer cites a number or a topic.
