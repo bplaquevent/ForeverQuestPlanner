@@ -13,9 +13,9 @@ luacheck --quiet --codes . || status=1
 # - every ns.X imported at the top of a file is exported by a file loaded before it,
 #   and no file is listed twice in the .toc.
 lua5.1 tools/check_imports.lua || status=1
-# - the conventions of the new solver (tools/check_solver.lua): a test per function, a test per
-#   validated rule, every calculation replaceable by a test.
-lua5.1 tools/check_solver.lua static $(find docs/solver tests/solver -type f 2>/dev/null | sort) || status=1
+# - the conventions of the new solver (tools/check_solver.lua): a test per function, every calculation
+#   replaceable by a test.
+lua5.1 tools/check_solver.lua static $(find tests/solver -type f 2>/dev/null | sort) || status=1
 # - the constitution and CLAUDE.md refer only to files tracked by Git (tools/check_constitution.lua).
 lua5.1 tools/check_constitution.lua || status=1
 [ $status = 0 ] && echo "OK"

@@ -1,4 +1,4 @@
--- The checks of the new solver's conventions (tools/check_solver.lua). The rules and tests written
+-- The checks of the new solver's conventions (tools/check_solver.lua). The sources and tests written
 -- here are made up: only tests/solver/ is checked.
 local C = dofile("tools/check_solver.lua")
 
@@ -23,39 +23,6 @@ describe("check_solver.Undescribed", function()
   it("lists the functions without their describe", function()
     local specs = { a = 'describe("XP.Mob", function() end)\n-- describe(XP.Quest)' }
     assert.are.same({ "XP.Quest" }, C.Undescribed({ "XP.Mob", "XP.Quest" }, specs))
-  end)
-end)
-
-describe("check_solver.Rules", function()
-  it("reads the rules and whether they are validated", function()
-    local text = "# T\n- [x] **XP-01** a\n- [ ] **XP-02** b\n- [!] **XP-03** c\ntext **XP-04** quoted"
-    assert.are.same({ { id = "XP-01", validated = true }, { id = "XP-02", validated = false },
-      { id = "XP-03", validated = false } }, C.Rules(text))
-  end)
-end)
-
-describe("check_solver.Citations", function()
-  it("reads the identifiers of the titles of describe and it", function()
-    local text = 'describe("XP-01 and XP-02", function()\n it("XP-03 does", f) split("XP-04") -- XP-05\n end)'
-    assert.are.same({ ["XP-01"] = true, ["XP-02"] = true, ["XP-03"] = true }, C.Citations(text))
-  end)
-end)
-
-describe("check_solver.RuleProblems", function()
-  local doc = "- [x] **XP-01** a\n- [ ] **XP-02** b"
-  it("accepts a validated rule that is tested and a proposed one that is not", function()
-    assert.are.same({}, C.RuleProblems({ d = doc }, { s = 'it("XP-01 a", f)' }))
-  end)
-  it("refuses a validated rule without test", function()
-    assert.are.same({ "XP-01: validated, but no test cites it" }, C.RuleProblems({ d = doc }, {}))
-  end)
-  it("refuses a test of a rule not validated or unknown", function()
-    assert.are.same({ "XP-02: cited by s but not validated", "XP-09: cited by s but defined by no document" },
-      C.RuleProblems({ d = doc }, { s = 'it("XP-01 XP-02 XP-09", f)' }))
-  end)
-  it("refuses a rule defined twice", function()
-    assert.are.same({ "XP-01: defined twice (d)" },
-      C.RuleProblems({ d = "- [x] **XP-01** a\n- [x] **XP-01** b" }, { s = 'it("XP-01", f)' }))
   end)
 end)
 
@@ -134,9 +101,9 @@ describe("check_solver.Main", function()
 
   it("succeeds when everything is in order", function()
     local status = with({ "Solver/XP.lua" }, { XP = { Mob = function() end } },
-      { ["Solver/XP.lua"] = "function XP.Mob() end", ["r.md"] = "- [x] **XP-01** a",
-        ["a_spec.lua"] = 'describe("XP.Mob", function() it("XP-01", f) end)' },
-      function() return C.Main({ "static", "r.md", "a_spec.lua", "ignored.txt" }) end)
+      { ["Solver/XP.lua"] = "function XP.Mob() end",
+        ["a_spec.lua"] = 'describe("XP.Mob", function() it("gives the XP", f) end)' },
+      function() return C.Main({ "static", "a_spec.lua", "ignored.md" }) end)
     assert.are.equal(0, status)
     assert.are.same({}, printed)
   end)

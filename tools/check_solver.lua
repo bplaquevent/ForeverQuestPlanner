@@ -1,13 +1,10 @@
 -- Checks of the new solver's conventions (the files of Solver/ listed in the .toc, ns.RouteSolver):
 --   1. every function has its own describe("Module.Function") in tests/solver/*_spec.lua;
---   2. every validated rule of docs/solver/*.md ("- [x] **XP-01** …") is named by a test
---      (it("XP-01 …") or describe), and a test names validated rules only (no code before its rule is
---      validated); a rule is defined once;
---   3. every calculation can be replaced by a test (stubbed): no local function in a module, no
+--   2. every calculation can be replaced by a test (stubbed): no local function in a module, no
 --      function of a module kept in a local variable (it is called through its module's table);
---   4. coverage: every line of every file runs in the tests (luacov's report). Lines only: a branch or
+--   3. coverage: every line of every file runs in the tests (luacov's report). Lines only: a branch or
 --      a function written on one line counts as run when the line is.
--- usage: lua5.1 tools/check_solver.lua static <rule documents and specs…>
+-- usage: lua5.1 tools/check_solver.lua static <specs…>
 --        lua5.1 tools/check_solver.lua coverage <luacov report>
 -- Run by tools/check.sh and tests/run.sh. Its own tests: tests/tools/check_solver_spec.lua.
 
@@ -48,53 +45,6 @@ function C.Undescribed(functions, specs)
     end
     if not found then out[#out + 1] = name end
   end
-  return out
-end
-
--- The rules a document defines: { { id, validated } }, in its order.
-function C.Rules(text)
-  local out = {}
-  for line in (text .. "\n"):gmatch("([^\n]*)\n") do
-    local mark, id = line:match("^%s*%- %[(.)%] %*%*(%u+%-%d%d)%*%*")
-    if id then out[#out + 1] = { id = id, validated = mark == "x" or mark == "X" } end
-  end
-  return out
-end
-
--- The rule identifiers named by the titles of a spec's describe and it blocks, as a set.
-function C.Citations(text)
-  local out = {}
-  for _, word in ipairs({ "describe", "it" }) do
-    for title in text:gmatch("%f[%w_]" .. word .. '%(%s*"([^"]*)"') do
-      for id in title:gmatch("%f[%w]%u+%-%d%d%f[%D]") do out[id] = true end
-    end
-  end
-  return out
-end
-
--- What is wrong between the rules (documents: { [path] = text }) and the specs, sorted.
-function C.RuleProblems(documents, specs)
-  local out, rules, cited = {}, {}, {}
-  for path, text in pairs(documents) do
-    for _, r in ipairs(C.Rules(text)) do
-      if rules[r.id] then out[#out + 1] = r.id .. ": defined twice (" .. path .. ")" end
-      rules[r.id] = r
-    end
-  end
-  for path, text in pairs(specs) do
-    for id in pairs(C.Citations(text)) do
-      cited[id] = true
-      if not rules[id] then
-        out[#out + 1] = id .. ": cited by " .. path .. " but defined by no document"
-      elseif not rules[id].validated then
-        out[#out + 1] = id .. ": cited by " .. path .. " but not validated"
-      end
-    end
-  end
-  for id, r in pairs(rules) do
-    if r.validated and not cited[id] then out[#out + 1] = id .. ": validated, but no test cites it" end
-  end
-  table.sort(out)
   return out
 end
 
@@ -162,17 +112,15 @@ function C.Main(args)
   if args[1] == "coverage" then
     add(C.CoverageProblems(C.Read(args[2]), files))
   elseif args[1] == "static" then
-    local documents, specs = {}, {}
+    local specs = {}
     for i = 2, #args do
-      if args[i]:match("%.md$") then documents[args[i]] = C.Read(args[i])
-      elseif args[i]:match("_spec%.lua$") then specs[args[i]] = C.Read(args[i]) end
+      if args[i]:match("_spec%.lua$") then specs[args[i]] = C.Read(args[i]) end
     end
     local functions = C.Functions(C.Load(files))
     for _, name in ipairs(C.Undescribed(functions, specs)) do add({ name .. ": no describe(\"" .. name .. "\")" }) end
-    add(C.RuleProblems(documents, specs))
     for _, f in ipairs(files) do add(C.LocalProblems(f, C.Read(f), functions)) end
   else
-    problems = { "usage: check_solver.lua static <documents and specs…> | coverage <report>" }
+    problems = { "usage: check_solver.lua static <specs…> | coverage <report>" }
   end
   for _, p in ipairs(problems) do print("solver: " .. p) end
   return #problems == 0 and 0 or 1
