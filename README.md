@@ -89,6 +89,10 @@ Optional: **Questie**.
 2. Make sure the folder is named exactly `ForeverQuestPlanner`.
 3. Start the game (or `/reload`).
 
+For development, `tools/install.sh` copies the working tree into the game, its version carrying the commit
+(`X.Y.Z+<commit>`); put your AddOns folder in `.env.local` (`FQP_ADDONS=...`) when it is not the default one
+(`.env`).
+
 Settings and Roadbooks are saved per character. Of what the addon learns in game, zone passes walked and
 places reached by the teleport spells serve all your characters;
 hearthstone places and mount speeds are each character's own.
