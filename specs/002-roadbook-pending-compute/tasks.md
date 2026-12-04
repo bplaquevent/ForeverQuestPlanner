@@ -262,7 +262,7 @@ phase checks it.
 - [X] T018 Run `tools/test.sh` (Docker running): every check and test green, including luacheck,
   `tools/check_imports.lua`, and 120-character lines.
 - [X] T019 Run `tools/bench_compare.sh`: 0 differences.
-- [ ] T020 Commits, on the branch:
+- [X] T020 Commits, on the branch:
   (a) once `tools/test.sh` passes and with the maintainer's agreement, commit the fix and the spec
   artifacts as `fix(roadbook): compute again a Roadbook left pending`;
   (b) after the maintainer's in-game check (quickstart.md "In game"), set `## Version: 0.1.1` in
