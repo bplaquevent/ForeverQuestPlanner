@@ -89,6 +89,10 @@ Optional: **Questie**.
 2. Make sure the folder is named exactly `ForeverQuestPlanner`.
 3. Start the game (or `/reload`).
 
+For development, `tools/install.sh` copies the working tree into the game, its version carrying the commit
+(`X.Y.Z+<commit>`); put your AddOns folder in `.env.local` (`FQP_ADDONS=...`) when it is not the default one
+(`.env`).
+
 Settings and Roadbooks are saved per character. Of what the addon learns in game, zone passes walked and
 places reached by the teleport spells serve all your characters;
 hearthstone places and mount speeds are each character's own.
@@ -158,7 +162,7 @@ To add a language, copy `frFR.lua`, change the locale code and translate the val
 
 ## Limitations
 
-- Since 3.0.0 the Roadbook plans the quests of its list only: choosing quests for a duration or a level (Adapt) is removed until the new solver.
+- Since 0.1.0 the Roadbook plans the quests of its list only: choosing quests for a duration or a level (Adapt) is removed until the new solver.
 - Positions, drop rates and quest chains come from QuestieDB, travel data from OpenMap: missing or wrong data ends up in the plan.
 - FQP reads OpenMap's own data tables, which are not its documented API: a change there is reported at login (the addon then stays off until it is updated).
 - Times are estimates (30 s per monster by default, configurable).

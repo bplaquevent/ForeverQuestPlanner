@@ -15,6 +15,8 @@ New solver: files `Solver/` as the `.toc` lists them, `ns.RouteSolver.<Module>.<
 `tools/check_solver.lua` checks its conventions (see its header).
 Roadbook solver: test bench `lua5.1 tools/bench.lua <SavedVariables or tools/cases/*.lua>` on a problem captured by
 `/fqp dump`; `tools/bench_compare.sh` checks that a change leaves the routes of the saved cases as they are.
+`tools/install.sh` copies the addon into the game for a test, its version carrying the commit (`X.Y.Z+<commit>`);
+the game's AddOns folder is `FQP_ADDONS` in `.env`, set for this machine in `.env.local`.
 
 ## Workflow with OpusPlan
 
