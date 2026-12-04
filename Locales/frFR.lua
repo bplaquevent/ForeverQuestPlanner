@@ -58,6 +58,44 @@ L["- Roadbook"] = "- Roadbook"
 L[": "] = " : "
 L[": back to "] = " : retour à "
 L["< Back to the quest log"] = "< Retour au journal"
+L["A copy of your former data was kept when an update could not convert it; it can now be converted.\n\nGet it " ..
+  "back in place of the current data? The current data of every character (settings, quest lists, Roadbooks) and " ..
+  "what was learned in game since are then replaced, and the interface is reloaded. Whatever the answer, the " ..
+  "copy is then deleted."] =
+  "Une copie de tes anciennes données a été gardée quand une mise à jour n'a pas pu les convertir ; elle peut " ..
+  "maintenant être convertie.\n\nLa récupérer à la place des données actuelles ? Les données actuelles de tous " ..
+  "les personnages (réglages, listes de quêtes, Roadbooks) et ce qui a été appris en jeu depuis sont alors " ..
+  "remplacés, et l'interface est rechargée. Quelle que soit la réponse, la copie est ensuite supprimée."
+L["Forever Quest Planner is disabled (see the message at login): only /fqp reset and /fqp reset all work."] =
+  "Forever Quest Planner est désactivé (voir le message à la connexion) : seuls /fqp reset et /fqp reset all " ..
+  "fonctionnent."
+L["Forever Quest Planner is disabled: its saved data could not be converted to this version.\nError: %s\nYour " ..
+  "data is unchanged, and a copy of it is kept. Ways out, in this order:\n1. Install the previous version of the " ..
+  "addon back.\n2. Or wait for a fixed version, and report this error.\n3. Or type /fqp reset: erases every " ..
+  "character's settings, quest lists, Roadbooks and captures; what the addon learned in game is kept.\n4. Only " ..
+  "if that is not enough, /fqp reset all: also erases what was learned in game (zone passes, teleport arrivals, " ..
+  "hearthstone places, mount speeds)."] =
+  "Forever Quest Planner est désactivé : ses données sauvegardées n'ont pas pu être converties pour cette " ..
+  "version.\nErreur : %s\nTes données sont inchangées et une copie en est gardée. Pour en sortir, dans cet ordre " ..
+  ":\n1. Réinstalle la version précédente de l'addon.\n2. Ou attends une version corrigée, et signale cette " ..
+  "erreur.\n3. Ou tape /fqp reset : efface les réglages, listes de quêtes, Roadbooks et captures de tous les " ..
+  "personnages ; ce que l'addon a appris en jeu est gardé.\n4. Seulement si cela ne suffit pas, /fqp reset all : " ..
+  "efface aussi ce qui a été appris en jeu (passages de zone, arrivées de téléportation, lieux de pierre de " ..
+  "foyer, vitesses de monture)."
+L["Forever Quest Planner is disabled: its saved data was written by a newer version of the " ..
+  "addon (data format %d, this version knows up to %d). Install the newer version back; your data is " ..
+  "unchanged."] =
+  "Forever Quest Planner est désactivé : ses données sauvegardées ont été écrites par une version plus " ..
+  "récente de l'addon (format de données %d, cette version connaît jusqu'au %d). Réinstalle la version " ..
+  "plus récente ; tes données sont inchangées."
+L["Get it back"] =
+  "Récupérer"
+L["Keep current data"] =
+  "Garder les données actuelles"
+L["The copy of your former data still cannot be converted (error: %s): it stays kept. The addon works with the " ..
+  "current data."] =
+  "La copie de tes anciennes données ne peut toujours pas être convertie (erreur : %s) : elle reste gardée. " ..
+  "L'addon fonctionne avec les données actuelles."
 L["[Pin] "] = "[Repère] "
 L["[To abandon] "] = "[À abandonner] "
 L["\"%s\""] = "« %s »"
@@ -499,14 +537,6 @@ L["This client cannot place a pin here (%s)."] = "Ce client ne permet pas de pos
 L["This quest only"] = "Cette quête seule"
 L["This Roadbook has no step: add quests to its list."] =
   "Ce Roadbook n'a aucune étape : ajoute des quêtes à sa liste."
-L["This version cannot use the characters' saved data (settings, quest lists, Roadbooks): it has " ..
-  "been erased, for every character."] =
-  "Cette version ne peut pas utiliser les données des personnages (réglages, listes de quêtes, " ..
-  "Roadbooks) : elles ont été effacées, pour tous les personnages."
-L["This version cannot use what the addon learned in game (zone passes, teleport arrivals, " ..
-  "hearthstone places, mount speeds): it has been erased."] =
-  "Cette version ne peut pas utiliser ce que l'addon a appris en jeu (passages de zone, arrivées de " ..
-  "téléportation, lieux de pierre de foyer, vitesses de monture) : ces données ont été effacées."
 L["Time estimates"] = "Estimation du temps"
 L["Time in a dungeon (Roadbook list)"] = "Temps dans un donjon (liste du Roadbook)"
 L["Time per elite monster"] = "Temps par monstre élite"

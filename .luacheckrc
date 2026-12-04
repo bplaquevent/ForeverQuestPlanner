@@ -7,7 +7,7 @@ files["tests/**/*_spec.lua"] = { std = "+busted" }
 
 -- written by the addon (the other ones are only read)
 globals = {
-  "ForeverQuestPlannerBench", "ForeverQuestPlannerDB", "ForeverQuestPlannerSettings",
+  "ForeverQuestPlannerBackup", "ForeverQuestPlannerBench", "ForeverQuestPlannerDB", "ForeverQuestPlannerSettings",
   "SLASH_FOREVERQUESTPLANNER1", "SlashCmdList", "StaticPopupDialogs",
 }
 read_globals = {

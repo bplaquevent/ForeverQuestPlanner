@@ -3,16 +3,11 @@ local H = dofile("tests/harness.lua")
 local check, finish = H.checker()
 local login = H.login
 
-local function said(log, text)
-  for _, m in ipairs(log.chat) do if m:find(text, 1, true) then return true end end
-  return false
-end
-local function saidCharacters(log) return said(log, "données des personnages") end
-local function saidLearned(log) return said(log, "a appris en jeu") end
+local QUIET = #select(3, login({})).chat -- chat lines of a login with nothing to say
 
 local PASS = { a = 1, b = 2, c = 3, x = 4, y = 5 }
-local function data(dataVersion, learnedVersion)
-  return { ForeverQuestPlannerSettings = { dataVersion = dataVersion, learnedVersion = learnedVersion,
+local function data()
+  return { ForeverQuestPlannerSettings = { dataVersion = 1,
       chars = { ["Other-Realm"] = { custom = { list = { 1 } } } },
       learned = { passes = { PASS }, teleportArrivals = { [556] = PASS }, classTrainers = { SHAMAN = { [7] = true } },
         chars = { ["Test-Realm"] = { guid = "Player-1-AAAA", mountSpeed = 11.2, bind = { name = "Orgrimmar" } },
@@ -34,32 +29,20 @@ local function learnedKept(ns) local s = ns.LearnedData()
 local function learnedGone(ns) local s = ns.LearnedData()
   return ns.LearnedChar().mountSpeed == nil and ns.LearnedChar().bind == nil and s.chars["Other-Realm"] == nil
     and ns.TravelSpeed() == 7 and #s.passes == 0 and s.teleportArrivals[556] == nil and s.classTrainers == nil end
-local function stamped(env) local r = env.ForeverQuestPlannerSettings return r.dataVersion == 1
-  and r.learnedVersion == 1 end
-
-do local env, _, log = login({})
-  check("first install: stamped, silent", stamped(env) and not saidCharacters(log) and not saidLearned(log)) end
-
--- stored numbers -> are the characters' data / the learned data erased?
-for _, case in ipairs({ { 1, 1, false, false }, { 0, 1, true, false }, { 2, 1, true, false }, { 1, 0, false, true },
-    { 1, 2, false, true }, { 0, 0, true, true }, { nil, nil, true, true }, { 1, nil, false, true } }) do
-  local env, ns, log = login(data(case[1], case[2]))
-  local name = "numbers " .. tostring(case[1]) .. "/" .. tostring(case[2])
-  check(name .. ": characters", (case[3] and charactersGone or charactersKept)(env))
-  check(name .. ": learned", (case[4] and learnedGone or learnedKept)(ns))
-  check(name .. ": messages", saidCharacters(log) == case[3] and saidLearned(log) == case[4])
-  check(name .. ": stamped", stamped(env))
-  check(name .. ": settings usable", ns.Settings() == env.ForeverQuestPlannerSettings.chars["Test-Realm"])
-  local _, _, log2 = login({ ForeverQuestPlannerSettings = env.ForeverQuestPlannerSettings })
-  check(name .. ": next login silent", not saidCharacters(log2) and not saidLearned(log2))
+local function stamped(env, ns)
+  return env.ForeverQuestPlannerSettings.dataVersion == ns.Migrations.Current("settings")
 end
 
-do local env, _, log = login({ ForeverQuestPlannerDB = { a = {} } })
-  check("captures alone: erased, one message", env.ForeverQuestPlannerDB == nil and saidCharacters(log)
-    and not saidLearned(log)) end
+do local env, ns, log = login({})
+  check("first install: stamped, silent", stamped(env, ns) and #log.chat == QUIET) end
+
+do local env, ns, log = login(data())
+  check("saved data: kept, silent", charactersKept(env) and learnedKept(ns) and #log.chat == QUIET)
+  check("saved data: settings usable", ns.Settings() == env.ForeverQuestPlannerSettings.chars["Test-Realm"])
+end
 
 for _, case in ipairs({ { "reset", "FQP_RESET", false }, { "reset all", "FQP_RESET_ALL", true } }) do
-  local env, ns, log = login(data(1, 1))
+  local env, ns, log = login(data())
   local cmd, popup, all = case[1], case[2], case[3]
   ns.Settings().mapWhole = false
   env.SlashCmdList.FOREVERQUESTPLANNER(cmd)
@@ -73,11 +56,11 @@ for _, case in ipairs({ { "reset", "FQP_RESET", false }, { "reset all", "FQP_RES
     and learnedKept(ns))
   ns.State.computing = nil
   env.StaticPopupDialogs[popup].OnAccept()
-  check(cmd .. ": characters erased, reload", charactersGone(env) and log.reloads == 1 and stamped(env))
+  check(cmd .. ": characters erased, reload", charactersGone(env) and log.reloads == 1 and stamped(env, ns))
   check(cmd .. ": learned " .. (all and "erased" or "kept"), (all and learnedGone or learnedKept)(ns))
   check(cmd .. ": former settings not reused", ns.Settings().mapWhole == nil)
   local _, _, log2 = login({ ForeverQuestPlannerSettings = env.ForeverQuestPlannerSettings })
-  check(cmd .. ": next login silent", not saidCharacters(log2) and not saidLearned(log2))
+  check(cmd .. ": next login silent", #log2.chat == QUIET)
 end
 
 do local _, ns = login({ ForeverQuestPlannerSettings = { dataVersion = 1, learnedVersion = 1,
@@ -86,7 +69,7 @@ do local _, ns = login({ ForeverQuestPlannerSettings = { dataVersion = 1, learne
     == "table") end
 
 do -- the part learned for one character
-  local env, ns, log = login(data(1, 1))
+  local env, ns, log = login(data())
   local recs = env.ForeverQuestPlannerSettings.learned.chars
   -- another character: its own record, the first one untouched
   log.who = { name = "Third", guid = "Player-1-CCCC" }
@@ -116,7 +99,7 @@ if arg[1] then -- optional: a copy of a real SavedVariables file of this version
   local settings, chars, shared, db, bench = d.ForeverQuestPlannerSettings, d.ForeverQuestPlannerSettings.chars,
     d.ForeverQuestPlannerSettings.learned, d.ForeverQuestPlannerDB, d.ForeverQuestPlannerBench
   local env, _, log = login(d)
-  check("converted data: nothing erased", not saidCharacters(log) and not saidLearned(log)
+  check("converted data: nothing erased", #log.chat == QUIET
     and env.ForeverQuestPlannerSettings == settings and settings.chars == chars and settings.learned == shared
     and env.ForeverQuestPlannerDB == db and env.ForeverQuestPlannerBench == bench)
 end

@@ -3,6 +3,7 @@ local H = dofile("tests/harness.lua")
 local check, finish = H.checker()
 local pos
 local env, ns, log = H.session(nil, { ["Geo.lua"] = function(ns) ns.PlayerPos = function() return pos end end })
+log.fire("ADDON_LOADED", "ForeverQuestPlanner") -- the saved variables loaded
 local Geo, CP = ns.Geo, ns.CP
 local done, tookOff, recorded, restamped, rechecked, followed, stepDone
 CP.AutoUpdate = function(reason) done[#done + 1] = reason end

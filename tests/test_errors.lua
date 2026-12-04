@@ -2,6 +2,7 @@
 local H = dofile("tests/harness.lua")
 local check, finish = H.checker()
 local _, ns, log = H.session() -- no login: its faked dependencies would fail and be told too
+log.fire("ADDON_LOADED", "ForeverQuestPlanner") -- the saved variables loaded
 local function lines(word)
   local n = 0
   for _, m in ipairs(log.chat) do if m:find(word, 1, true) then n = n + 1 end end

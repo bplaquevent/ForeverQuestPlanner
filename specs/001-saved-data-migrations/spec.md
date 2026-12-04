@@ -40,6 +40,11 @@ current one, instead of being erased."
 - Q: Does the copy include the test bench captures? → A: No: captures are never migrated at login,
   so a failure leaves them untouched.
 
+### Session 2026-12-04
+
+- Q: What if the kept copy still cannot be migrated by the fixed version? → A: It stays kept, the
+  player is told once with the error, the addon works with the current data, and nothing is asked.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Data kept across an update (Priority: P1)
@@ -101,6 +106,9 @@ that the erase commands still work while the addon is disabled.
    **Then** the addon asks at login whether to get back the former data in place of the current
    data; on yes, the copy is migrated and replaces the current data; on no, the current data is
    kept; in both cases the copy is then deleted.
+6. **Given** a kept copy, erased data and a fixed version that still cannot migrate the copy, **When**
+   the player logs in, **Then** the copy stays kept, the player is told once with the error, the addon
+   works with the current data, and nothing is asked.
 
 ---
 
@@ -219,8 +227,9 @@ it runs and that the file is unchanged.
 
 ## Assumptions
 
-- The mechanism starts with the current structure as version 1 of each set; the data saved so far
-  carries the current structure.
+- The mechanism starts with the current structure as version 1 of each set, except the test bench
+  captures, which keep their existing format number (2); the data saved so far carries the current
+  structure.
 - Players update by replacing the addon's files and logging in again; no other upgrade path exists.
 - The quest log images are migrated, not rebuilt, as the player asked for every set of data.
 - The new structure of the saved data itself (one record per character, tied to its game

@@ -2,7 +2,7 @@
 
 local _, ns = ...
 local AreaName, CharKey, CleanText, DBXP, L, Print = ns.AreaName, ns.CharKey, ns.CleanText, ns.DBXP, ns.L, ns.Print
-local QDB, QuestMeta = ns.QDB, ns.QuestMeta
+local QDB, QuestMeta, QuestLogsRoot = ns.QDB, ns.QuestMeta, ns.QuestLogsRoot
 
 ---------------------------------------------------------------------------
 -- Quest log capture
@@ -195,8 +195,7 @@ local function Snapshot()
   end
 
   local _, class = UnitClass("player")
-  ForeverQuestPlannerDB = ForeverQuestPlannerDB or {}
-  ForeverQuestPlannerDB[CharKey()] = {
+  QuestLogsRoot()[CharKey()] = {
     name = UnitName("player"),
     class = class,
     level = UnitLevel("player"),

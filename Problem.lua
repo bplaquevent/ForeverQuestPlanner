@@ -10,10 +10,9 @@ local CharKey, Geo, K, L, OM = ns.CharKey, ns.Geo, ns.K, ns.L, ns.OM
 local PlayerPos, Print, QDB, QGet, Settings = ns.PlayerPos, ns.Print, ns.QDB, ns.QGet, ns.Settings
 local AllPrereqs, State = ns.AllPrereqs, ns.State
 local TravelSpeed, UnitTime, LogById = ns.TravelSpeed, ns.UnitTime, ns.LogById
-local QuestBlockers = ns.QuestBlockers
+local QuestBlockers, SaveCapture = ns.QuestBlockers, ns.SaveCapture
 
 local Pb = {}
-K.BENCH_VERSION = 2
 K.BENCH_MARGIN = 2       -- capture: map cells added around the points
 K.SPOT_ALTS = 8          -- hunting spots offered to the solver for an objective (the densest ones)
 
@@ -359,8 +358,7 @@ end
 
 function Pb.Run(P)
   Geo.RunSliced(coroutine.create(function() Pb.Capture(P) end), function()
-    ForeverQuestPlannerBench = ForeverQuestPlannerBench or {}
-    ForeverQuestPlannerBench[P.char] = P
+    SaveCapture(P)
     Print(string.format(L["Test bench capture done: %d quests, %d map cells. Type /reload to write it to the file."],
       P.custom and #P.custom.tasks or 0, P.cells))
   end, function(err)
@@ -399,7 +397,7 @@ function Geo.BenchDump()
     return
   end
   Print(L["Capturing the Roadbook problem for the test bench…"])
-  local P = { version = K.BENCH_VERSION, char = CharKey(), date = date("%Y-%m-%d %H:%M:%S"), quests = {},
+  local P = { char = CharKey(), date = date("%Y-%m-%d %H:%M:%S"), quests = {},
     baseline = {}, frozen = Geo.FrozenRec() }
   Pb.Constants(P)
   Pb.Player(P, pos)
