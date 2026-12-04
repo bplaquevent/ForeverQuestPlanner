@@ -158,6 +158,7 @@ To add a language, copy `frFR.lua`, change the locale code and translate the val
 
 ## Limitations
 
+- Since 3.0.0 the Roadbook plans the quests of its list only: choosing quests for a duration or a level (Adapt) is removed until the new solver.
 - Positions, drop rates and quest chains come from QuestieDB, travel data from OpenMap: missing or wrong data ends up in the plan.
 - FQP reads OpenMap's own data tables, which are not its documented API: a change there is reported at login (the addon then stays off until it is updated).
 - Times are estimates (30 s per monster by default, configurable).
