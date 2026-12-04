@@ -17,9 +17,15 @@ local ErrorTrace, Guard = ns.ErrorTrace, ns.Guard
 -- Left click: the map opens on the followed step (closed when already open); a Roadbook not followed is tracked (the
 -- steps
 -- panel shown, the map left closed). Right click: the steps panel shown or hidden.
+-- List with a computation pending: it is computed and tracked.
 function CP.ObjectiveClickUnsafe(button)
   -- Roadbook being computed: nothing, unless it is adapted while followed (its step stays shown).
   if State.computing and not (Geo.Tracking() and CP.CurrentFocus()) then return end
+  -- A computation left pending (list never computed, or failed for want of a position): computed now, tracked.
+  if not State.computing and CP.ComputePending() then
+    CP.DoTrackOn()
+    return
+  end
   if not Geo.Frozen() then
     CP.ShowActive()
     return

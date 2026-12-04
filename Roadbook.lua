@@ -250,6 +250,7 @@ function Geo.Recompute(cb, keepDone, re)
         route = Geo.KeepDone(old, CP.StepDone, route, info, info)
       end
       Geo.AdoptPlan(route, info)
+      State.computePending = nil
     elseif keepDone then
       Guard(Geo.DropUnlisted) -- the former plan stays, without the quests taken out of the list
     end
@@ -769,21 +770,34 @@ function CP.ToggleTracking()
 end
 
 -- At login the followed step is lost: unless paused, the Roadbook is followed again, computed from
--- where the character is now. Waits while that cannot be done (in flight, fight, dead, no position).
+-- where the character is now. Waits while that cannot be done (in flight, fight, dead, no position, or
+-- while the map is not ready). A computation left pending (CP.ComputePending) is run as soon as the
+-- position is known, paused or not.
 K.RESUME_DELAY, K.RESUME_RETRY = 5, 10 -- seconds after the login, between two tries
 function CP.Resume()
   -- A computation under way ends with the focus.
-  if Geo.Paused() or Geo.Tracking() or State.computing or not Geo.FrozenRec() or not GeoReady() then return end
-  if CP.Busy() or not PlayerPos() then
+  if State.computing then return end
+  local pending = CP.ComputePending()
+  if not pending and (Geo.Paused() or Geo.Tracking() or not Geo.FrozenRec()) then return end
+  if CP.Busy() or not PlayerPos() or not GeoReady() then
     CP.ScheduleResume(K.RESUME_RETRY)
+    return
+  end
+  if pending then
+    CP.Recompute(true) -- followed unless paused; the steps done stay
     return
   end
   if Geo.IsFinished() then return end
   if not CP.Replan(L["Roadbook resumed: the steps to come are computed again. "]) then CP.FocusNext(false) end
 end
 
+-- Only the last timer scheduled runs.
 function CP.ScheduleResume(delay)
-  C_Timer.After(delay or K.RESUME_DELAY, function() Guard(CP.Resume) end)
+  CP.resumeToken = (CP.resumeToken or 0) + 1
+  local token = CP.resumeToken
+  C_Timer.After(delay or K.RESUME_DELAY, function()
+    if token == CP.resumeToken then Guard(CP.Resume) end
+  end)
 end
 
 -- Empties the Roadbook after confirmation: tracking stopped, steps and list emptied, a pause lifted
@@ -807,6 +821,7 @@ function CP.DoEmpty()
   CP.asks = nil
   CP.withdrawn, Geo.withdrawal = {}, nil
   State.customUnplanned = nil
+  State.computePending = nil
   State.customToken = (State.customToken or 0) + 1 -- no pending recompute
   Print(L["Roadbook emptied."])
   Geo.SyncQuestLogButton()
@@ -852,9 +867,16 @@ function CP.NearDest(name, destP)
   return d ~= nil and d < K.LANDING_RADIUS
 end
 
+-- A computation is due (specs/002-roadbook-pending-compute): the list has quests, and its last computation
+-- failed for want of a position, or there is no Roadbook yet.
+function CP.ComputePending()
+  return #Geo.CustomList() > 0 and (State.computePending == true or not Geo.HasRoadbook())
+end
+
 -- Computes the Roadbook of the list again.
 -- keep: its steps done and its tracking stay (change of the list); otherwise it is emptied first.
 -- re: the Roadbook adapted (CP.Replan), see Geo.Recompute.
+-- A failure for want of a position leaves the computation pending (CP.ComputePending), run by CP.Resume.
 function CP.Recompute(keep, re)
   if not GeoReady() then
     Print(L["Unable to convert QuestieDB positions to this client's map."])
@@ -872,9 +894,14 @@ function CP.Recompute(keep, re)
   Refresh()
   Guard(CP.RefreshButton) -- the Objective button waits
   local was = CP.CurrentFocus()
-  Geo.Recompute(function(route, err)
+  Geo.Recompute(function(route, err, info)
     if not route or #route < 2 then
       Print(err or L["The Roadbook is empty: no step to follow."])
+      State.computePending = info and info.noPosition or nil -- computed again when the position is back
+      if State.computePending then
+        Print(L["The Roadbook will be computed when your position is known again."])
+        CP.ScheduleResume(K.RESUME_RETRY)
+      end
       local followed = CP.CurrentFocus()
       if followed and not CP.InRoadbook(followed) then -- taken out of the list meanwhile
         CP.ClearFocus()
