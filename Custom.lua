@@ -456,6 +456,7 @@ function Geo.CustomChanged()
   local token = State.customToken
   if #Geo.CustomList() == 0 then
     State.customUnplanned = nil
+    State.computePending = nil
     Geo.ServiceClear()
     if ns.CP then ns.CP.TrackOff(true) end
     if not Geo.KeepOnlyDone() then Geo.ClearFrozen() end
@@ -720,9 +721,12 @@ end
 -- Fastest route doing every quest of the list (solver): dungeon visits, order rules (pick-up first,
 -- turn-in last, prerequisites before), required levels (a quest picked up below it gets a warning,
 -- an order rule that cannot be kept too), teleports, binds and flight paths activated on the way.
+-- On failure: nil, error, and { noPosition = true } when the position is unknown.
 function Geo.PlanCustom(opts)
   local pos = PlayerPos()
-  if not pos then return nil, L["Unknown position (in an instance or map unavailable)."] end
+  if not pos then
+    return nil, L["Unknown position (in an instance or map unavailable)."], { noPosition = true }
+  end
   local cp, err, unplanned = Geo.CustomPlanSteps(pos, UnitLevel("player"), opts and opts.near)
   State.customUnplanned = cp and cp.unplanned or unplanned or {}
   if not cp then return nil, err end

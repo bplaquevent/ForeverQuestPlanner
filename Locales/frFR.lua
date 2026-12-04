@@ -532,6 +532,8 @@ L["The Roadbook is being computed: it can be changed when it is ready."] =
 L["The Roadbook is being computed: its list can be changed when it is ready."] =
   "Le Roadbook est en cours de calcul : sa liste pourra être modifiée quand il sera prêt."
 L["The Roadbook is empty: no step to follow."] = "Le Roadbook est vide : aucune étape à suivre."
+L["The Roadbook will be computed when your position is known again."] =
+  "Le Roadbook sera calculé dès que votre position sera de nouveau connue."
 L["The scan of the available quests failed."] = "Le scan des quêtes disponibles a échoué."
 L["This client cannot place a pin here (%s)."] = "Ce client ne permet pas de poser un repère ici (%s)."
 L["This quest only"] = "Cette quête seule"

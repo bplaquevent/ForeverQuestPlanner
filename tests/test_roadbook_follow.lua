@@ -6,6 +6,7 @@ local check, finish = H.checker()
 -- A session whose timers wait for tick(), with the places and prerequisites given by the test.
 local function session()
   local data, prereqs, pos = {}, {}, { c = 0, x = 0, y = 0 }
+  local posKnown, geoReady = true, true
   local hooks = {}
   local files = H.files()
   local function before(file, fn)
@@ -18,9 +19,9 @@ local function session()
     ns.IsInLog, ns.IsCompleted = function() return false end, function() return false end
   end)
   before("Roadbook.lua", function(ns)
-    ns.PlayerPos = function() return pos end
+    ns.PlayerPos = function() if posKnown then return pos end end
     ns.AllPrereqs = function(id) return prereqs[id] or {} end
-    ns.GeoReady = function() return true end
+    ns.GeoReady = function() return geoReady end
     ns.Snapshot = function() end
   end)
   before("Custom.lua", function(ns)
@@ -46,6 +47,8 @@ local function session()
   CP.RefreshButton = function() end
   return { env = env, ns = ns, Geo = Geo, CP = CP, State = ns.State, log = log, data = data, prereqs = prereqs,
     pos = pos,
+    setPosKnown = function(v) posKnown = v end,
+    setGeoReady = function(v) geoReady = v end,
     tick = function()
       local due = timers
       timers = {}
@@ -451,6 +454,216 @@ do
   check("a click turns it on again: computed and followed", not Geo.Paused() and computed == 9 and focus ~= nil)
   CP.StepDone = function() return true end
   check("finished Roadbook: box unchecked", on() == false)
+end
+
+-- 14. a computation left pending (specs/002-roadbook-pending-compute)
+local WAIT = "Le Roadbook sera calculé dès que votre position sera de nouveau connue."
+local NOPOS = "Position inconnue (en instance ou carte indisponible)."
+
+local function msgs(t, text)
+  local n = 0
+  for _, line in ipairs(t.log.chat) do
+    if line:find(text, 1, true) then n = n + 1 end
+  end
+  return n
+end
+
+-- A session with the stubs of case 12 and a list of one quest (none when list is false). p.mode: what the
+-- computation gives ("ok", "nopos": failed for want of a position, "other": failed for another cause).
+local function pending(list)
+  local t = session()
+  local Geo, CP, State = t.Geo, t.CP, t.State
+  local p = { computed = 0, mode = "ok", shown = 0 }
+  local plan = { step("take", 1, 10), step("turnin", 1, 20) }
+  CP.CurrentFocus = function() return p.focus end
+  CP.ClearFocus = function() p.focus = nil end
+  CP.FocusNext = function()
+    local fz = Geo.Frozen()
+    p.focus = fz and fz.route[2] or nil
+  end
+  CP.StopFocus = function() p.focus = nil end
+  CP.StepDone = function() return false end
+  CP.Busy = function() return false end
+  CP.RefuseWhileComputing = function() return State.computing == true end
+  CP.ShowActive = function() p.shown = p.shown + 1 end
+  Geo.ServicePending = function() return nil end
+  t.env.GetTime = function() return 0 end
+  if list ~= false then t.ns.Settings().custom = { list = { { id = 1 } } } end
+  Geo.RequestPlan = function(cb)
+    p.computed = p.computed + 1
+    if p.mode == "nopos" then return cb(nil, NOPOS, { noPosition = true }) end
+    if p.mode == "other" then return cb(nil, "no") end
+    cb({ { kind = "start", p = { c = 0, x = 0, y = 0 } }, plan[1], plan[2] }, nil,
+      { count = 1, xp = 0, total = 0, levels = { 30, 30, 30 }, custom = true })
+  end
+  return t, p
+end
+
+local function due(t) return t.CP.ComputePending ~= nil and t.CP.ComputePending() end
+
+-- 14a. the pending state: its cause, when it starts and ends
+do
+  local _, ns = H.session(nil, { ["Route.lua"] = function(n) n.PlayerPos = function() return nil end end })
+  local r, err, info = ns.Geo.PlanCustom()
+  check("14a no position: the computation says so", r == nil and info ~= nil and info.noPosition == true
+    and err == ns.L["Unknown position (in an instance or map unavailable)."])
+
+  local t, p = pending()
+  p.mode = "nopos"
+  t.CP.Recompute(true)
+  check("14a failed for want of a position: pending", t.State.computePending == true and due(t))
+  check("14a told once", msgs(t, NOPOS) == 1 and msgs(t, WAIT) == 1)
+  t.ns.Settings().custom = nil
+  check("14a empty list: not due, even pending", t.State.computePending == true and not due(t))
+
+  t = pending()
+  check("14a list without a Roadbook: due", due(t))
+  freeze(t.Geo, step("take", 1, 10))
+  check("14a list with a Roadbook: not due", t.CP.ComputePending ~= nil and not due(t))
+
+  t, p = pending()
+  p.mode = "other"
+  t.State.computePending = true
+  t.CP.Recompute(true)
+  check("14a failed for another cause: not pending, not told", t.State.computePending == nil and msgs(t, WAIT) == 0)
+
+  t, p = pending()
+  t.State.computePending = true
+  t.CP.Recompute(true)
+  check("14a computed: not pending, followed", t.State.computePending == nil and p.focus ~= nil)
+
+  t = pending()
+  t.State.computePending = true
+  t.Geo.CustomSetList = function() end
+  t.Geo.MapOwner = function() return nil end
+  t.CP.DoEmpty()
+  check("14a Empty: not pending", t.State.computePending == nil)
+
+  t = pending()
+  t.State.computePending = true
+  t.ns.Settings().custom = { list = {} }
+  t.Geo.CustomChanged()
+  check("14a list emptied: not pending", t.State.computePending == nil)
+end
+
+-- 14b. computed again once the position is back (US1)
+do
+  local t, p = pending()
+  t.setPosKnown(false)
+  p.mode = "nopos"
+  t.CP.Recompute(true)
+  p.mode = "ok"
+  t.tick()
+  check("14b no position yet: waits", p.computed == 1 and msgs(t, WAIT) == 1 and msgs(t, NOPOS) == 1)
+  t.tick()
+  check("14b still no position: silent", p.computed == 1 and msgs(t, WAIT) == 1 and msgs(t, NOPOS) == 1)
+  t.setPosKnown(true)
+  t.tick()
+  check("14b position back: computed and followed", p.computed == 2 and p.focus ~= nil
+    and t.State.computePending == nil)
+
+  t, p = pending()
+  t.Geo.SetPaused(true)
+  t.setPosKnown(false)
+  p.mode = "nopos"
+  t.CP.Recompute(true)
+  p.mode = "ok"
+  t.setPosKnown(true)
+  t.tick()
+  check("14b paused: computed, not followed, still paused", p.computed == 2 and p.focus == nil and t.Geo.Paused())
+
+  t, p = pending()
+  freeze(t.Geo, step("take", 1, 10))
+  p.focus = t.Geo.Frozen().route[2]
+  local was = p.focus
+  t.setPosKnown(false)
+  p.mode = "nopos"
+  t.CP.Recompute(true)
+  check("14b former Roadbook: still followed", p.focus == was)
+  p.mode = "ok"
+  t.setPosKnown(true)
+  t.tick()
+  check("14b position back: computed again", p.computed == 2)
+
+  t, p = pending()
+  t.setPosKnown(false)
+  p.mode = "nopos"
+  for _ = 1, 3 do t.CP.Recompute(true) end
+  check("14b each request told", p.computed == 3 and msgs(t, NOPOS) == 3 and msgs(t, WAIT) == 3)
+  p.mode = "ok"
+  t.setPosKnown(true)
+  t.tick()
+  check("14b one timer: computed once", p.computed == 4)
+
+  t, p = pending()
+  t.CP.Busy = function() return true end
+  p.mode = "nopos"
+  t.CP.Recompute(true)
+  p.mode = "ok"
+  t.tick()
+  check("14b busy: waits", p.computed == 1)
+  t.CP.Busy = function() return false end
+  t.tick()
+  check("14b then computed", p.computed == 2)
+end
+
+-- 14c. the Objective button starts a pending computation (US2)
+do
+  local t, p = pending()
+  t.CP.ObjectiveClickUnsafe("LeftButton")
+  check("14c click, list without a Roadbook: computed and followed", p.computed == 1 and p.focus ~= nil
+    and p.shown == 0)
+
+  t, p = pending()
+  t.Geo.SetPaused(true)
+  t.CP.ObjectiveClickUnsafe("LeftButton")
+  check("14c paused: computed, followed, pause lifted", p.computed == 1 and p.focus ~= nil and not t.Geo.Paused())
+
+  t, p = pending()
+  t.setPosKnown(false)
+  p.mode = "nopos"
+  t.CP.ObjectiveClickUnsafe("LeftButton")
+  t.CP.ObjectiveClickUnsafe("LeftButton")
+  check("14c no position: told again on each click", p.computed == 2 and msgs(t, WAIT) == 2)
+
+  t, p = pending(false)
+  t.CP.ObjectiveClickUnsafe("LeftButton")
+  check("14c empty list: the window opens", p.shown == 1 and p.computed == 0)
+
+  t, p = pending()
+  t.State.computing = true
+  t.CP.ObjectiveClickUnsafe("LeftButton")
+  check("14c computing: nothing new", p.computed == 0)
+end
+
+-- 14d. a list without a Roadbook computed at login (US3)
+do
+  local t, p = pending()
+  t.CP.Resume()
+  check("14d list without a Roadbook: computed and followed", p.computed == 1 and p.focus ~= nil)
+
+  t, p = pending()
+  t.setPosKnown(false)
+  local lines = #t.log.chat
+  t.CP.Resume()
+  check("14d no position: waits silently", p.computed == 0 and #t.log.chat == lines)
+  t.setPosKnown(true)
+  t.tick()
+  check("14d position known: computed", p.computed == 1)
+
+  t, p = pending()
+  p.mode = "other"
+  t.CP.Resume()
+  t.tick()
+  check("14d failed for another cause: not retried by itself", p.computed == 1)
+
+  t, p = pending()
+  t.setGeoReady(false)
+  t.CP.Resume()
+  check("14d map not ready: waits", p.computed == 0)
+  t.setGeoReady(true)
+  t.tick()
+  check("14d map ready: computed", p.computed == 1)
 end
 
 -- 13. the login asks for the Roadbook to be resumed
