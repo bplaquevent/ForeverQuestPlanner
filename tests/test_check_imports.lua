@@ -30,7 +30,8 @@ local function accepted(out) return out:find("status 0", 1, true) ~= nil end
 check("valid imports accepted", accepted(report("local One, Two = ns.One, ns.Two")))
 check("valid imports with a comment accepted", accepted(report("local One = ns.One -- why, and what")))
 check("unknown name", report("local Three = ns.Three"):find("ns.Three imported before", 1, true) ~= nil)
-check("unknown name before a comment", report("local Three = ns.Three -- why"):find("ns.Three imported before", 1, true) ~= nil)
+check("unknown name before a comment", report("local Three = ns.Three -- why"):find("ns.Three imported before", 1,
+  true) ~= nil)
 check("unknown name, CR LF", report("local Three = ns.Three", "\r\n"):find("ns.Three imported before", 1, true) ~= nil)
 check("more names than values", report("local One, Two, Three = ns.One, ns.Two"):find("as many names", 1, true) ~= nil)
 check("more values than names", not accepted(report("local One = ns.One, ns.Two")))

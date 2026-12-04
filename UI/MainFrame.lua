@@ -1,20 +1,21 @@
 -- Forever Quest Planner: main window, export to file, minimap button.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
-local AddFilterRow, FilterBox, AddStateFilters, CONTENT_WIDTH, CP = ns.AddFilterRow, ns.FilterBox, ns.AddStateFilters, ns.CONTENT_WIDTH, ns.CP
+local _, ns = ...
+local AddFilterRow, FilterBox, AddStateFilters = ns.AddFilterRow, ns.FilterBox, ns.AddStateFilters
+local CONTENT_WIDTH, CP = ns.CONTENT_WIDTH, ns.CP
 local CreateFilterPanel, CreateScrollPanel, Geo, K, L = ns.CreateFilterPanel, ns.CreateScrollPanel, ns.Geo, ns.K, ns.L
-local LOW_LEVEL_TOGGLE, ParseQuery, Print, Refresh, SelectTab = ns.LOW_LEVEL_TOGGLE, ns.ParseQuery, ns.Print, ns.Refresh, ns.SelectTab
+local LOW_LEVEL_TOGGLE, ParseQuery, Print, Refresh = ns.LOW_LEVEL_TOGGLE, ns.ParseQuery, ns.Print, ns.Refresh
+local SelectTab = ns.SelectTab
 local Settings, Snapshot, State, StopNearTicker = ns.Settings, ns.Snapshot, ns.State, ns.StopNearTicker
-local expandedCategories, journalStates, nearStates, panels = ns.expandedCategories, ns.journalStates, ns.nearStates, ns.panels
+local expandedCategories, journalStates, nearStates = ns.expandedCategories, ns.journalStates, ns.nearStates
+local panels = ns.panels
 local tabButtons = ns.tabButtons
-
-K.GOAL_LEVEL_SPAN = 10 -- "Reach level" goal: at most this many levels above the current one
 
 -- Roadbook tab, options at the top:
 --   [                       search                       ]
 --   +-------------------------------------------------------------------------------------------+
---   | Adapt for: (o) a session of [2 h v]  (o) level [25 v]                          [Adapt] [Empty] |
+--   |                                                                          Auto [ ]  [Empty] |
 --   +-------------------------------------------------------------------------------------------+
 --   Quests
 --   N quests (fixed header)
@@ -25,38 +26,20 @@ local function CreateRoadbookPanel(f)
     Refresh()
   end })
   local function Tooltip(widget, title, text)
-    -- Hooked: the dropdowns keep their own hover scripts.
+    -- Hooked: the widgets keep their own hover scripts.
     widget:HookScript("OnEnter", function(self)
       Geo.ShowTip(self, title, type(text) == "function" and text() or text, "ANCHOR_BOTTOM")
     end)
     widget:HookScript("OnLeave", function() GameTooltip:Hide() end)
   end
-  -- Goal box, the filter box of the other tabs: one row under the search box, the whole width of
-  -- the window; the radio buttons, captions and "Adapt" are created in it.
+  -- Options box, the filter box of the other tabs: one row under the search box, the whole width of
+  -- the window; "Auto" and "Empty" are created in it.
   local host = FilterBox(xp)
   local rowY = AddFilterRow(xp)
   -- The quests of the list under the box: a fixed header over their own list.
   xp.scroll:Hide()
   local top = K.FILTER_BOX_TOP - host:GetHeight() - 6
   xp.quests = Geo.CreatePane(xp, 12, (f:GetWidth() or 820) - 12, top)
-  -- Radio button and caption: x from the left of the box, y of the middle of their row.
-  local function Radio(x, y, label, onClick)
-    local okR, b = pcall(CreateFrame, "CheckButton", nil, host, "UIRadioButtonTemplate")
-    if not okR or not b then b = CreateFrame("CheckButton", nil, host, "UICheckButtonTemplate") end
-    b:SetSize(18, 18)
-    b:SetPoint("LEFT", host, "TOPLEFT", x, y)
-    b.label = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    b.label:SetPoint("LEFT", b, "RIGHT", 2, 0)
-    b.label:SetText(label)
-    b:SetScript("OnClick", onClick)
-    return b, x + 18 + 2 + (b.label:GetStringWidth() or 60)
-  end
-  local function Caption(x, y, text)
-    local cap = host:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    cap:SetPoint("LEFT", host, "TOPLEFT", x, y)
-    cap:SetText(text)
-    return cap, x + (cap:GetStringWidth() or 40) + 8
-  end
   local function Button(label, w, onClick)
     local b = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
     b:SetSize(w, 22)
@@ -65,19 +48,16 @@ local function CreateRoadbookPanel(f)
     return b
   end
 
-  -- Right end of the goal box: "Adapt" completes or trims the list, "Empty" empties the Roadbook (after confirmation).
+  -- Right end of the box: "Empty" empties the Roadbook (after confirmation).
   local empty = Button(L["Empty"], 80, function() CP.Empty() end)
   empty:SetPoint("RIGHT", host, "TOPRIGHT", -8, rowY)
   Tooltip(empty, L["Empty"], L["Empties the Roadbook: its steps, their progress and the quest list."])
-  local adapt = Button(L["Adapt"], 80, function() CP.Adapt() end)
-  adapt:SetPoint("RIGHT", empty, "LEFT", -6, 0)
-  Tooltip(adapt, L["Adapt"], L["Completes or trims the list for the chosen session or level, then computes the Roadbook again: its steps done and its tracking are kept. The Roadbook always does every quest of the list in the least time, and is computed again at each change of the list."])
 
   local auto = CreateFrame("CheckButton", nil, host, "UICheckButtonTemplate")
   auto:SetSize(22, 22)
   auto.label = host:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   auto.label:SetText(L["Auto"])
-  auto.label:SetPoint("RIGHT", adapt, "LEFT", -10, 0)
+  auto.label:SetPoint("RIGHT", empty, "LEFT", -10, 0)
   auto:SetPoint("RIGHT", auto.label, "LEFT", -2, 0)
   auto:SetScript("OnClick", function(self) CP.SetAutoAdd(self:GetChecked()) end)
   Tooltip(auto, L["Auto"], L["Each quest you accept is proposed for the Roadbook list (a window asks each time)."])
@@ -120,85 +100,11 @@ local function CreateRoadbookPanel(f)
   busy:SetScript("OnShow", function() tick = 1 end) -- elapsed time set at once
   xp.busy = busy
 
-  local updateLeft = Geo.CreateGoalLine(host, rowY, Radio, Caption, Tooltip)
-
   function xp.UpdateMode()
-    updateLeft()
     auto:SetChecked(Settings().autoAdd and true or false)
     empty:SetEnabled(not State.computing and (Geo.HasRoadbook() or #Geo.CustomRec().list > 0))
-    adapt:SetEnabled(not State.computing and UnitLevel("player") < Geo.MaxLevel()) -- max level: no XP to earn
   end
   return xp
-end
-
--- Goal of the Roadbook on one row of its box (y: middle of the row), one radio button per
--- dropdown; returns its update function.
-function Geo.CreateGoalLine(box, y, Radio, Caption, Tooltip)
-  local _, gx = Caption(10, y, L["Adapt for:"])
-  local function GoalTime()
-    local g = State.xpGoal
-    return Settings().goalTime or (g.kind == "time" and g.value) or 7200
-  end
-  local function LevelRange()
-    local lo = UnitLevel("player") + 1
-    return lo, math.max(lo, math.min(Geo.MaxLevel(), UnitLevel("player") + K.GOAL_LEVEL_SPAN))
-  end
-  local function GoalLevel()
-    local g = State.xpGoal
-    local lo, hi = LevelRange()
-    local v = Settings().goalLevel or (g.kind == "level" and g.value) or lo
-    return math.min(math.max(v, lo), hi)
-  end
-  local timeTip = L["The list is completed with the quests earning the most XP within this time (all its quests kept), or, when it is longer, only its quests earning the most XP within this time are kept."]
-  local timeRadio, levelRadio
-  local function SyncRadios()
-    timeRadio:SetChecked(State.xpGoal.kind == "time")
-    levelRadio:SetChecked(State.xpGoal.kind == "level")
-  end
-  -- A click toggles the radio button by itself, even on the goal already chosen: set again after it.
-  local function Choose(kind, value)
-    CP.SetGoal(kind, value)
-    SyncRadios()
-  end
-  local tx, lx
-  timeRadio, tx = Radio(gx, y, L["a session of"], function() Choose("time", GoalTime()) end)
-  Tooltip(timeRadio, L["For a play session"], timeTip)
-  -- Each dropdown right after its label.
-  local TIMES = { { key = 3600, label = "1 h" }, { key = 7200, label = "2 h" }, { key = 10800, label = "3 h" },
-    { key = 14400, label = "4 h" } }
-  local timeDD = Geo.Dropdown(box, 60, function() return TIMES end,
-    function(v) return GoalTime() == v end, function(v) CP.SetGoal("time", v) end)
-  timeDD:SetPoint("LEFT", box, "TOPLEFT", tx + 4, y)
-  Tooltip(timeDD, L["For a play session"], timeTip)
-  local levelTip = L["The list is completed with the quests reaching this level the fastest (all its quests kept), or, when it goes beyond, only its quests reaching it the fastest are kept (at most 10 levels above yours)."]
-  levelRadio, lx = Radio(tx + 4 + 60 + 26, y, L["level"], function() Choose("level", GoalLevel()) end)
-  Tooltip(levelRadio, L["To reach the level"], levelTip)
-  -- Levels from the current level + 1 to K.GOAL_LEVEL_SPAN levels above (at most max level).
-  local levelDD = Geo.Dropdown(box, 60, function()
-    local lo, hi = LevelRange()
-    local list = {}
-    for v = lo, hi do list[#list + 1] = { key = v, label = tostring(v) } end
-    return list
-  end, function(v) return GoalLevel() == v end, function(v) CP.SetGoal("level", v) end)
-  levelDD:SetPoint("LEFT", box, "TOPLEFT", lx + 4, y)
-  Tooltip(levelDD, L["To reach the level"], levelTip)
-
-  -- Update function.
-  return function()
-    -- Level goal no longer above the current level: the next level.
-    local g = State.xpGoal
-    if g.kind == "level" and g.value ~= GoalLevel() then
-      State.xpGoal = { kind = "level", value = GoalLevel() }
-      Settings().goal = { kind = "level", value = State.xpGoal.value }
-    end
-    -- Max level: no XP to earn.
-    local xpLeft = UnitLevel("player") < Geo.MaxLevel()
-    timeRadio:SetEnabled(xpLeft)
-    levelRadio:SetEnabled(xpLeft)
-    SyncRadios()
-    Geo.DropdownSync(timeDD)
-    Geo.DropdownSync(levelDD)
-  end
 end
 
 local function CreateMainFrame()
@@ -278,7 +184,8 @@ local function CreateMainFrame()
   glow:SetAlpha(0.5)
   gear:SetScript("OnClick", function() Geo.ToggleSettings() end)
   gear:SetScript("OnEnter", function(self)
-    Geo.ShowTip(self, L["Roadbook settings"], L["Difficulty, time estimates, Roadbook and Objective options."], "ANCHOR_BOTTOM")
+    Geo.ShowTip(self, L["Roadbook settings"], L["Difficulty, time estimates, Roadbook and Objective options."],
+      "ANCHOR_BOTTOM")
   end)
   gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
@@ -314,7 +221,8 @@ local function CreateMainFrame()
     State.todoQuery = ParseQuery(text)
     Refresh()
   end })
-  AddStateFilters(panels.groups, { turnin = true, inprogress = true, watched = true, pinned = true, abandon = true, custom = true }, journalStates)
+  AddStateFilters(panels.groups, { turnin = true, inprogress = true, watched = true, pinned = true, abandon = true,
+    custom = true }, journalStates)
   local exportButton = CreateFrame("Button", nil, panels.groups, "UIPanelButtonTemplate")
   exportButton:SetSize(150, 22)
   exportButton:SetPoint("TOPRIGHT", -12, -70)
@@ -351,7 +259,8 @@ local function CreateMainFrame()
     State.nearQuery = ParseQuery(text)
     Refresh()
   end, toggle = LOW_LEVEL_TOGGLE, caption = L["Radius:"] })
-  AddStateFilters(panels.near, { turnin = true, inprogress = true, watched = true, pinned = true, available = true, custom = true }, nearStates)
+  AddStateFilters(panels.near, { turnin = true, inprogress = true, watched = true, pinned = true, available = true,
+    custom = true }, nearStates)
   panels.xp = CreateRoadbookPanel(f)
 
   f:SetScript("OnShow", function()

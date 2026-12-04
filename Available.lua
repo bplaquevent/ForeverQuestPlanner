@@ -1,13 +1,14 @@
 -- Forever Quest Planner: available quests (QuestieDB scan spread over several frames).
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local AreaName, DBXP, EVENT_SORTS, GiverText, HasBit = ns.AreaName, ns.DBXP, ns.EVENT_SORTS, ns.GiverText, ns.HasBit
-local IsClassMeta, IsCompleted, IsInLog, IsProfMeta, K, L = ns.IsClassMeta, ns.IsCompleted, ns.IsInLog, ns.IsProfMeta, ns.K, ns.L
+local IsClassMeta, IsCompleted, IsInLog, IsProfMeta, K = ns.IsClassMeta, ns.IsCompleted, ns.IsInLog, ns.IsProfMeta, ns.K
+local L = ns.L
 local NextQuests, PlayerBits, PlayerSkills, QDB, QGet = ns.NextQuests, ns.PlayerBits, ns.PlayerSkills, ns.QDB, ns.QGet
-local QuestMeta, QuestPrereqs, State, TrivialRange, AllIds = ns.QuestMeta, ns.QuestPrereqs, ns.State, ns.TrivialRange, ns.AllIds
-local PlayerFaction, QuestAllowed, Print, SkillName = ns.PlayerFaction, ns.QuestAllowed, ns.Print, ns.SkillName
-local IdKind, RequestQuestTags, TagProgress = ns.IdKind, ns.RequestQuestTags, ns.TagProgress
+local QuestMeta, QuestPrereqs, TrivialRange, AllIds = ns.QuestMeta, ns.QuestPrereqs, ns.TrivialRange, ns.AllIds
+local PlayerFaction, QuestAllowed, SkillName = ns.PlayerFaction, ns.QuestAllowed, ns.SkillName
+local IdKind, RequestQuestTags = ns.IdKind, ns.RequestQuestTags
 local Guard = ns.Guard
 
 ---------------------------------------------------------------------------
@@ -21,15 +22,6 @@ local function MarkScanDirty()
   scan.error = nil -- the quests changed: a scan that failed is tried again
 end
 
--- Levels above yours scanned for the Roadbook: a few by default, up to the target level with a
--- "reach level" goal (the Roadbook takes quests on as the expected level rises).
-local function ScanLookahead()
-  local g = State.xpGoal
-  local plevel = UnitLevel("player")
-  if g and g.kind == "level" and g.value - plevel > K.LOOKAHEAD_LEVELS then return g.value - plevel end
-  return K.LOOKAHEAD_LEVELS
-end
-
 local function BuildScanContext()
   local classBit, raceBit = PlayerBits()
   local skills, _, skillsKnown = PlayerSkills()
@@ -40,7 +32,7 @@ local function BuildScanContext()
     raceBit = raceBit,
     skills = skills,
     skillsKnown = skillsKnown,
-    lookahead = ScanLookahead(),
+    lookahead = K.LOOKAHEAD_LEVELS,
     faction = PlayerFaction(),
   }
 end
@@ -109,7 +101,8 @@ end
 local function StartLists(id)
   local by = QGet(QDB.Quest, id, "startedBy")
   if type(by) ~= "table" then return {}, {}, {} end
-  return type(by[1]) == "table" and by[1] or {}, type(by[2]) == "table" and by[2] or {}, type(by[3]) == "table" and by[3] or {}
+  return type(by[1]) == "table" and by[1] or {}, type(by[2]) == "table" and by[2] or {}, type(by[3]) == "table"
+    and by[3] or {}
 end
 
 -- A quest that an NPC or an object AND an item start: QuestieDB's data conflict (the Forever quests
@@ -127,7 +120,8 @@ local function QuestDoubts(id, faction)
   local out = {}
   local masks = QDB.lib.Enum.factionRaceMasks
   local races = QGet(Q, id, "requiredRaces") or 0
-  local questFaction = (races ~= 0 and masks) and ((OnlyBits(races, masks.Alliance) and "A") or (OnlyBits(races, masks.Horde) and "H")) or nil
+  local questFaction = (races ~= 0 and masks) and ((OnlyBits(races, masks.Alliance) and "A")
+    or (OnlyBits(races, masks.Horde) and "H")) or nil
   local npcsStart = StartLists(id)
   local finish = QGet(Q, id, "finishedBy")
   local npcsEnd = type(finish) == "table" and type(finish[1]) == "table" and finish[1] or {}
@@ -160,7 +154,9 @@ local function QuestDoubts(id, faction)
   end
   if faction then
     local _, objects, items = StartLists(id)
-    if #objects == 0 and #items == 0 and noFriend(npcsStart) then out[#out + 1] = L["no quest giver of your faction"] end
+    if #objects == 0 and #items == 0 and noFriend(npcsStart) then
+      out[#out + 1] = L["no quest giver of your faction"]
+    end
     if not (type(finish) == "table" and type(finish[2]) == "table" and #finish[2] > 0) and noFriend(npcsEnd) then
       out[#out + 1] = L["no turn-in NPC of your faction"]
     end
@@ -168,7 +164,8 @@ local function QuestDoubts(id, faction)
   -- Started by an item and an NPC.
   local items = StartedByItem(id)
   if items then
-    out[#out + 1] = string.format(L["started by an item (%s): the giver listed may not give it"], QGet(QDB.Item, items[1], "name") or ("#" .. items[1]))
+    out[#out + 1] = string.format(L["started by an item (%s): the giver listed may not give it"], QGet(QDB.Item,
+      items[1], "name") or ("#" .. items[1]))
   end
   return #out > 0 and out or nil
 end
@@ -291,7 +288,8 @@ local function MissingNeeds(id, ctx, done)
       have = have or held
     end
     if not have then
-      missing.texts[#missing.texts + 1] = L["object: "] .. (QGet(QDB.Item, startItems[1], "name") or ("#" .. startItems[1]))
+      missing.texts[#missing.texts + 1] = L["object: "] .. (QGet(QDB.Item, startItems[1], "name")
+        or ("#" .. startItems[1]))
     end
   end
 
@@ -302,7 +300,8 @@ local function CheckAvailable(id, ctx)
   local Q = QDB.Quest
   -- A prerequisite quest the player's race or class could never take (the quest of another race, flagged done
   -- through the exclusive classic chain) does not count as done: what follows it cannot be taken either.
-  local function done(q) return (IsCompleted(q) or (ctx.done and ctx.done[q]) or false) and QuestAllowed(q, ctx.classBit, ctx.raceBit) end
+  local function done(q) return (IsCompleted(q) or (ctx.done and ctx.done[q]) or false) and QuestAllowed(q,
+    ctx.classBit, ctx.raceBit) end
   if not Offered(id, ctx, done) then return nil end
   local name = QGet(Q, id, "name")
   if not name then return nil end
@@ -344,25 +343,6 @@ end
 local function Refresh() ns.Refresh() end -- the real one is in UI/Window.lua
 
 local StartScan
-
--- Is the scan of the available quests still to wait for? Then it is started if needed and retry(attempt)
--- is called a little later; after K.SCAN_TRIES without a quest tag loaded, the wait is given up: a
--- message, then giveUp().
-K.SCAN_TRIES, K.SCAN_WAIT = 40, 0.5
-local function WaitScan(attempt, retry, giveUp)
-  if not (scan.running or scan.dirty or not scan.entries) then return false end
-  if not scan.running then StartScan() end
-  local loaded = TagProgress()
-  if loaded ~= scan.waitLoaded then scan.waitLoaded, attempt = loaded, 0 end -- the loading goes on
-  attempt = (attempt or 0) + 1
-  if attempt > K.SCAN_TRIES then
-    Print(L["Quest scan is taking too long: try again in a moment."])
-    if giveUp then giveUp() end
-  else
-    C_Timer.After(K.SCAN_WAIT, function() retry(attempt) end)
-  end
-  return true
-end
 
 -- The scan could not end (the error is told by ns.Guard): it is over, another one can start.
 local function ScanFailed()
@@ -478,8 +458,9 @@ end
 
 -- Shared with the next files.
 ns.StartItemsChanged = StartItemsChanged
-ns.BuildScanContext, ns.CheckAvailable, ns.Refresh, ns.StartScan, ns.scan = BuildScanContext, CheckAvailable, Refresh, StartScan, scan
+ns.BuildScanContext, ns.CheckAvailable, ns.Refresh, ns.StartScan = BuildScanContext, CheckAvailable, Refresh, StartScan
+ns.scan = scan
 ns.QuestDoubts = QuestDoubts
-ns.WaitScan, ns.ScanIfNeeded = WaitScan, ScanIfNeeded
-ns.MarkScanDirty, ns.WithinReach = MarkScanDirty, WithinReach
+ns.ScanIfNeeded = ScanIfNeeded
+ns.MarkScanDirty = MarkScanDirty
 ns.QuestBlockers = QuestBlockers

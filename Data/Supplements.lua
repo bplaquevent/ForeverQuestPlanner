@@ -4,7 +4,7 @@
 -- source's own value first and falls back on these tables. When a source gives the value itself,
 -- delete its row: no code changes.
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 
 -- Faction of a boat / zeppelin / airship line of OpenMap that has no `faction` field: by default, what
 -- OpenMap's Map/Routes.lua assumes of its kind (zeppelins are the Horde's, boats the Alliance's,

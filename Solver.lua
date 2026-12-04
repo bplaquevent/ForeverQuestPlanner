@@ -5,7 +5,7 @@
 --   problem = { k = constants, player = {...}, world = {...}, quests = { [id] = {...} }, tasks = {...},
 --               custom = {...}, baseline = {...} }
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local S = {}
 
 ---------------------------------------------------------------------------
@@ -510,7 +510,8 @@ end
 -- Returns { time, xp, questXP, mobXP, level, xpLeft, at = {}, levels = {}, travel = {}, stepXP = {} (rested
 --           bonus included), rawXP = {},
 --           nets = {} (network of each leg), legs = { [i] = { from, to, net, level } } (travelled legs, not
---           teleports: the way the game shows, S.Route with these is the one costed), binds = {} (bind point before each step), wait,
+--           teleports: the way the game shows, S.Route with these is the one costed), binds = {} (bind point before
+--           each step), wait,
 --           violations = { { i, kind ("recall", "level"), what } }, reach = time the goal level is reached }.
 function S.Evaluate(P, route, opts)
   opts = opts or {}
@@ -529,7 +530,8 @@ function S.Evaluate(P, route, opts)
     sources[tostring(s.key)] = { ready = s.ready or 0, cd = s.cd or 0, src = s }
     if s.charges then charges[ChargePool(s)] = s.charges end
   end
-  local res = { at = { 0 }, levels = { level }, travel = { 0 }, stepXP = { 0 }, rawXP = { 0 }, nets = {}, legs = {}, binds = {}, violations = {},
+  local res = { at = { 0 }, levels = { level }, travel = { 0 }, stepXP = { 0 }, rawXP = { 0 }, nets = {}, legs = {},
+    binds = {}, violations = {},
     wait = 0, questXP = 0, mobXP = 0 }
   local t, pos = 0, route[1].p
   local target = opts.targetLevel
@@ -537,9 +539,11 @@ function S.Evaluate(P, route, opts)
     local st = route[i]
     res.nets[i], res.binds[i] = banNet or net, bind
     if st.reqLevel and level < st.reqLevel then
-      res.violations[#res.violations + 1] = { i = i, kind = "level", ci = st.ci, what = "picked up below its required level " .. st.reqLevel }
+      res.violations[#res.violations + 1] = { i = i, kind = "level", ci = st.ci,
+        what = "picked up below its required level " .. st.reqLevel }
     end
-    local move, dest = 0, st.p
+    local dest = st.p
+    local move
     if st.kind == "hearth" then
       move = st.cast or (st.p and st.p.cast) or P.k.HEARTH_TIME
       local s = sources[tostring(st.via or "hearth")]
@@ -554,7 +558,9 @@ function S.Evaluate(P, route, opts)
         end
         local pool = ChargePool(s.src)
         if charges[pool] then
-          if charges[pool] <= 0 then res.violations[#res.violations + 1] = { i = i, kind = "recall", what = "no charge left" } end
+          if charges[pool] <= 0 then
+            res.violations[#res.violations + 1] = { i = i, kind = "recall", what = "no charge left" }
+          end
           charges[pool] = charges[pool] - 1
         end
         s.ready = t + move + s.cd
@@ -627,7 +633,9 @@ function S.LevelReach(player, quests)
     -- (a quest only waiting for a prerequisite is not the one to blame)
     local late = (q.reqLevel or 0) > level
     local wlate = worst and (worst.reqLevel or 0) > level
-    if not worst or (late and not wlate) or (late == wlate and (q.reqLevel or 0) < (worst.reqLevel or 0)) then worst = q end
+    if not worst or (late and not wlate) or (late == wlate and (q.reqLevel or 0) < (worst.reqLevel or 0)) then
+      worst = q
+    end
   end
   return { id = worst.id, need = worst.reqLevel or 0, reach = level }
 end
@@ -725,7 +733,8 @@ function S.AddRecalls(P, core, base)
   local byLeg, chosen, used = {}, {}, {}
   for _, c in ipairs(cands) do
     local src = c.src
-    local ok = not byLeg[c.i] and c.t >= (src.ready or 0) and (not src.charges or (used[ChargePool(src)] or 0) < src.charges)
+    local ok = not byLeg[c.i] and c.t >= (src.ready or 0) and (not src.charges or (used[ChargePool(src)]
+      or 0) < src.charges)
     if ok and (src.cd or 0) > 0 then
       for _, o in ipairs(chosen) do
         if o.src == src and math.abs(c.t - o.t) < src.cd + src.cast then ok = false break end
@@ -1101,7 +1110,10 @@ function S.Additions(P, core)
         local best
         for _, fn in ipairs(P.followers[cur.n] or {}) do
           local f = P.byN[fn]
-          if not f.inList and not (f.id and (ids[f.id] or chainIds[f.id])) and (not best or (f.estValue or 0) > (best.estValue or 0)) then best = f end
+          if not f.inList and not (f.id and (ids[f.id] or chainIds[f.id])) and (not best or (f.estValue
+            or 0) > (best.estValue or 0)) then
+            best = f
+          end
         end
         if not best then break end
         cur = best

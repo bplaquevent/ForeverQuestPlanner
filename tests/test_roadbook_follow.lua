@@ -5,7 +5,7 @@ local check, finish = H.checker()
 
 -- A session whose timers wait for tick(), with the places and prerequisites given by the test.
 local function session()
-  local data, prereqs, pos, waitScan = {}, {}, { c = 0, x = 0, y = 0 }, { fn = function() return false end }
+  local data, prereqs, pos = {}, {}, { c = 0, x = 0, y = 0 }
   local hooks = {}
   local files = H.files()
   local function before(file, fn)
@@ -20,7 +20,6 @@ local function session()
   before("Roadbook.lua", function(ns)
     ns.PlayerPos = function() return pos end
     ns.AllPrereqs = function(id) return prereqs[id] or {} end
-    ns.WaitScan = function(...) return waitScan.fn(...) end
     ns.GeoReady = function() return true end
     ns.Snapshot = function() end
   end)
@@ -28,6 +27,7 @@ local function session()
     ns.QuestPrereqs = function(id) local d = data[id] or {} return d.group or {}, d.single or {} end
   end)
   local env, ns, log = H.session(nil, hooks)
+  log.fire("ADDON_LOADED", "ForeverQuestPlanner") -- the saved variables loaded
   local timers = {}
   env.C_Timer.After = function(_, fn) timers[#timers + 1] = fn end
   env.StaticPopup_Show = function(which, text, _, d)
@@ -45,7 +45,7 @@ local function session()
   CP.StepLine = function() return "" end
   CP.RefreshButton = function() end
   return { env = env, ns = ns, Geo = Geo, CP = CP, State = ns.State, log = log, data = data, prereqs = prereqs,
-    waitScan = waitScan, pos = pos,
+    pos = pos,
     tick = function()
       local due = timers
       timers = {}
@@ -195,12 +195,13 @@ do
     task = { title = "visit", members = { { kind = "obj", task = { id = 2 } }, { kind = "obj", task = { id = 1 } } } } }
   freeze(Geo, step("take", 2, 0, { done = true }), boat, step("obj", 2, 10), kept, step("take", 1, 20), visit,
     step("turnin", 2, 30))
-  Geo.RequestPlan = function(_, cb) cb(nil, "no") end
+  Geo.RequestPlan = function(cb) cb(nil, "no") end
   t.State.computing = true
-  Geo.Recompute("custom", nil, true)
+  Geo.Recompute(nil, true)
   local titles = {}
   for i = 2, #Geo.Frozen().route do titles[#titles + 1] = Geo.Frozen().route[i].task.title end
-  check("steps and transports of the quest taken out gone, history kept", table.concat(titles, " ") == "q2 kept q1 visit")
+  check("steps and transports of the quest taken out gone, history kept", table.concat(titles,
+    " ") == "q2 kept q1 visit")
   check("saved", #t.ns.Settings().roadbook.steps == 4)
 end
 
@@ -357,13 +358,6 @@ do
   t.State.computing = true
   CP.DoEmpty()
   check("emptied", t.State.computing == nil)
-  t.waitScan.fn = function(_, _, giveUp)
-    giveUp()
-    return true
-  end
-  t.env.GetTime = function() return 0 end
-  CP.Recompute({ kind = "time", value = 60 }, true)
-  check("given up waiting for the scan", t.State.computing == nil)
 end
 
 -- 11. an error of OpenMap while drawing is told
@@ -393,18 +387,18 @@ do
   Geo.ServicePending = function() return nil end
   t.ns.Settings().custom = { list = { { id = 1 } } }
   t.env.GetTime = function() return 0 end
-  Geo.RequestPlan = function(_, cb)
+  Geo.RequestPlan = function(cb)
     computed = computed + 1
     if fail then return cb(nil, "no") end
     cb({ { kind = "start", p = { c = 0, x = 0, y = 0 } }, plan[1], plan[2] }, nil,
       { count = 1, xp = 0, total = 0, levels = { 30, 30, 30 }, custom = true })
   end
 
-  CP.Recompute("custom", true)
+  CP.Recompute(true)
   check("first computation: followed at once, computed once", focus ~= nil and computed == 1)
   CP.Pause()
   check("paused: not followed, the pause saved", focus == nil and t.ns.Settings().trackingPaused == true)
-  CP.Recompute("custom", true) -- the list changed
+  CP.Recompute(true) -- the list changed
   check("paused, list changed: computed, still paused", computed == 2 and focus == nil and Geo.Paused())
   check("paused: not computed again by itself", CP.Replan("x ") == false and computed == 2)
   check("paused: the Recompute icon computes, the pause stays", CP.Replan("x ", nil, true) and computed == 3
@@ -443,7 +437,7 @@ do
   Geo.MapOwner = function() return nil end
   CP.DoEmpty()
   check("emptied: the pause lifted", not Geo.Paused() and t.ns.Settings().trackingPaused == nil)
-  CP.Recompute("custom", true)
+  CP.Recompute(true)
   check("the next Roadbook is followed", computed == 8 and focus ~= nil)
 
   -- the "Tracking" box shows the setting, also while no step is followed yet (login, computation)
@@ -462,8 +456,9 @@ end
 -- 13. the login asks for the Roadbook to be resumed
 do
   local asked = 0
-  local env, ns, log = H.session(nil, { ["ObjectiveButton.lua"] = function() end })
+  local _, ns, log = H.session(nil, { ["ObjectiveButton.lua"] = function() end })
   ns.CP.ScheduleResume = function() asked = asked + 1 end
+  log.fire("ADDON_LOADED", "ForeverQuestPlanner")
   log.fire("PLAYER_LOGIN")
   check("resumed after the login", asked == 1)
 end

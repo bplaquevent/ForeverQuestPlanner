@@ -1,7 +1,7 @@
 -- Forever Quest Planner: what the captured quests are: kind (dungeon, raid, PvP), category, interest
 -- of their rewards, quests to turn in or to abandon (Analyze).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local AreaName, ChainInfo, ChainText, GameTag = ns.AreaName, ns.ChainInfo, ns.ChainText, ns.GameTag
 local IsClassMeta, IsProfMeta, IsProfessionHeader, K = ns.IsClassMeta, ns.IsProfMeta, ns.IsProfessionHeader, ns.K
 local L, LogEntry, LogRecord, MoneyText = ns.L, ns.LogEntry, ns.LogRecord, ns.MoneyText
@@ -215,7 +215,8 @@ local function Analyze()
       local why = {}
       why[#why + 1] = trivial and string.format(L["gray (level %d)"], level) or L["no XP"]
       why[#why + 1] = L["no useful item"]
-      why[#why + 1] = (q.money and q.money > 0) and string.format(L["little money (%s)"], MoneyText(q.money)) or L["no money"]
+      why[#why + 1] = (q.money and q.money > 0) and string.format(L["little money (%s)"], MoneyText(q.money))
+        or L["no money"]
       if chain and chain.count > 0 then
         why[#why + 1] = string.format(L["gray follow-up (%d quest(s))"], chain.count)
       else

@@ -2,9 +2,10 @@
 -- vendors, repairs, class trainers, banks, mailboxes; the nearest one.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local Geo, AllIds, Dist, EntityPoints, HasBit, K, L = ns.Geo, ns.AllIds, ns.Dist, ns.EntityPoints, ns.HasBit, ns.K, ns.L
-local NpcFriendly, OM, PlayerFaction, PlayerPos, QDB, QGet = ns.NpcFriendly, ns.OM, ns.PlayerFaction, ns.PlayerPos, ns.QDB, ns.QGet
+local NpcFriendly, OM, PlayerFaction, PlayerPos, QDB = ns.NpcFriendly, ns.OM, ns.PlayerFaction, ns.PlayerPos, ns.QDB
+local QGet = ns.QGet
 local TravelSpeed, Guard = ns.TravelSpeed, ns.Guard
 
 -- QuestieDB npcFlags (vanilla 1.12 values).
@@ -183,7 +184,6 @@ function Geo.NearestService(kind, pos)
     byCont[c] = byCont[c] or {}
     table.insert(byCont[c], e)
   end
-  local refs = {}
   local function nearest(entries, ref)
     local scored = {}
     for _, e in ipairs(entries) do

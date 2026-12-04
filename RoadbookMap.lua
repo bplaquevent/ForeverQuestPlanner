@@ -12,7 +12,8 @@
 -- places frames on the game's map canvas, which OpenMap makes see-through in a fight.
 
 local ADDON_NAME, ns = ...
-local CP, ClearPin, Geo, K, L, OM, IsInLog, Print, Settings = ns.CP, ns.ClearPin, ns.Geo, ns.K, ns.L, ns.OM, ns.IsInLog, ns.Print, ns.Settings
+local CP, ClearPin, Geo, K, L, OM, IsInLog, Print = ns.CP, ns.ClearPin, ns.Geo, ns.K, ns.L, ns.OM, ns.IsInLog, ns.Print
+local Settings = ns.Settings
 local Guard = ns.Guard
 
 K.MAP_SET = "fqp_roadbook"             -- OpenMap pin set of the steps
@@ -153,7 +154,9 @@ local function ShowQuestDetails(qid)
   local questMap = GetQuestUiMapID and GetQuestUiMapID(qid)
   if not questMap or (questMap ~= 0 and questMap ~= WorldMapFrame:GetMapID()) then return end
   local log = WorldMapFrame.QuestLog
-  if not (log and QuestMapFrame_ShowQuestDetails) or (WorldMapFrame.IsMaximized and WorldMapFrame:IsMaximized()) then return end
+  if not (log and QuestMapFrame_ShowQuestDetails) or (WorldMapFrame.IsMaximized and WorldMapFrame:IsMaximized()) then
+    return
+  end
   if not log:IsShown() and WorldMapFrame.HandleUserActionOpenSidePanel then
     pcall(WorldMapFrame.HandleUserActionOpenSidePanel, WorldMapFrame)
     local toggle = WorldMapFrame.SidePanelToggle
@@ -226,7 +229,8 @@ local function Look(kind, current)
   local key = (kind or "") .. (current and "!" or "")
   if not looks[key] then
     local c = K.MAP_COLOR[kind] or K.MAP_COLOR.other
-    looks[key] = current and { atlas = "Waypoint-MapPin-Tracked", texture = "Interface\\Minimap\\Ping\\ping5", size = 32 }
+    looks[key] = current and { atlas = "Waypoint-MapPin-Tracked", texture = "Interface\\Minimap\\Ping\\ping5",
+      size = 32 }
       or { atlas = "Waypoint-MapPin-Untracked", texture = "Interface\\Minimap\\Ping\\ping5", size = 22, color = c }
   end
   return looks[key]

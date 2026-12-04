@@ -31,6 +31,7 @@ local env, ns, log = H.session(saved, { ["QuestData.lua"] = function(ns)
 end, ["Geo.lua"] = function(ns)
   ns.EntityPoints = function() return { { c = 0, x = 0, y = 0 } } end
 end })
+log.fire("ADDON_LOADED", "ForeverQuestPlanner") -- the saved variables loaded
 local Geo = ns.Geo
 
 local function trainers(classLoc, token)

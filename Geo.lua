@@ -1,11 +1,13 @@
 -- Forever Quest Planner: geography, transport network, quest targets.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
-local AreaName, Color, HasBit, K, L, OM, QDB, QGet = ns.AreaName, ns.Color, ns.HasBit, ns.K, ns.L, ns.OM, ns.QDB, ns.QGet
+local _, ns = ...
+local AreaName, Color, HasBit, K, L, OM, QDB = ns.AreaName, ns.Color, ns.HasBit, ns.K, ns.L, ns.OM, ns.QDB
+local QGet = ns.QGet
 local Settings = ns.Settings
 local Guard = ns.Guard
-local LearnedData, LearnedChar, PlayerFaction, NpcFriendly = ns.LearnedData, ns.LearnedChar, ns.PlayerFaction, ns.NpcFriendly
+local LearnedData, LearnedChar, PlayerFaction = ns.LearnedData, ns.LearnedChar, ns.PlayerFaction
+local NpcFriendly = ns.NpcFriendly
 local Print = ns.Print
 local GetObjectives = ns.GetObjectives
 
@@ -407,13 +409,8 @@ local function PointText(p)
   end
   -- zone level range (OpenMap), coloured for the player's level
   local lv = p.area and Geo.areaToUi and Geo.ZoneLevelText(Geo.AreaUi(p.area))
-  return string.format("%s%s (%.0f, %.0f)", AreaName(p.area) or p.zoneName or "?", lv and (" " .. lv) or "", p.mx or 0, p.my or 0)
-end
-
-local function AllInstance(points)
-  if #points == 0 then return false end
-  for _, p in ipairs(points) do if not p.instance then return false end end
-  return true
+  return string.format("%s%s (%.0f, %.0f)", AreaName(p.area) or p.zoneName or "?", lv and (" " .. lv) or "", p.mx or 0,
+    p.my or 0)
 end
 
 ---------------------------------------------------------------------------
@@ -570,7 +567,7 @@ function Geo.Docks()
   if Geo.docks then return Geo.docks end
   local faction = UnitFactionGroup and UnitFactionGroup("player")
   local docks, links = {}, {}
-  local function dockAt(c, x, y, mode, route)
+  local function dockAt(c, x, y, route)
     for i, d in ipairs(docks) do
       if d.p.c == c and math.abs(d.p.x - x) < K.DOCK_MERGE and math.abs(d.p.y - y) < K.DOCK_MERGE then return i end
     end
@@ -580,8 +577,8 @@ function Geo.Docks()
   for _, t in ipairs(Geo.Transports()) do
     local mode = Geo.IsShip(t.kind) and t.kind
     if mode and (t.faction == "Neutral" or t.faction == faction) then
-      local a = dockAt(t.from.c, t.from.x, t.from.y, mode, t.route)
-      local b = dockAt(t.to.c, t.to.x, t.to.y, mode, t.route)
+      local a = dockAt(t.from.c, t.from.x, t.from.y, t.route)
+      local b = dockAt(t.to.c, t.to.x, t.to.y, t.route)
       links[#links + 1] = { a, b, mode }
     end
   end
@@ -805,7 +802,8 @@ local function RouteText(a, b, net, plevel)
   end
   if not choice then
     if a.c ~= b.c then
-      parts[#parts + 1] = Color("ff8040", L["other continent: no known route (open a flight master's map to record it)"])
+      parts[#parts + 1] = Color("ff8040",
+        L["other continent: no known route (open a flight master's map to record it)"])
     else
       walk(a, b)
     end
@@ -1204,7 +1202,9 @@ function Geo.GiverPoint(id, pos)
 end
 
 -- Shared with the next files.
-ns.AllInstance, ns.Dist, ns.EntityPoints, ns.Geo, ns.GeoReady = AllInstance, Dist, EntityPoints, Geo, GeoReady
-ns.Nearest, ns.PlayerPos, ns.PointText, ns.QuestTargets, ns.RemainingTargets = Nearest, PlayerPos, PointText, QuestTargets, RemainingTargets
-ns.RouteText, ns.StartPoints, ns.TaxiCount, ns.KnownFlights, ns.TravelSpeed = RouteText, StartPoints, TaxiCount, KnownFlights, TravelSpeed
+ns.Dist, ns.EntityPoints, ns.Geo, ns.GeoReady = Dist, EntityPoints, Geo, GeoReady
+ns.Nearest, ns.PlayerPos, ns.PointText, ns.QuestTargets = Nearest, PlayerPos, PointText, QuestTargets
+ns.RemainingTargets = RemainingTargets
+ns.RouteText, ns.StartPoints, ns.TaxiCount, ns.KnownFlights = RouteText, StartPoints, TaxiCount, KnownFlights
+ns.TravelSpeed = TravelSpeed
 ns.UnitTime, ns.WorldPos = UnitTime, WorldPos

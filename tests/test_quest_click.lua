@@ -18,7 +18,8 @@ ns.OM.ClearPin = function() end
 ns.OM.WaypointPoint = function() end
 local Geo = ns.Geo
 local shown = false
-local frame = { IsShown = function() return shown end, SetMapID = function(_, ui) note("mapid", ui) end, GetMapID = function() return 1 end }
+local frame = { IsShown = function() return shown end, SetMapID = function(_, ui) note("mapid", ui) end,
+  GetMapID = function() return 1 end }
 env.WorldMapFrame = frame
 env.ToggleWorldMap = function() note("toggle") if game.mapOpens then shown = true end end
 env.InCombatLockdown = function() return game.combat end
@@ -51,18 +52,22 @@ local function combatMsg(s) return has(s, "Impossible en combat") end
 
 game.inLog = { [1] = true }
 local asked = 0
-local inLogRow = { questID = 1, linkQuest = 1, place = function() asked = asked + 1 return point, "x" end, placeTitle = "A" }
+local inLogRow = { questID = 1, linkQuest = 1, place = function() asked = asked + 1 return point, "x" end,
+  placeTitle = "A" }
 local outRow = { linkQuest = 2, place = function() asked = asked + 1 return point, "giver" end, placeTitle = "B" }
 local r = click(inLogRow)
-check("quest of the log: opened, no pin, no centering", has(r, "|details 1|") and not has(r, "pin") and not has(r, "center") and asked == 0 and not combatMsg(r))
+check("quest of the log: opened, no pin, no centering", has(r, "|details 1|") and not has(r, "pin") and not has(r,
+  "center") and asked == 0 and not combatMsg(r))
 r = click(outRow)
-check("other quest: pin, then centered with a zone zoom", has(r, "|pin|") and has(r, "|center 0.5 0.5 8|") and r:find("pin", 1, true) < r:find("center", 1, true) and not has(r, "details"))
+check("other quest: pin, then centered with a zone zoom", has(r, "|pin|") and has(r, "|center 0.5 0.5 8|")
+  and r:find("pin", 1, true) < r:find("center", 1, true) and not has(r, "details"))
 check("window kept open", not mainHidden)
 r = click({ linkQuest = 2, questID = nil, place = outRow.place }, { shift = true })
 check("shift: link only", r == "|link 2|")
 r = click(outRow, { shift = true, overLink = true })
 check("shift on a link: quest linked as before", r == "|link 2|")
-check("click on a link of the line: nothing", click(outRow, { overLink = true }) == "||" and click(inLogRow, { overLink = true }) == "||")
+check("click on a link of the line: nothing", click(outRow, { overLink = true }) == "||" and click(inLogRow,
+  { overLink = true }) == "||")
 check("no place, not in the log (turned in): nothing", click({ linkQuest = 3 }) == "||")
 game.inLog[2] = true
 check("accepted since the list was drawn: opened", has(click(outRow), "details 2"))

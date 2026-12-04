@@ -2,19 +2,16 @@
 -- Loads a Roadbook problem captured in game by /fqp dump (then /reload) and runs the solver
 -- (Solver.lua, the same file as in the game) on it.
 --
--- Usage: lua5.1 tools/bench.lua <file> [--char NAME] [--save NAME] [--goal GOAL] [--steps] [--evals N] [--custom N] [--list N] [--service]
+-- Usage: lua5.1 tools/bench.lua <file> [--char NAME] [--save NAME] [--steps] [--evals N] [--custom N] [--service]
 --   <file>       the SavedVariables file (WTF/Account/<ACCOUNT>/SavedVariables/ForeverQuestPlanner.lua)
 --                or a saved case (tools/cases/<name>.lua)
 --   --char NAME  character to use ("Name-Realm"; default: the most recent capture)
 --   --save NAME  save the problem as a test case: tools/cases/<NAME>.lua
---   --goal GOAL  goal of the optimized Roadbook: "time:7200" (seconds) or "level:40" (default: the capture's)
 --   --evals N    evaluation budget of the optimizer
---   --custom N   custom Roadbook test: a list made of the first N captured quests (no follow-up), planned
---                by the solver (the capture's own custom list, if any, otherwise)
---   --list N     "Generate" with a duration or level goal (--goal) on a list made of the first N captured
---                quests (0: empty list): kept whole and completed, or only its best part kept
---   --service    service shortcut test (with --custom or --list): a service step at the place of the last
---                quest step, that must come first
+--   --custom N   Roadbook test: a list made of the first N candidate quests of a former capture (no
+--                follow-up), planned by the solver (the capture's own list, if any, otherwise)
+--   --service    service shortcut test: a service step at the place of the last quest step, that must
+--                come first
 --   --steps      print every step of the Roadbooks
 
 local root = ((arg[0]:match("^(.*)/[^/]*$")) or ".") .. "/.."
@@ -29,10 +26,10 @@ local file, opts = nil, {}
 local i = 1
 while arg[i] do
   local a = arg[i]
-  if a == "--char" or a == "--save" or a == "--goal" or a == "--evals" or a == "--custom" or a == "--list" then
+  if a == "--char" or a == "--save" or a == "--evals" or a == "--custom" then
     local value = arg[i + 1]
     if not value or value:sub(1, 2) == "--" then fail(a .. ": a value is missing") end
-    if (a == "--evals" or a == "--custom" or a == "--list") and not tonumber(value) then fail(a .. ": a number is expected") end
+    if (a == "--evals" or a == "--custom") and not tonumber(value) then fail(a .. ": a number is expected") end
     opts[a:sub(3)] = value
     i = i + 1
   elseif a == "--steps" then
@@ -46,15 +43,23 @@ while arg[i] do
   end
   i = i + 1
 end
-if not file then fail("usage: lua5.1 tools/bench.lua <file> [--char NAME] [--save NAME] [--goal GOAL] [--steps] [--evals N] [--custom N] [--list N] [--service]") end
-if opts.service and not (opts.custom or opts.list) then fail("--service: with --custom or --list") end
+if not file then
+  fail("usage: lua5.1 tools/bench.lua <file> [--char NAME] [--save NAME] [--steps] [--evals N] [--custom " ..
+    "N] [--service]")
+end
+if opts.service and not opts.custom then fail("--service: with --custom") end
 
--- Solver (an addon file: called with the addon name and namespace).
-local chunk, err = loadfile(root .. "/Solver.lua")
-if not chunk then fail(err) end
+-- The addon's files in pure Lua, the same as in the game: the solver (Solver.lua) and the saved data steps
+-- (Migrations.lua). An addon file is called with the addon name and namespace.
 local ns = {}
-chunk("ForeverQuestPlanner", ns)
-local S = ns.Solver
+local function LoadAddonFile(name)
+  local chunk, err = loadfile(root .. "/" .. name)
+  if not chunk then fail(err) end
+  chunk("ForeverQuestPlanner", ns)
+end
+LoadAddonFile("Solver.lua")
+LoadAddonFile("Migrations.lua")
+local S, Migrations = ns.Solver, ns.Migrations
 
 -- Problem: a case file returns it; a SavedVariables file holds ForeverQuestPlannerBench[char].
 local function LoadProblem(path)
@@ -91,7 +96,9 @@ local function Serialize(v, indent, out)
   elseif t == "table" then
     local keys, n = {}, #v
     for k in pairs(v) do
-      if not (type(k) == "number" and k >= 1 and k <= n and k == math.floor(k)) and k ~= "W" and k ~= "prepared" then keys[#keys + 1] = k end
+      if not (type(k) == "number" and k >= 1 and k <= n and k == math.floor(k)) and k ~= "W" and k ~= "prepared" then
+        keys[#keys + 1] = k
+      end
     end
     table.sort(keys, function(a, b)
       if type(a) == type(b) then return a < b end
@@ -145,12 +152,20 @@ end
 
 ---------------------------------------------------------------------------
 local P = LoadProblem(file)
+-- The capture in the current structure, in memory only: the file read is never written.
+do
+  local out, why, a, b = Migrations.Run("capture", P)
+  if why == "newer" then fail(string.format("capture format %d is newer than this bench's (%d)", a, b)) end
+  if not out then fail(a) end
+  P = out
+end
 if opts.save then
   -- A name only: it goes into a file path and a shell command.
   if not opts.save:match("^[%w_-]+$") then fail("--save: letters, digits, - and _ only") end
   os.execute("mkdir -p '" .. root .. "/tools/cases'")
   local path = root .. "/tools/cases/" .. opts.save .. ".lua"
-  local out = { "-- Roadbook problem captured by /fqp dump (" .. tostring(P.char) .. ", " .. tostring(P.date) .. ").\nreturn " }
+  local out = { "-- Roadbook problem captured by /fqp dump (" .. tostring(P.char) .. ", " .. tostring(P.date) ..
+    ").\nreturn " }
   Serialize(P, "", out)
   out[#out + 1] = "\n"
   local f = io.open(path, "w") or fail("cannot write " .. path)
@@ -162,24 +177,19 @@ end
 local pl, w = P.player, P.world
 print(string.format("== %s, captured %s (format %s)", tostring(P.char), tostring(P.date), tostring(P.version)))
 print(string.format("Character: %s %s level %d (%d / %d XP, %d rested), speed %.1f, in %s",
-  tostring(pl.race), tostring(pl.class), pl.level, pl.xp or 0, pl.xpMax or 0, pl.rested or 0, pl.speed, ZoneName(P, pl.pos)))
-if pl.goal then
-  print(string.format("Goal: %s %s", pl.goal.kind, pl.goal.kind == "time" and Time(pl.goal.value) or tostring(pl.goal.value)))
-end
+  tostring(pl.race), tostring(pl.class), pl.level, pl.xp or 0, pl.xpMax or 0, pl.rested or 0, pl.speed,
+    ZoneName(P, pl.pos)))
 local knownN = 0
 for _, n in ipairs(w.nodes) do if n.known then knownN = knownN + 1 end end
-print(string.format("World: %d flight nodes (%d known), %d flight lines, %d docks, %d lines, %d passes, %d innkeepers, %d zones, %d cells",
+print(string.format("World: %d flight nodes (%d known), %d flight lines, %d docks, %d lines, %d passes, %d innkeepers, "
+  .. "%d zones, %d cells",
   #w.nodes, knownN, #w.edges, #w.docks, #w.links, #w.passes, #w.inns, Count(w.zones), P.cells or 0))
 for _, s in ipairs(w.recall) do
   local dest = s.bind and ("bind: " .. tostring(w.bindName)) or ZoneName(P, s.p)
   print(string.format("  way back %s (%s): %s, ready in %s, cooldown %s%s", tostring(s.name), tostring(s.key), dest,
     Time(s.ready), Time(s.cd), s.charges and (", " .. s.charges .. " charges") or ""))
 end
-local follow = 0
-for _, t in ipairs(P.tasks) do if t.dep then follow = follow + 1 end end
-print(string.format("Candidate quests: %d (%d follow-ups), %d skipped; custom list: %d quests",
-  #P.tasks, follow, P.skipped or 0, P.custom and #(P.custom.tasks or P.custom.list or {}) or 0))
-if P.buildSeconds then print(string.format("  quests prepared in game in %.1f s", P.buildSeconds)) end
+print(string.format("List: %d quests", P.custom and #(P.custom.tasks or P.custom.list or {}) or 0))
 
 -- A Roadbook computed in game, evaluated again by the solver.
 local function Report(name, b)
@@ -191,12 +201,10 @@ local function Report(name, b)
   end
   local route = b.route
   local info = b.info or {}
-  local target = type(b.goal) == "table" and S.Goal(P, b.goal).target or nil
   print(string.format("  %d steps, in game: %s, %d XP", #route - 1, Time(info.total), info.xp or 0))
-  local full = S.Evaluate(P, route, { targetLevel = target })
-  print(string.format("  full evaluation: %s, %d XP (%d quests, %d monsters), level %d -> %d, %.0f XP/h%s",
-    Time(full.time), full.xp, full.questXP, full.mobXP, pl.level, full.level, full.xp / math.max(full.time, 1) * 3600,
-    target and (", level " .. target .. (full.reach and (" at " .. Time(full.reach)) or " not reached")) or ""))
+  local full = S.Evaluate(P, route, {})
+  print(string.format("  full evaluation: %s, %d XP (%d quests, %d monsters), level %d -> %d, %.0f XP/h",
+    Time(full.time), full.xp, full.questXP, full.mobXP, pl.level, full.level, full.xp / math.max(full.time, 1) * 3600))
   if full.wait > 0 then print("  waiting for cooldowns: " .. Time(full.wait)) end
   for _, v in ipairs(full.violations) do
     print(string.format("  ! step %d (%s): %s", v.i - 1, tostring(route[v.i].title), v.what))
@@ -213,9 +221,7 @@ local function Report(name, b)
   end
 end
 
-for _, name in ipairs({ "auto", "custom" }) do
-  if P.baseline and P.baseline[name] then Report(name, P.baseline[name]) end
-end
+if P.baseline and P.baseline.custom then Report("custom", P.baseline.custom) end
 
 -- --service: is the service step the first one (a teleport may come before it)?
 local function PrintServiceFirst(route)
@@ -227,17 +233,17 @@ local function PrintServiceFirst(route)
 end
 
 ---------------------------------------------------------------------------
--- Optimizer, compared with the automatic Roadbook of the current planner (same goal).
+-- Optimizer, compared with the Roadbook of the current planner.
 ---------------------------------------------------------------------------
--- Custom list made of captured quests: their steps with the auto Roadbook's order rules (pick-up first,
+-- List made of the candidate quests of a former capture: their steps with a quest's order rules (pick-up first,
 -- free objectives in any order, fixed ones at their place, turn-in last).
 local function CustomFrom(n)
-  local out, byN, ci = { tasks = {}, steps = {}, pred = {} }, {}, 0
-  for _, t in ipairs(P.tasks) do
+  local out, ci = { tasks = {}, steps = {}, pred = {} }, 0
+  for _, t in ipairs(P.tasks or {}) do
     if #out.tasks >= n then break end
     if not t.dep then
       out.tasks[#out.tasks + 1] = { id = t.id, title = t.title }
-      local ti, first, last = #out.tasks, nil, nil
+      local ti = #out.tasks
       local list = {}
       for k, s in ipairs(t.stops) do
         local st = {}
@@ -251,7 +257,6 @@ local function CustomFrom(n)
       for k, st in ipairs(list) do
         if st.glue and k > 1 then st.glueTo = list[k - 1].ci end
       end
-      byN[t.n] = list
     end
   end
   if opts.service then
@@ -269,7 +274,7 @@ local function CustomFrom(n)
   end
   return out
 end
-if not opts.list and (opts.custom or (P.custom and P.custom.steps)) then
+if opts.custom or (P.custom and P.custom.steps) then
   if opts.custom then P.custom = CustomFrom(tonumber(opts.custom)) end
   print("")
   print(string.format("== Custom Roadbook, %d quests, %d steps", #P.custom.tasks, #P.custom.steps))
@@ -281,89 +286,19 @@ if not opts.list and (opts.custom or (P.custom and P.custom.steps)) then
   local co = S.Optimize(P, "custom", { maxEvals = opts.evals and tonumber(opts.evals) or nil })
   local levelWarn = 0
   for _, v in ipairs(co.res.violations) do if v.kind == "level" then levelWarn = levelWarn + 1 end end
-  print(string.format("  optimized total %s, %d XP, %d quests below their level; %d evaluations, %d rebuilds kept, %.1f s",
+  print(
+    string.format("  optimized total %s, %d XP, %d quests below their level; %d evaluations, %d rebuilds kept, %.1f s",
     Time(co.res.time), co.res.xp, levelWarn, co.evals, co.rebuilt or 0, co.seconds or 0))
   if opts.steps then
     for k = 2, #co.route do
       local st = co.route[k]
-      print(string.format("  %4d %-7s %-50s %9s  %s", k - 1, st.kind, tostring(st.title or ""):sub(1, 50), Time(co.res.at[k]),
+      print(string.format("  %4d %-7s %-50s %9s  %s", k - 1, st.kind, tostring(st.title or ""):sub(1, 50),
+        Time(co.res.at[k]),
         ZoneName(P, st.p)))
     end
   end
   if opts.service then PrintServiceFirst(co.route) end
-  if opts.custom then os.exit(0) end
 end
-
-local goal = pl.goal
-if opts.goal then
-  local kind, value = opts.goal:match("^(%a+):(%d+)$")
-  if not (kind == "time" or kind == "level") then fail("--goal: time:<seconds> or level:<level>") end
-  goal = { kind = kind, value = tonumber(value) }
-end
-local g = S.Goal(P, goal)
-local listCase = opts.list and tonumber(opts.list)
-if listCase then
-  P.custom = (listCase > 0 or opts.service) and CustomFrom(listCase) or nil
-  if P.custom then
-    S.clock = os.clock
-    local whole = S.Optimize(P, "custom", { maxEvals = 3000 })
-    print("")
-    print(string.format("== List of %d quests: whole list %s, %d XP, level %d -> %d", #P.custom.tasks, Time(whole.res.time),
-      whole.res.xp, pl.level, whole.res.level))
-  end
-else
-  P.custom = nil -- the candidates alone
-end
-
--- Value of an evaluation for the goal: XP within the time, or time to reach the level.
-local function GoalText(res)
-  if g.kind == "level" then
-    return res.reach and ("level " .. g.target .. " in " .. Time(res.reach)) or ("level " .. g.target .. " not reached")
-  end
-  local xp = S.XPWithin(res, g.value)
-  return string.format("%d XP in %s (%.0f XP/h)", xp, Time(g.value), xp / g.value * 3600)
-end
-
-local function Line(name, res)
-  print(string.format("  %-9s %s | total %s, %d XP, %d violations", name, GoalText(res), Time(res.time), res.xp,
-    #res.violations))
-end
-
-print("")
-print(string.format("== Optimizer, goal %s %s", g.kind, g.kind == "time" and Time(g.value) or tostring(g.target)))
-local base = P.baseline and P.baseline.auto
-local baseSame = base and base.route and type(base.goal) == "table" and base.goal.kind == g.kind
-  and (g.kind ~= "time" or base.goal.value == g.value) and (g.kind ~= "level" or S.Goal(P, base.goal).target == g.target)
-if base and base.route then
-  Line(baseSame and "current" or "current*", S.Evaluate(P, base.route, { targetLevel = g.target }))
-  if not baseSame then print("  (* computed by the game for another goal)") end
-end
-S.clock = os.clock
-local opt = S.Optimize(P, goal, { maxEvals = opts.evals and tonumber(opts.evals) or nil })
-if opts.service and P.custom and P.custom.first then PrintServiceFirst(opt.route) end
-Line("optimized", opt.res)
-local nT, nH = 0, 0
-local listIds = {}
-for _, st in ipairs(opt.route) do
-  if st.tn and st.k == 1 then nT = nT + 1 end
-  if st.kind == "hearth" then nH = nH + 1 end
-  if st.ci and st.id then listIds[st.id] = true end
-end
-if opt.mode then
-  print(string.format("  list %s: %d of its %d quests kept, %d candidate quests added", opt.mode, Count(listIds),
-    #P.custom.tasks, nT))
-end
-print(string.format("  %d quests, %d steps, %d teleports; %d evaluations, %d rounds, %d rebuilds kept, %.1f s", nT,
-  #opt.route - 1, nH, opt.evals, opt.rounds, opt.rebuilt or 0, opt.seconds or 0))
-if opts.steps then
-  local res = opt.res
-  print(string.format("  %4s %-7s %-50s %9s %5s", "#", "kind", "step", "at", "lvl"))
-  for k = 2, #opt.route do
-    local st = opt.route[k]
-    local title = tostring(st.title or "")
-    if st.obj and st.obj.name then title = title .. " / " .. st.obj.name end
-    if st.kind == "hearth" then title = title .. string.format(" (saves %s)", Time(st.gain)) end
-    print(string.format("  %4d %-7s %-50s %9s %5d  %s", k - 1, st.kind, title:sub(1, 50), Time(res.at[k]), res.levels[k],
-      ZoneName(P, st.p)))
-  end
+if not (opts.custom or (P.custom and P.custom.steps)) then
+  print("No list in this capture: use --custom N on a former one.")
 end

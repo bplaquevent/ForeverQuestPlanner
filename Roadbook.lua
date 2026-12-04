@@ -2,12 +2,16 @@
 -- the recomputations, the game events that move it forward.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
-local ClearPin, Color, Dist, Geo, GeoReady, GetObjectives = ns.ClearPin, ns.Color, ns.Dist, ns.Geo, ns.GeoReady, ns.GetObjectives
-local IsCompleted, IsInLog, K, L, PinPoint, PlayerPos, Print = ns.IsCompleted, ns.IsInLog, ns.K, ns.L, ns.PinPoint, ns.PlayerPos, ns.Print
-local QDB, QGet, Refresh, Settings, Snapshot, KnownFlights = ns.QDB, ns.QGet, ns.Refresh, ns.Settings, ns.Snapshot, ns.KnownFlights
-local State, TravelSpeed, WatchOnly, IsWatched, SetWatched = ns.State, ns.TravelSpeed, ns.WatchOnly, ns.IsWatched, ns.SetWatched
-local MarkScanDirty, LogEntry, IsQuestComplete, WaitScan = ns.MarkScanDirty, ns.LogEntry, ns.IsQuestComplete, ns.WaitScan
+local _, ns = ...
+local ClearPin, Color, Dist, Geo, GeoReady = ns.ClearPin, ns.Color, ns.Dist, ns.Geo, ns.GeoReady
+local GetObjectives = ns.GetObjectives
+local IsCompleted, IsInLog, K, L, PinPoint = ns.IsCompleted, ns.IsInLog, ns.K, ns.L, ns.PinPoint
+local PlayerPos, Print = ns.PlayerPos, ns.Print
+local QDB, QGet, Refresh, Settings, Snapshot = ns.QDB, ns.QGet, ns.Refresh, ns.Settings, ns.Snapshot
+local KnownFlights = ns.KnownFlights
+local State, TravelSpeed, WatchOnly, IsWatched = ns.State, ns.TravelSpeed, ns.WatchOnly, ns.IsWatched
+local SetWatched = ns.SetWatched
+local MarkScanDirty, LogEntry, IsQuestComplete = ns.MarkScanDirty, ns.LogEntry, ns.IsQuestComplete
 local Guard, AllPrereqs = ns.Guard, ns.AllPrereqs
 
 ---------------------------------------------------------------------------
@@ -38,7 +42,8 @@ function CP.EscortFailed(s)
   CP.escortFailNotified = s
   local take = s.task.stops and s.task.stops[1]
   Print(Color(K.DESC.bad, L["Escort failed: "]) ..
-    string.format(L["%s. Abandon the quest, then pick it up again from %s."], s.task.title or "?", CP.EscortNpc(s.task)))
+    string.format(L["%s. Abandon the quest, then pick it up again from %s."], s.task.title or "?",
+      CP.EscortNpc(s.task)))
   if take and take.kind == "take" then
     Geo.MarkDone(take, false)
     CP.FocusStep(take)
@@ -227,44 +232,25 @@ function Geo.DropUnlisted()
   end
 end
 
--- Option chosen in the Roadbook tab, for the next "Adapt": { kind = "time" | "level", value } (the
--- list completed or trimmed for it).
-function Geo.SelectedGoal()
-  return State.xpGoal
-end
-
--- Computes the Roadbook for `goal` (see Geo.SelectedGoal) and saves it; cb(route, err, info) when done.
+-- Computes the Roadbook of the list and saves it; cb(route, err, info) when done.
 -- keepDone: the steps done of the saved Roadbook stay first (history), only the steps to come are
 -- computed again; otherwise the Roadbook is emptied first.
 -- re (Roadbook adapted, CP.Replan): { opts = Geo.RequestPlan options }.
--- A duration or level goal ("Adapt"): the list becomes the quests of the new Roadbook (Geo.AcceptGenerated),
--- the steps done kept in front when keepDone.
-function Geo.Recompute(goal, cb, keepDone, re)
+function Geo.Recompute(cb, keepDone, re)
   if not keepDone then Geo.ClearFrozen() end
   Snapshot()
-  Geo.RequestPlan(goal, function(route, err, info)
+  Geo.RequestPlan(function(route, err, info)
     if not State.computing then return end -- deleted meanwhile
     State.computing = nil
     Guard(CP.RefreshButton) -- the Objective button can be clicked again
     Geo.SyncQuestLogButton() -- the list can change again
-    if route and #route >= 2 and goal ~= "custom" then
-      Geo.AcceptGenerated(route, info, function(ok)
-        if cb then cb(ok and route or nil, not ok and L["Adaptation cancelled: the Roadbook and its list are unchanged."] or err, info) end
-        C_Timer.After(0.1, Refresh)
-      end, keepDone and function(newRoute)
-        local old = Geo.Frozen()
-        if not old then return newRoute end
-        return Geo.KeepDone(old, CP.StepDone, newRoute, info, info)
-      end or nil)
-      return
-    end
     if route and #route >= 2 then
       local old = keepDone and Geo.Frozen()
       if old then
         route = Geo.KeepDone(old, CP.StepDone, route, info, info)
       end
       Geo.AdoptPlan(route, info)
-    elseif keepDone and goal == "custom" then
+    elseif keepDone then
       Guard(Geo.DropUnlisted) -- the former plan stays, without the quests taken out of the list
     end
     if cb then cb(route, err, info) end
@@ -281,7 +267,7 @@ function CP.InRoadbook(st)
 end
 
 -- Focuses the first step of the active Roadbook that is not done yet.
--- At the end of the plan, the tracking stops (Roadbook kept, every step done): "Adapt" or new quests extend it.
+-- At the end of the plan, the tracking stops (Roadbook kept, every step done): new quests extend it.
 function CP.FocusNext(silent, after)
   local fz = Geo.Frozen()
   if fz then
@@ -319,7 +305,7 @@ function CP.FocusNext(silent, after)
   CP.ShowActive()
 end
 
--- No Roadbook: the window opens on its tab, where it is generated.
+-- No Roadbook: the window opens on its tab, which tells how to make one.
 function CP.ShowActive()
   local tab = "xp"
   if CP.OpenWindow and not (State.mainFrame and State.mainFrame:IsShown() and State.currentTab == tab) then
@@ -338,7 +324,7 @@ end
 
 -- A finished Roadbook cannot be tracked again: what can be done with it.
 function CP.FinishedMessage()
-  Print(L["Roadbook finished: add quests to the list to extend it, click \"Adapt\" to complete it, or delete it."])
+  Print(L["Roadbook finished: add quests to the list to extend it, or delete it."])
 end
 
 -- Turns the tracking on again ("Tracking" box of the steps panel, Objective button): the Objective
@@ -346,7 +332,7 @@ end
 function CP.TrackOn()
   if CP.RefuseWhileComputing() then return end
   if not Geo.Frozen() then
-    Print(L["This Roadbook has no step: add quests to its list or click \"Adapt\"."])
+    Print(L["This Roadbook has no step: add quests to its list."])
     return
   end
   if Geo.IsFinished() then
@@ -365,8 +351,8 @@ function CP.DoTrackOn()
   if Geo.Frozen() then
     ok, res = pcall(CP.Replan, L["Tracking on: the steps to come are computed again. "])
   else
-    ok, res = pcall(CP.Recompute, "custom", true)
-    res = ok and State.computing and true or false
+    ok, res = pcall(CP.Recompute, true)
+    if ok then res = State.computing and true or false end
   end
   if not ok then Print(L["Roadbook update error: "] .. tostring(res)) end
   if not (ok and res) then CP.FocusNext(false) end
@@ -420,7 +406,7 @@ function CP.Replan(msg, opts, manual)
   if not Geo.ServicePending() and (not Geo.HasRoadbook() or #Geo.CustomList() == 0) then return false end
   Print(msg .. string.format(L["Computing the Roadbook (up to %d s)…"], K.PLAN_TIME))
   Geo.Trace("replan", msg)
-  CP.Recompute("custom", true, nil, nil, { opts = opts or {} })
+  CP.Recompute(true, { opts = opts or {} })
   return true
 end
 
@@ -638,7 +624,9 @@ function CP.QuestRemoved(id)
   end
   title = title or tostring(id)
   CP.Withdraw(id, title)
-  local text = string.format(L["You abandoned \"%s\".\n\nRemove it from the list, or keep it and pick it up again? The steps to come of the Roadbook are computed again (the steps done stay)."], title)
+  local text = string.format(
+    L["You abandoned \"%s\".\n\nRemove it from the list, or keep it and pick it up again? The steps to " ..
+    "come of the Roadbook are computed again (the steps done stay)."], title)
   CP.Ask("FQP_QUEST_ABANDONED", text, { id = id, title = title })
 end
 
@@ -762,7 +750,10 @@ end
 -- Roadbook, its steps and their progress are kept (computed again only by the Recompute icon or a change of its list).
 function CP.TrackOff(quiet)
   CP.StopFocus()
-  if not quiet then Print(L["Tracking paused: until you turn it on again, the Roadbook is only computed again by the Recompute icon or a change of its list."]) end
+  if not quiet then
+    Print(L["Tracking paused: until you turn it on again, the Roadbook is only computed again by the Recompute " ..
+      "icon or a change of its list."])
+  end
   C_Timer.After(0.1, Refresh)
 end
 
@@ -861,61 +852,27 @@ function CP.NearDest(name, destP)
   return d ~= nil and d < K.LANDING_RADIUS
 end
 
--- Option of "Adapt" (the list completed or trimmed for a session duration or a level to reach).
--- Each kind keeps its last value.
-function CP.SetGoal(kind, value)
-  local st = Settings()
-  if kind == "time" then st.goalTime = value elseif kind == "level" then st.goalLevel = value end
-  local g = State.xpGoal
-  if g.kind == kind and g.value == value then return end
-  State.xpGoal = { kind = kind, value = value }
-  st.goal = { kind = kind, value = value }
-  MarkScanDirty() -- the levels scanned for the Roadbook follow the goal
-  Refresh()
-end
-
--- "Adapt" button: the list is completed or trimmed for the chosen session or level and the Roadbook
--- computed again; its steps done and a pause of its tracking are kept.
-function CP.Adapt()
-  CP.Recompute(Geo.SelectedGoal(), true)
-end
-
--- Computes the Roadbook again for `goal` (Geo.SelectedGoal, or "custom": the list as it is).
--- keep: its steps done and its tracking stay (change of the list, "Adapt"); otherwise it is emptied first.
+-- Computes the Roadbook of the list again.
+-- keep: its steps done and its tracking stay (change of the list); otherwise it is emptied first.
 -- re: the Roadbook adapted (CP.Replan), see Geo.Recompute.
-function CP.Recompute(goal, keep, attempt, token, re)
-  if not attempt then
-    if not GeoReady() then
-      Print(L["Unable to convert QuestieDB positions to this client's map."])
-      return
-    end
-    if goal == "custom" and #Geo.CustomList() == 0 and not Geo.ServicePending() then
-      if not keep then Print(L["The list is empty: add quests with the \"Add\" button of the other tabs, or choose a session or a level."]) end
-      return
-    end
-    if CP.RefuseWhileComputing() then return end -- one computation at a time: a request meanwhile is refused, not queued
-    CP.computeToken = (CP.computeToken or 0) + 1
-    token = CP.computeToken
-    State.computing, State.computeStart = true, GetTime()
-    Geo.SyncQuestLogButton() -- the list is locked
-    if not keep then Geo.ClearFrozen() end
-    Refresh()
-    Guard(CP.RefreshButton) -- the Objective button waits
-  end
-  if token ~= CP.computeToken then return end -- deleted meanwhile
-  -- Available quests change after a pick-up or turn-in: wait for their scan to finish.
-  if goal ~= "custom" and WaitScan(attempt,
-    function(n) CP.Recompute(goal, keep, n, token, re) end,
-    function()
-      State.computing = nil
-      Guard(CP.RefreshButton)
-      Geo.SyncQuestLogButton()
-      Refresh()
-    end) then
+function CP.Recompute(keep, re)
+  if not GeoReady() then
+    Print(L["Unable to convert QuestieDB positions to this client's map."])
     return
   end
+  if #Geo.CustomList() == 0 and not Geo.ServicePending() then
+    if not keep then Print(L["The list is empty: add quests with the \"Add\" button of the other tabs."]) end
+    return
+  end
+  if CP.RefuseWhileComputing() then return end -- one computation at a time: a request meanwhile is refused, not queued
+  CP.computeToken = (CP.computeToken or 0) + 1
+  State.computing, State.computeStart = true, GetTime()
+  Geo.SyncQuestLogButton() -- the list is locked
+  if not keep then Geo.ClearFrozen() end
+  Refresh()
+  Guard(CP.RefreshButton) -- the Objective button waits
   local was = CP.CurrentFocus()
-  Geo.Recompute(goal, function(route, err)
+  Geo.Recompute(function(route, err)
     if not route or #route < 2 then
       Print(err or L["The Roadbook is empty: no step to follow."])
       local followed = CP.CurrentFocus()
@@ -976,7 +933,9 @@ end
 -- Asks before skipping a quest (CP.SkipQuest): every step of the quest leaves the Roadbook.
 function CP.ConfirmSkipQuest(s)
   local title = s.task.title or tostring(s.task.id)
-  local text = string.format(L["Remove \"%s\" from the list?\n\nThe prerequisite quests added only for it leave too, and the steps to come of the Roadbook are computed again (the steps done stay)."], title)
+  local text = string.format(
+    L["Remove \"%s\" from the list?\n\nThe prerequisite quests added only for it leave too, and the " ..
+    "steps to come of the Roadbook are computed again (the steps done stay)."], title)
   StaticPopup_Show("FQP_SKIP_QUEST", text, nil, { s = s })
 end
 
@@ -1107,8 +1066,10 @@ function CP.TakeOff(s)
   local chosen = CP.taxiChosen
   CP.taxiChosen = nil
   CP.flightStep = s
-  if s.task.mode == "flight" and chosen and s.task.dest and chosen ~= s.task.dest and not CP.NearDest(chosen, s.task.destP) then
-    Print(string.format(L["Wrong destination: %s instead of %s. The route will be computed again on landing."], chosen, s.task.dest))
+  if s.task.mode == "flight" and chosen and s.task.dest and chosen ~= s.task.dest and not CP.NearDest(chosen,
+    s.task.destP) then
+    Print(string.format(L["Wrong destination: %s instead of %s. The route will be computed again on landing."], chosen,
+      s.task.dest))
     return
   end
   CP.AdvanceFocus()
@@ -1361,7 +1322,8 @@ function CP.OnGameEvent(event, a1, a2)
     if back1 or back2 then CP.WhenIdle(Geo.CustomChanged) end
   end
   if event == "QUEST_ACCEPTED" then Guard(CP.AutoAddAccepted, a1, a2) end
-  if event == "QUEST_LOG_UPDATE" and CP.checkpointButton then C_Timer.After(0.2, function() Guard(CP.RefreshButton) end) end
+  if event == "QUEST_LOG_UPDATE" and CP.checkpointButton then C_Timer.After(0.2,
+    function() Guard(CP.RefreshButton) end) end
   -- Landing after a flight taken during a focus.
   if event == "FQP_TAXI_LANDED" and CP.flying then
     CP.flying = nil -- the focus already moved to the next step at take-off

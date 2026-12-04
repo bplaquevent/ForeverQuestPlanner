@@ -8,17 +8,13 @@ Available in **English** (default) and **French** (used automatically on a Frenc
 
 ### Roadbook
 - **One Roadbook** per character, saved with its progress, working one way only: the **fastest route doing every quest of its list** (see *Roadbook list*). Pick-ups, objectives and turn-ins, grouped by zone.
-- **The list** is filled by hand (**Add** buttons) and/or by **Adapt**, with one of two options:
-  - **a session of** 1 h, 2 h, 3 h or 4 h: a list shorter than that is kept whole and completed with the quests earning the most XP within the time; a longer one keeps only its quests earning the most XP within the time;
-  - **level** (from your level + 1 to 10 levels above): the same, to reach that level the fastest;
-  The list then becomes the quests of the adapted Roadbook (a confirmation first when quests of the list leave it); its steps done and its tracking are kept. The Roadbook always covers the whole list: it is computed at each quest added or removed, and the list cannot change while it is computed (the **Add** / **Remove** buttons are greyed). Afterwards, every computation only aims at doing the quests of the list in the least time: the duration or level only served to fill it.
-- **Auto mode**: the **Auto** box (in the steps panel title bar and next to **Adapt** in the Roadbook tab) proposes each quest you accept for the list, a window asking each time (**Add** / **Ignore**). A quest you accept is not tracked in the objective tracker (unless it is the active step's quest), whatever your answer. Quests already in the log when it is turned on are not proposed.
-- **Everything decided together**: the quests, their order, the hearthstone and class teleports, the binds and the flight masters to activate are chosen at once, each candidate Roadbook being simulated from start to end (travel, cooldowns, level reached at each step, XP at that level). The solver builds a first route, improves it (blocks of steps moved, quests added, removed or swapped), then takes parts of it apart and rebuilds them to escape bad early choices. The computation stops when nothing improves any more, or after 30 s at most (`K.PLAN_TIME`); the waiting messages show this limit, and you can keep playing meanwhile.
+- **The list** is filled by hand (**Add** buttons) or with **Auto** mode. The Roadbook always covers the whole list: it is computed at each quest added or removed, and the list cannot change while it is computed (the **Add** / **Remove** buttons are greyed).
+- **Auto mode**: the **Auto** box (in the steps panel title bar and next to **Empty** in the Roadbook tab) proposes each quest you accept for the list, a window asking each time (**Add** / **Ignore**). A quest you accept is not tracked in the objective tracker (unless it is the active step's quest), whatever your answer. Quests already in the log when it is turned on are not proposed.
+- **Everything decided together**: the order of the quests, the hearthstone and class teleports, the binds and the flight masters to activate are chosen at once, each candidate Roadbook being simulated from start to end (travel, cooldowns, level reached at each step, XP at that level). The solver builds a first route, improves it (blocks of steps moved), then takes parts of it apart and rebuilds them to escape bad early choices. The computation stops when nothing improves any more, or after 30 s at most (`K.PLAN_TIME`); the waiting messages show this limit, and you can keep playing meanwhile.
 - Travel over the **real flight network** of WoW Forever (only the flight paths you have learned, flight time from the length of each path), the boats, zeppelins and airships of your faction (one-way lines included), with a penalty for zones that are too high for you. On foot, going from a zone to another goes through a **zone pass** (mountain pass, tunnel, bridge) rather than in a straight line over the mountains: passes come from QuestieDB's patrols crossing a border and from the Warcraft Wiki, and those you walk through are **learned** (shared by all your characters): a learned pass is added when no known one joins the same two zones within 150 yards. Zones with no known pass stay in a straight line. Flight network, transport lines and zone levels come from **OpenMap**; the flight paths you have learned are the ones OpenMap records at each flight master (open a flight master's map once).
-- **Level forecast**: quest XP and monster XP (Classic formula, rested XP). **Every quest available** up to the level the Roadbook may reach is considered (not only the nearest ones); a quest is taken on from the level expected along the route (required level and "Max quest level" setting), with the XP it gives at that level.
+- **Level forecast**: quest XP and monster XP (Classic formula, rested XP), at the level expected at each step of the route.
 - **Service shortcuts**: five icons under the Objective button (vendor, repair, class trainer, bank, mailbox). A click makes the nearest NPC or mailbox of that kind (by travel time) the priority objective: the Roadbook is computed again with the transport steps needed to reach it, then carries on optimally from there. The step is done when its window opens; a second click on the highlighted icon cancels it. Works without a quest list, too. Class trainers are the NPCs whose QuestieDB title names your class (in your language or in English): a trainer with no such title is not proposed.
-- **Objectives in any order**: monsters to kill, items to loot and objects to use are done in the order that suits the route; talking to an NPC, an event, a place to reach or an escort keep their place among the objectives of their quest. With a far level goal, the Roadbook is a **stage** (up to 40 h): at its end, **Adapt** plans the next stage from your real level.
-- **Quest chains** evaluated as a whole (XP, rewards and required level of every step).
+- **Objectives in any order**: monsters to kill, items to loot and objects to use are done in the order that suits the route; talking to an NPC, an event, a place to reach or an escort keep their place among the objectives of their quest.
 - **Quantities**: how many monsters or items a quest asks for comes from the game, even before you pick the quest up; when the game does not give it, it is read in QuestieDB's objective text, else a default value is used.
 - **Monster spots**: spawn points of the target monsters are grouped into hunting spots; the densest ones are tried along the route and the one costing the least (detour + hunting time, shorter where they are dense) is chosen. Items to loot: drop rates as Questie reads them (manual corrections, then private server data measured while on the quest, then Wowhead).
 - **Hearthstone**: binding at an inn and hearthing back when it saves time. Until the hearthstone is first used, the bind point is guessed from its name (starting area of the race, innkeeper of the zone), shown with (~) when approximate.
@@ -27,17 +23,16 @@ Available in **English** (default) and **French** (used automatically on a Frenc
 - **Cooldowns always checked**: when a Roadbook is computed again, when its tracking starts again (login included), and while it is followed (hearthstone or spell used outside the plan, cooldown reset, runes bought or used up, spell learned, new inn), the steps to come are adapted to where you are and to the cooldowns now; the steps done stay in the history.
 - **Roadbook adapted**: when the route changes (position or cooldowns above, quest removed, transport skipped, quest giver found), the steps to come are planned again for every quest left of the list in the least time, the steps done stay in the history.
 - **Quest givers moving between places**: a quest whose giver (a single NPC) has spawns in several places gets one pick-up step per place to check, all placed in the route like any other step. **Not here** marks a place checked: it is not proposed again (even after a recomputation or a reload) until the quest is picked up or leaves the list, or every place has been checked; once the quest is picked up, the other places leave the Roadbook and it is adapted.
-- **Profession levels**: a quest that needs a profession level to be turned in (e.g. Herbalism 20 for a profession introduction) is only turned in once that level is reached (the level comes from QuestieDB and from the quest log's objectives): "Adapt" leaves it out until then, a quest of the list gets a step "Raise the <profession> skill to level N" before its turn-in (time: setting "Time per skill point", pin on the nearest trainer of the profession, none when it is unknown), done automatically once the level is reached; the quest log tab shows the level needed.
+- **Profession levels**: a quest that needs a profession level to be turned in (e.g. Herbalism 20 for a profession introduction) is only turned in once that level is reached (the level comes from QuestieDB and from the quest log's objectives): a quest of the list gets a step "Raise the <profession> skill to level N" before its turn-in (time: setting "Time per skill point", pin on the nearest trainer of the profession, none when it is unknown), done automatically once the level is reached; the quest log tab shows the level needed.
 - Steps to **activate unknown flight masters** when the flights they open save time (setting) and to **take transports**.
-- The rewards of a quest play no part in the plan: quests are chosen on XP and time only.
+- The rewards of a quest play no part in the plan.
 - **Life cycle** (the Roadbook is computed again at each change of the list, a step done ahead, a quest giver found elsewhere):
-  - **Adapt**: the list is completed or trimmed for the chosen option (the Roadbook itself has a single mode: every quest of the list in the least time, whatever filled the list) and the Roadbook computed again (a waiting animation shows the computation); its steps done and its tracking are kept. Adding a quest to the list makes the Roadbook the same way, even when there is none yet. Not available at max level (no XP to earn).
+  - Adding a quest to the list makes the Roadbook, even when there is none yet; a waiting animation shows the computation. Its steps done and its tracking are kept.
   - **Tracking** is automatic: as soon as the Roadbook is computed, the Objective button, the map pin and the watched quest follow it. The box of the steps panel shows this setting (checked unless paused or finished, even before a step is followed: at login or during a computation) and **pauses** it: the pause stays, even after a change of the list or a login, until the tracking is turned on again (that box, a click on the Objective button, or a service shortcut) or the Roadbook is emptied with **Empty**. While paused, the Roadbook is only computed again by the Recompute icon of the panel or by a change of its list (steps done ahead, cooldowns… are ignored) and the steps of the panel are greyed; the steps and their progress are kept. Turning the tracking on again computes the steps to come from where you are (the steps done are kept). At login, a Roadbook that is not paused is computed once from where you are and followed again, a few seconds after the login (later while in flight, in a fight, dead, or while your position is unknown).
-  - **Empty** (beside **Adapt** in the Roadbook tab, and title bar of the steps panel; after confirmation): its tracking stops, its steps and the list are emptied, and a pause of the tracking is lifted. It is the only way to empty the steps done.
-  - At its end, its tracking stops, every step done, and it is kept as it is: it can no longer be tracked, only extended (quests added to the list), completed with **Adapt** or abandoned.
+  - **Empty** (in the Roadbook tab, and title bar of the steps panel; after confirmation): its tracking stops, its steps and the list are emptied, and a pause of the tracking is lifted. It is the only way to empty the steps done.
+  - At its end, its tracking stops, every step done, and it is kept as it is: it can no longer be tracked, only extended (quests added to the list) or abandoned.
   - The steps done are checked and have no button (they cannot be removed or skipped). A click on a step, done or not, opens the world map centered on it with the Roadbook drawn; Shift-click: quest link in the chat.
-- Changing the option of **Adapt** (each with its radio button) keeps the current Roadbook: it is used by the next **Adapt**.
-- The Roadbook tab: the search box; below, a box with the options, **Adapt** and **Empty**. Under it, the **Quests** of the list with a fixed header (their number) above their own scrolling list, in the categories of the Quest log tab, with **Turned in** first (then to turn in, zones, dungeons, single quests, level too high; in a category, the quests of the log in its order, then the others by level), collapsed while the Roadbook is followed, each with a **Remove all** (except **Turned in**). Without a Roadbook, the tab explains how to make one. The steps of the Roadbook are in the **steps panel** (below); a right-click on the Objective button shows it.
+- The Roadbook tab: the search box; below, a box with **Auto** and **Empty**. Under it, the **Quests** of the list with a fixed header (their number) above their own scrolling list, in the categories of the Quest log tab, with **Turned in** first (then to turn in, zones, dungeons, single quests, level too high; in a category, the quests of the log in its order, then the others by level), collapsed while the Roadbook is followed, each with a **Remove all** (except **Turned in**). Without a Roadbook, the tab explains how to make one. The steps of the Roadbook are in the **steps panel** (below); a right-click on the Objective button shows it.
 - **Remove** a quest (in the quest list, or on one of its steps), after a confirmation: it leaves the list (with the prerequisites added only for it) and the Roadbook persists: the steps done are kept and the steps to come are computed again.
 - **Order of a quest's steps**: the Objective button only follows a step that can be done now: a turn-in once the objectives of its quest are done, an objective once the quest is picked up, even when a later step was done ahead.
 - **Steps done ahead** (quest picked up, objective done, quest turned in before its place): right after the current step, they are only checked; further on, the steps to come are computed again without them (a few seconds later, never in combat or in flight), tracked or not.
@@ -69,7 +64,7 @@ Available in **English** (default) and **French** (used automatically on a Frenc
 
 ### Other tabs
 - **Around me**: quests to turn in, quests in progress (with their nearby steps) and available quests within 200 m, 500 m, 1500 m or the whole zone.
-- **Dungeon, raid and PvP quests**: told apart by the game's quest tag (without a tag, a quest of an instance known to the game or QuestieDB counts as a dungeon one) and filed under their own categories. "Adapt" only chooses one on its own when it just asks to talk or deliver; a quest of your log ready to turn in stays possible, and any of them can be added to the list by hand. For quests out of your log, the game gives the tag once the quest is loaded: the first scan of a session takes longer, with its progress shown.
+- **Dungeon, raid and PvP quests**: told apart by the game's quest tag (without a tag, a quest of an instance known to the game or QuestieDB counts as a dungeon one) and filed under their own categories. Any of them can be added to the list. For quests out of your log, the game gives the tag once the quest is loaded: the first scan of a session takes longer, with its progress shown.
 - **Quest log**: quests by category, abandon recommendations (class, profession, XP, items, chain, money) (**Add** button, trash icon at the left of the quest to abandon it), text export.
 - **Available**: quests you can pick up at your level, by zone, dungeons (raids included), PvP, class and professions; missing prerequisites (previous quest, profession, reputation, the item that starts a quest) are listed. A quest whose QuestieDB data contradict each other (a NPC of the other faction, no NPC of yours, an item and an NPC both starting it) carries a **[Doubtful]** badge and an orange line; it is never hidden, and adding it to the Roadbook prints a warning. Zone and dungeon categories (here and in the Quest log) show their level range, coloured for your level; so does the "Dungeon", "Raid" or "PvP" badge of a quest of an instance. In Available, the title of an instance's category names every kind of its quests.
 - Search box centered at the top of every tab; below it, a box with the filters (radius or quest kind as a dropdown, low-level quests, state check boxes); collapsible categories.
@@ -77,7 +72,7 @@ Available in **English** (default) and **French** (used automatically on a Frenc
 - **Click on a quest**, on every tab (the window stays open): a quest of your log opens in the game's quest log; another one is shown on the world map, with OpenMap's waypoint on its place (quest giver, or the monsters dropping the item that starts it), the map centered on it as on a Roadbook step. While a Roadbook is followed, the map is only centered there (the Roadbook keeps the waypoint). **Shift-click** links the quest in the chat; a click on an item or quest link of the line does nothing else. In combat the game does not open the map: click again once out of combat.
 - **Shift-click** a quest in any tab: its quest link goes into the chat (the game's link for quests of your log, the same link built from QuestieDB otherwise).
 - **Minimap icon**: click opens the window on the Roadbook tab (or closes it); right-click: settings; drag: move it.
-- **Settings** (gear icon): General (minimap icon) and Roadbook (objective button: show, compass, center; hearthstone; class teleports; activate nearby flight masters (every unknown flight master within 500 yards of a step is activated, even without a gain for this Roadbook; farther ones only when they save time); whole Roadbook on the map; difficulty, time estimates including the time per profession skill point) panels.
+- **Settings** (gear icon): General (minimap icon) and Roadbook (objective button: show, compass, center; hearthstone; class teleports; activate nearby flight masters (every unknown flight master within 500 yards of a step is activated, even without a gain for this Roadbook; farther ones only when they save time); whole Roadbook on the map; difficulty (highest quest level, and elite quests, whose objectives "Steps on the spot first" may bring forward), time estimates including the time per profession skill point) panels.
 
 ## Dependencies
 
@@ -126,10 +121,12 @@ The French command names (`journal`, `dispo`, `autour`, `reglages`, `foyer`) sti
 
 ## Saved data
 
-Addon updates do not convert saved data. It is saved in two sets, each erased at login **only when a version cannot use it** (going back to a former version does the same), which the chat then says:
+Addon updates convert the saved data at login, whatever version saved it; nothing is erased. The saved data holds:
 
 - the **characters' data**, for **every character**: settings and window positions, quest lists, Roadbooks, and the captures (quest logs, test bench);
 - what the addon **learned in game**: zone passes walked and teleport arrivals, common to the characters, and each character's hearthstone place and mount speed. A character deleted and made again with the same name does not get the former one's.
+
+If a conversion fails, nothing is changed: a copy of the data is kept, the addon disables itself and the chat gives the ways out. `/fqp reset` and `/fqp reset all` still work then; once a fixed version is installed, it offers to get the former data back if it was erased meanwhile. Data saved by a newer version of the addon is left untouched: the addon disables itself and asks for that version.
 
 `/fqp reset` erases the first set on demand, `/fqp reset all` both.
 
@@ -138,13 +135,17 @@ Addon updates do not convert saved data. It is saved in two sets, each erased at
 The Roadbook solver (`Solver.lua`) is plain Lua: it also runs outside the game, on a problem captured in game.
 
 1. In game: `/fqp dump`, wait for the "capture done" message, then `/reload` (the capture goes to the
-   `ForeverQuestPlannerBench` SavedVariable: world model, character, candidate quests, Roadbooks of the planner).
+   `ForeverQuestPlannerBench` SavedVariable: world model, character, Roadbook list, Roadbook of the planner).
 2. Here: `lua5.1 tools/bench.lua <WTF/Account/<ACCOUNT>/SavedVariables/ForeverQuestPlanner.lua> [--steps]`
-   evaluates the Roadbooks of the planner with the solver (in-game accounting, then the full model: flight paths
+   evaluates the Roadbook of the planner with the solver (in-game accounting, then the full model: flight paths
    activated on the way, cooldowns, danger and XP at the level reached).
-3. `--list <N> --goal time:<seconds>|level:<level>` runs "Adapt" on a list made of the first N captured quests
-   (kept whole and completed, or trimmed).
+3. `--custom <N>` plans a list made of the first N candidate quests of a former capture (the captures
+   made before version 2.58.134 hold them).
 4. `--save <name>` keeps the problem as a test case in `tools/cases/`; `tools/cases/synthetic.lua` is a small one.
+
+## Tests
+
+`tools/test.sh` (Docker needed) runs every check and test in a fixed environment (`tools/docker/Dockerfile`: Debian, Lua 5.1, busted, LuaCov, luacheck).
 
 ## Localization
 
@@ -157,10 +158,10 @@ To add a language, copy `frFR.lua`, change the locale code and translate the val
 
 ## Limitations
 
+- Since 3.0.0 the Roadbook plans the quests of its list only: choosing quests for a duration or a level (Adapt) is removed until the new solver.
 - Positions, drop rates and quest chains come from QuestieDB, travel data from OpenMap: missing or wrong data ends up in the plan.
 - FQP reads OpenMap's own data tables, which are not its documented API: a change there is reported at login (the addon then stays off until it is updated).
 - Times are estimates (30 s per monster by default, configurable).
-- Quests that take place inside a dungeon instance are not planned.
 
 ## Reporting bugs and ideas
 

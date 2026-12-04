@@ -2,13 +2,15 @@
 local H = dofile("tests/harness.lua")
 local check, finish = H.checker()
 local env, ns, log = H.session()
+log.fire("ADDON_LOADED", "ForeverQuestPlanner") -- the saved variables loaded
 local Geo, K, QDB = ns.Geo, ns.K, ns.QDB
 local function plain(s) return (tostring(s):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
 -- fake clock and timers
 local now, timers = 0, {}
 env.GetTime = function() return now end
-env.C_Timer = { After = function(d, fn) timers[#timers + 1] = { at = now + d, fn = fn } end, NewTicker = function() end }
+env.C_Timer = { After = function(d, fn) timers[#timers + 1] = { at = now + d, fn = fn } end,
+  NewTicker = function() end }
 local function advance(sec)
   local stop = now + sec
   while true do
@@ -34,15 +36,16 @@ env.C_QuestLog = {
   RequestLoadQuestByID = function(id) requests[#requests + 1] = id end,
 }
 local function answer(id) loaded[id] = true ns.QuestDataLoaded(id) end
-local refreshes = 0
 
 -- fake QuestieDB: quest zone or sort, and one instance (area 500, alternate 501) and a battleground 3358
 local sorts = {}
-QDB.Quest = { Get = function(id, key) if key == "zoneOrSort" then return sorts[id] end if key == "name" then return "Q" .. id end end }
+QDB.Quest = { Get = function(id, key) if key == "zoneOrSort" then return sorts[id] end if key == "name" then return "Q"
+  .. id end end }
 QDB.Npc, QDB.Object, QDB.Item = { Get = function() end }, { Get = function() end }, { Get = function() end }
 QDB.dungeons = { [500] = { "Mine" }, [3358] = { "Arathi" } }
 QDB.dungeonOf = { [500] = 500, [501] = 500, [3358] = 3358 }
-env.C_Map = { GetAreaInfo = function(a) return ({ [500] = "La Mine", [3358] = "Bassin Arathi", [16606] = "Sombrelances", [10] = "Foret" })[a] end }
+env.C_Map = { GetAreaInfo = function(a) return ({ [500] = "La Mine", [3358] = "Bassin Arathi", [16606] =
+  "Sombrelances", [10] = "Foret" })[a] end }
 
 -- 1. recognition out of the log
 sorts = { [900] = 3358, [901] = 3358, [902] = 16606, [903] = 500, [904] = 501, [905] = 10, [906] = 10 }
@@ -54,7 +57,8 @@ for id = 900, 906 do loaded[id] = true end
 check("PvP tag beats the instance list", kind(900) == "pvp" and select(2, ns.IdKind(900)) == "Bassin Arathi")
 check("battleground without tag: dungeon", kind(901) == "dungeon")
 check("PvP out of any instance: place = the area", kind(902) == "pvp" and select(2, ns.IdKind(902)) == "Sombrelances")
-check("dungeon, alternate area", kind(903) == "dungeon" and select(2, ns.IdKind(904)) == "La Mine" and kind(904) == "dungeon")
+check("dungeon, alternate area", kind(903) == "dungeon" and select(2, ns.IdKind(904)) == "La Mine"
+  and kind(904) == "dungeon")
 check("raid tag", kind(905) == "raid")
 check("elite tag is no kind", kind(906) == nil)
 
@@ -87,10 +91,13 @@ env.date = function() return "now" end
 local ok, n = pcall(ns.Snapshot)
 check("captured: " .. tostring(not ok and n or ""), ok and n == 5)
 local byId = ns.LogById()
-check("capture kinds", byId[1] and byId[1].gameKind == "pvp" and byId[2].gameKind == "raid" and byId[3].gameKind == "dungeon" and byId[4].gameKind == nil)
+check("capture kinds", byId[1] and byId[1].gameKind == "pvp" and byId[2].gameKind == "raid"
+  and byId[3].gameKind == "dungeon" and byId[4].gameKind == nil)
 check("capture elite kept", byId[4].gameElite == true and not byId[1].gameElite)
-check("a tag alone no longer marks an instance; QuestieDB does", byId[2].isInstance == nil and byId[5].isInstance == true)
-check("kind of a log quest by id", ns.QuestKind(2) == "raid" and ns.QuestKind(5) == "dungeon" and ns.QuestKind(4) == nil)
+check("a tag alone no longer marks an instance; QuestieDB does", byId[2].isInstance == nil
+  and byId[5].isInstance == true)
+check("kind of a log quest by id", ns.QuestKind(2) == "raid" and ns.QuestKind(5) == "dungeon"
+  and ns.QuestKind(4) == nil)
 
 -- 4. loader
 loaded, inLog = {}, {}
@@ -127,7 +134,8 @@ ns.RequestQuestTags(sync, function() sdone = sdone + 1 end)
 advance(0.1)
 check("synchronous answers", sdone == 1 and #requests == 150 and ns.TagProgress() == 150)
 env.C_QuestLog.RequestLoadQuestByID = function(id) requests[#requests + 1] = id end
-check("progress restarts after idle", ns.RequestQuestTags({ 3001 }) == false and select(2, ns.TagProgress()) == 1 and ns.TagProgress() == 0)
+check("progress restarts after idle", ns.RequestQuestTags({ 3001 }) == false and select(2, ns.TagProgress()) == 1
+  and ns.TagProgress() == 0)
 advance(11)
 
 -- 5. the event goes through Events.lua
@@ -135,27 +143,6 @@ requests = {}
 ns.RequestQuestTags({ 3100 })
 log.fire("QUEST_DATA_LOAD_RESULT", 3100, true)
 check("QUEST_DATA_LOAD_RESULT handled", ns.QuestTagsSettled({ 3100 }))
-
--- 6. waiting for the scan: attempts counted only without progress
-ns.scan.running, ns.scan.dirty = true, true
-local tries, gaveUp = 0, false
-local wait = {} for i = 1, 100 do wait[i] = 4000 + i end
-ns.RequestQuestTags(wait)
-local function retry(a) if ns.WaitScan(a, retry, function() gaveUp = true end) then tries = tries + 1 end end
-retry(nil)
-for i = 1, 60 do answer(4000 + i) advance(0.5) end
-check("30 s of progress: still waiting", not gaveUp)
-ns.scan.running, ns.scan.dirty, ns.scan.entries = false, false, {}
-advance(1)
-local ended = tries
-advance(60)
-check("scan over: wait ends", not gaveUp and tries == ended)
-ns.scan.running = true
-retry(nil)
-advance(60)
-check("no progress: given up", gaveUp)
-ns.scan.running = false
-timers = {}
 
 -- 7. the scan publishes once the tags are loaded; a change during it asks for another scan
 requests, loaded = {}, {}
@@ -191,26 +178,20 @@ answer(7001) answer(7002)
 check("published with the kinds", ns.scan.running == false and ns.scan.entries and #ns.scan.entries == 2)
 local en = {}
 for _, e in ipairs(ns.scan.entries or {}) do en[e.id] = e end
-check("entry kinds", en[7001] and en[7001].kind == "pvp" and en[7001].instance == "Bassin Arathi" and en[7002].kind == nil and en[7002].area == "Foret")
+check("entry kinds", en[7001] and en[7001].kind == "pvp" and en[7001].instance == "Bassin Arathi"
+  and en[7002].kind == nil and en[7002].area == "Foret")
 check("changed during the scan: to scan again", ns.scan.dirty == true)
 ns.StartScan() advance(0.1)
-check("second scan: tags known, immediate and clean", ns.scan.running == false and ns.scan.dirty == false and #requests == 2)
-
--- 8. automatic choice
-local types = { [1] = { "talk" }, [2] = { "delivery", "talk" }, [3] = { "slaying" }, [4] = { "delivery", "collect" } }
-Geo.QuestTypes = function(id) return types[id] or {} end
-check("no kind: never left out", not Geo.LeftOut(3, nil))
-for _, k in ipairs({ "dungeon", "raid", "pvp" }) do
-  check(k .. ": talk and delivery kept", not Geo.LeftOut(1, k) and not Geo.LeftOut(2, k))
-  check(k .. ": the rest left out", Geo.LeftOut(3, k) and Geo.LeftOut(4, k))
-end
+check("second scan: tags known, immediate and clean", ns.scan.running == false and ns.scan.dirty == false
+  and #requests == 2)
 
 -- 9. groups of the Available tab
 local function groups(entries, filter)
   ns.scan.entries = entries
   local g = Geo.AvailableGroups(filter, nil, true)
   local out = {}
-  for _, x in ipairs(g) do out[#out + 1] = x.name .. "=" .. x.kind .. "[" .. table.concat(x.kinds or {}, "+") .. "]:" .. #x.list end
+  for _, x in ipairs(g) do out[#out + 1] = x.name .. "=" .. x.kind .. "[" .. table.concat(x.kinds or {}, "+") .. "]:" ..
+    #x.list end
   return table.concat(out, " ")
 end
 env.GetZoneText = function() return "" end
@@ -224,9 +205,11 @@ local list = {
   { id = 7, name = "g", level = 1, area = "Sombrelances", kind = "pvp", tagged = true },
 }
 local all = groups(list, "all")
-check("all: " .. all, all == "Coeur=raid[raid]:1 La Mine=dungeon[dungeon]:1 Foret=zone[]:2 Bassin=pvp[pvp]:2 Sombrelances=pvp[pvp]:1")
+check("all: " .. all, all == "Coeur=raid[raid]:1 La Mine=dungeon[dungeon]:1 Foret=zone[]:2 Bassin=pvp[pvp]:2 " ..
+  "Sombrelances=pvp[pvp]:1")
 local d = groups(list, "dungeon")
-check("dungeon filter includes raids, not PvP: " .. d, d == "Bassin=dungeon[dungeon]:1 Coeur=raid[raid]:1 La Mine=dungeon[dungeon]:1")
+check("dungeon filter includes raids, not PvP: " .. d,
+  d == "Bassin=dungeon[dungeon]:1 Coeur=raid[raid]:1 La Mine=dungeon[dungeon]:1")
 local p = groups(list, "pvp")
 check("PvP filter: " .. p, p == "Bassin=pvp[pvp]:1 Foret=pvp[pvp]:1 Sombrelances=pvp[pvp]:1")
 local mixed = groups({
@@ -236,11 +219,14 @@ local mixed = groups({
   { id = 4, name = "d", level = 1, area = "Plaine", kind = "pvp", tagged = true },
   { id = 5, name = "e", level = 1, area = "Plaine", kind = "dungeon", tagged = true },
 }, "all")
-check("mixed groups name every kind, the first one places them: " .. mixed, mixed == "Lieu=raid[raid+pvp]:3 Plaine=pvp[pvp+dungeon]:2")
+check("mixed groups name every kind, the first one places them: " .. mixed,
+  mixed == "Lieu=raid[raid+pvp]:3 Plaine=pvp[pvp+dungeon]:2")
 
 -- 10. labels
-check("category of a kind", select(1, ns.QuestCategory("raid", "X", 1, 30)) == "raid" and select(2, ns.QuestCategory("pvp", nil, 1, 30)) == "JcJ")
-check("titles", ns.KindTitle({ "dungeon" }, "X") == "Donjon : X" and ns.KindTitle({ "raid", "pvp" }, "X") == "Raid, JcJ : X")
+check("category of a kind", select(1, ns.QuestCategory("raid", "X", 1, 30)) == "raid" and select(2,
+  ns.QuestCategory("pvp", nil, 1, 30)) == "JcJ")
+check("titles", ns.KindTitle({ "dungeon" }, "X") == "Donjon : X" and ns.KindTitle({ "raid", "pvp" },
+  "X") == "Raid, JcJ : X")
 check("notes", K.KIND_NOTE.dungeon == "donjon : " and K.KIND_NOTE.raid == "raid : " and K.KIND_NOTE.pvp == "JcJ : ")
 Geo.IsFollowUp = function() return false end
 Geo.IsEliteQuest = function() return false end
@@ -277,20 +263,14 @@ local function visitTitle(...)
   return v[1] and v[1].task.title
 end
 check("visit PvP: " .. tostring(visitTitle(1)), visitTitle(1) == "JcJ : Lieu")
-check("visit: every kind, in order: " .. tostring(visitTitle(1, 2, 3)), visitTitle(1, 3, 2) == "Raid, JcJ, Donjon : Lieu")
+check("visit: every kind, in order: " .. tostring(visitTitle(1, 2, 3)), visitTitle(1, 3,
+  2) == "Raid, JcJ, Donjon : Lieu")
 check("visit dungeon", visitTitle(3, 4) == "Donjon : Lieu" and visitTitle(4) == "Donjon : Lieu")
 check("visit PvP and tagged dungeon: both", visitTitle(3, 1) == "JcJ, Donjon : Lieu")
 check("visit: a dungeon only deduced from the instance is not added to a tagged kind", visitTitle(5, 1) == "JcJ : Lieu")
 check("visit: deduced dungeon alone", visitTitle(5) == "Donjon : Lieu")
 
--- 12. follow-ups: gathered, then awaited inside a computation
-Geo.pre = { [10] = { 11, 12 }, [11] = { 13 }, [13] = { 10 }, [20] = { 21 } }
-local lvl = { [12] = 60 }
-QDB.Quest = { Get = function(id, key) if key == "requiredLevel" then return lvl[id] end end }
-env.C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == 21 end
-local f = Geo.FollowUpIds({ { id = 10 }, { id = 20 }, {} }, { plevel = 30, lookahead = 5 })
-table.sort(f)
-check("follow-ups: " .. table.concat(f, ","), table.concat(f, ",") == "10,11,13")
+-- 12. tags awaited inside a computation
 requests, timers = {}, {}
 local resumed = false
 local co = coroutine.create(function() Geo.AwaitTags({ 8001, 8002 }) resumed = true end)

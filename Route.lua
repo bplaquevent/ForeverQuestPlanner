@@ -1,9 +1,10 @@
 -- Forever Quest Planner: Roadbook: transport stops, hearthstone and class teleports, planning with the solver (PlanXP).
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local AreaName, Dist, Geo, K, L, Print = ns.AreaName, ns.Dist, ns.Geo, ns.K, ns.L, ns.Print
-local Settings, LearnedData, LearnedChar, Solver, TaxiCount, WorldPos = ns.Settings, ns.LearnedData, ns.LearnedChar, ns.Solver, ns.TaxiCount, ns.WorldPos
+local Settings, LearnedData, LearnedChar, Solver = ns.Settings, ns.LearnedData, ns.LearnedChar, ns.Solver
+local TaxiCount, WorldPos = ns.TaxiCount, ns.WorldPos
 local State = ns.State
 
 ---------------------------------------------------------------------------
@@ -201,9 +202,8 @@ function Geo.GuessBind(name)
       if z == "sub" then sub = true end
     end
   end
-  if p then
-    -- starting area
-  elseif #list == 1 then
+  -- (a starting area, found above, needs nothing more)
+  if not p and #list == 1 then
     p = list[1]
     if sub then
       local q = {}
@@ -211,14 +211,14 @@ function Geo.GuessBind(name)
       q.approx = true
       p = q
     end
-  elseif #list > 1 then
+  elseif not p and #list > 1 then
     local c, x, y, n = list[1].c, 0, 0, 0
     for _, q in ipairs(list) do
       if q.c == c then x, y, n = x + q.x, y + q.y, n + 1 end
     end
     p = Geo.MapPoint({ c = c, x = x / n, y = y / n })
     p.approx = true
-  else
+  elseif not p then
     for zid in pairs(zones) do
       local w = WorldPos(zid, 50, 50)
       if w then
@@ -370,7 +370,9 @@ function Geo.RecallChanged(saved, now)
   for k, v in pairs(a) do
     local w = b[k]
     if not w then return true, k .. " no longer available" end
-    if w.charges ~= v.charges then return true, k .. " charges " .. tostring(v.charges) .. " -> " .. tostring(w.charges) end
+    if w.charges ~= v.charges then
+      return true, k .. " charges " .. tostring(v.charges) .. " -> " .. tostring(w.charges)
+    end
     local sv, nv = v.ready or 0, w.ready or 0
     -- Usable now (0) against on cooldown: a change; both on cooldown: the end time moved.
     if (sv == 0) ~= (nv == 0) or (sv ~= 0 and math.abs(nv - sv) > K.RECALL_TOLERANCE) then
@@ -398,18 +400,14 @@ function Geo.RecallStep(src, destP, gain)
     task = { title = title, xp = 0, hearth = true, spell = src.spell } }
 end
 
--- "Adapt" options: { kind = "time", value = seconds } (most XP in that time) or
--- { kind = "level", value = level } (fastest route to that level).
--- A far level is reached in stages: one computation plans at most this much, then "Adapt"
--- at the end of the Roadbook plans the next stage (with the real XP and flight paths).
-K.LEVEL_PLAN_MAX_TIME = 40 * 3600 -- level goal: longest Roadbook computed
-K.PLAN_TIME = 30                  -- seconds of computation for a Roadbook, at most (solver budget, shown in the waiting messages)
+-- seconds of computation for a Roadbook, at most (solver budget, shown in the waiting messages)
+K.PLAN_TIME = 30
 
 -- Runs the solver (Solver.lua) on a problem (Geo.Problem), inside the computation coroutine.
-function Geo.Solve(P, goal)
+function Geo.Solve(P)
   Solver.yield = Geo.Yield
   Solver.clock = debugprofilestop and function() return debugprofilestop() / 1000 end or nil
-  return Solver.Optimize(P, goal, { maxTime = K.PLAN_TIME, maxRouteTime = K.LEVEL_PLAN_MAX_TIME })
+  return Solver.Optimize(P, "custom", { maxTime = K.PLAN_TIME })
 end
 
 -- Game route from a solver route `sroute` and its evaluation `res`: the game steps of the quests (src),
@@ -508,20 +506,16 @@ function Geo.KeepDone(fz, isDone, rest, restInfo, info)
 end
 
 -- Roadbook computation in the background (spread over several frames).
--- goal: "Adapt" option ({ kind, value }) or "custom" (the list as it is).
 -- cb(route, err, info) when done; a newer request replaces the running one, and its result goes to
 -- the callbacks of both. opts: a Roadbook adapted (Geo.PlanCustom).
-function Geo.RequestPlan(goal, cb, opts)
+function Geo.RequestPlan(cb, opts)
   if cb then
     State.planCbs = State.planCbs or {}
     local dup = false
     for _, f in ipairs(State.planCbs) do if f == cb then dup = true break end end
     if not dup then table.insert(State.planCbs, cb) end
   end
-  local co = coroutine.create(function()
-    if goal == "custom" then return Geo.PlanCustom(opts) end
-    return Geo.PlanGenerate(goal, opts)
-  end)
+  local co = coroutine.create(function() return Geo.PlanCustom(opts) end)
   local function finish(route, err, info)
     State.lastPlanError = not route and err or nil
     local cbs = State.planCbs or {}

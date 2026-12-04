@@ -40,5 +40,6 @@ local s3 = step("take", "q", 200, { search = true, task = { id = 7, title = "q" 
 freeze({ { kind = "start", p = pos }, s1, s2, s3, step("fm", "after", 4) }, { 30, 30, 30, 30, 31 })
 ns.MarkScanDirty = function() end
 CP.GiverFound(7)
-check("quest giver found: the places left out take their level with them", #Geo.Frozen().route == 3 and levels() == "30,30,31")
+check("quest giver found: the places left out take their level with them", #Geo.Frozen().route == 3
+  and levels() == "30,30,31")
 finish()

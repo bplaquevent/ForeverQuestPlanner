@@ -21,6 +21,6 @@ check("their names", names["Alchimie"] and names["Cuisine"])
 check("nothing for a profession not learned", skills[186] == nil)
 check("read", known == true)
 lines = 0
-skills, names, known = ns.PlayerSkills(true)
+known = select(3, ns.PlayerSkills(true))
 check("skill list not loaded yet: not read", known == false)
 finish()

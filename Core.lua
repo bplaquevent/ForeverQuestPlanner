@@ -4,7 +4,7 @@
 -- zeppelins, zone and dungeon levels): both are read directly.
 -- This file: what the others share (messages and errors, texts, formats, constants, shared state).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 -- Localization (Locales/*.lua): English by default.
 local L = ns.L
 local PREFIX = "|cff33ccffForeverQuestPlanner|r: "
@@ -108,7 +108,8 @@ K.MODE_NAME = { flight = L["flight"], zeppelin = L["zeppelin"], boat = L["boat"]
 K.KIND_ORDER = { "raid", "pvp", "dungeon" }
 K.KIND_LABEL = { dungeon = L["Dungeon"], raid = L["Raid"], pvp = L["PvP"] }
 K.KIND_NOTE = { dungeon = L["dungeon: "], raid = L["raid: "], pvp = L["PvP: "] }
-K.MAX_LEVEL_GAP = 2 -- difficulty: quest level at most this many levels above (or below) yours (+1 for quests already in the log)
+-- difficulty: quest level at most this many levels above (or below) yours (+1 for quests already in the log)
+K.MAX_LEVEL_GAP = 2
 K.MAX_ELITE_GAP = -2 -- same for elite quests, usually too hard alone at your level
 -- Technical search bound: quests whose required level is up to this many levels above yours are
 -- examined, but a quest only enters the Roadbook from the step where the expected level reaches its

@@ -1,7 +1,7 @@
 -- Forever Quest Planner: QuestieDB (required, with OpenMap) and the fixed data of the quests: what
 -- they require, their follow-ups, their givers; the character facing them (race, class, professions).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local Guard, HasBit, IsCompleted, L = ns.Guard, ns.HasBit, ns.IsCompleted, ns.L
 
 local QDB = {}
@@ -28,7 +28,8 @@ local function InitQuestieDB()
   if not (okX and type(xpMod) == "table" and type(xpMod.db) == "table") then
     return L["QuestieDB found but incompatible: "] .. "QuestXP"
   end
-  if not (okZ and type(zoneMod) == "table" and type(zoneMod.private) == "table" and type(zoneMod.private.dungeons) == "table") then
+  if not (okZ and type(zoneMod) == "table" and type(zoneMod.private) == "table" and type(zoneMod.private.dungeons)
+    == "table") then
     return L["QuestieDB found but incompatible: "] .. "ZoneDB"
   end
   QDB.xp = xpMod.db
@@ -239,12 +240,12 @@ local function SpawnPlace(entity, id)
   local spawns = QGet(entity, id, "spawns")
   local zone, x, y
   if type(spawns) == "table" then
-    for zoneId, pts in pairs(spawns) do
+    local zoneId, pts = next(spawns) -- one place is enough: the first zone
+    if zoneId then
       zone = AreaName(zoneId)
       if type(pts) == "table" and pts[1] and pts[1][1] and pts[1][1] >= 0 then
         x, y = pts[1][1], pts[1][2]
       end
-      break
     end
   end
   return name, zone, x, y
@@ -283,7 +284,8 @@ local function GiverText(givers)
       local src, zone = ItemSource(givers[3][1])
       local also = (type(givers[1]) == "table" and givers[1][1]) or (type(givers[2]) == "table" and givers[2][1])
       -- The zone of the quest follows the drop only when an NPC was listed too (it was that NPC's zone).
-      return L["object: "] .. name .. (src and (" (" .. src .. (zone and (" - " .. zone) or "") .. ")") or ""), also and zone or nil
+      return L["object: "] .. name .. (src and (" (" .. src .. (zone and (" - " .. zone) or "") .. ")") or ""),
+        also and zone or nil
     end
   end
   if type(givers[1]) == "table" and givers[1][1] then

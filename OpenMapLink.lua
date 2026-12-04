@@ -5,7 +5,7 @@
 -- their shape is reported at login instead of failing later.
 -- The data are given with named fields, read once; OpenMap's functions are called, never replaced.
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local L = ns.L
 
 local OM = {}
@@ -19,21 +19,34 @@ function OM.Init()
   local fl, pl, lv = om.MapFlights, om.MapPlaces, om.MapLevels
   local okM, wm = pcall(function() return om:GetModule("worldmap") end)
   local function bad(what) return L["OpenMap version not supported (data changed: "] .. what .. ")." end
-  if not (type(fl) == "table" and type(fl.nodes) == "table" and type(fl.paths) == "table") then return bad("MapFlights") end
+  if not (type(fl) == "table" and type(fl.nodes) == "table" and type(fl.paths) == "table") then
+    return bad("MapFlights")
+  end
   local _, n = next(fl.nodes)
-  if not (type(n) == "table" and type(n[2]) == "number" and type(n[3]) == "number" and type(n[5]) == "number") then return bad("MapFlights.nodes") end
+  if not (type(n) == "table" and type(n[2]) == "number" and type(n[3]) == "number" and type(n[5]) == "number") then
+    return bad("MapFlights.nodes")
+  end
   local e = fl.paths[1]
-  if not (type(e) == "table" and type(e[1]) == "number" and type(e[2]) == "number" and type(e[3]) == "number") then return bad("MapFlights.paths") end
-  if not (type(pl) == "table" and type(pl.transports) == "table" and type(pl.instances) == "table") then return bad("MapPlaces") end
+  if not (type(e) == "table" and type(e[1]) == "number" and type(e[2]) == "number" and type(e[3]) == "number") then
+    return bad("MapFlights.paths")
+  end
+  if not (type(pl) == "table" and type(pl.transports) == "table" and type(pl.instances) == "table") then
+    return bad("MapPlaces")
+  end
   local t = pl.transports[1]
-  if not (type(t) == "table" and type(t[1]) == "string" and type(t[2]) == "string" and type(t[4]) == "number") then return bad("MapPlaces.transports") end
+  if not (type(t) == "table" and type(t[1]) == "string" and type(t[2]) == "string" and type(t[4]) == "number") then
+    return bad("MapPlaces.transports")
+  end
   local i = pl.instances[1]
-  if not (type(i) == "table" and type(i[4]) == "table" and type(i[4][1]) == "table") then return bad("MapPlaces.instances") end
+  if not (type(i) == "table" and type(i[4]) == "table" and type(i[4][1]) == "table") then
+    return bad("MapPlaces.instances")
+  end
   if type(lv) ~= "table" then return bad("MapLevels") end
   if not (okM and type(wm) == "table" and type(wm.LevelColor) == "function") then return bad("worldmap") end
   -- Map pins and drawing (RoadbookMap.lua): its waypoint and the switch hiding the player's pins
   -- (worldmap module), its stitched map's pin sets and lines (MapStitch), its public API (OpenMapAPI).
-  for _, name in ipairs({ "TrackPoint", "ClearPin", "WaypointPoint", "RefreshWaypoint", "PinsHidden", "SetPinsHidden" }) do
+  for _, name in ipairs({ "TrackPoint", "ClearPin", "WaypointPoint", "RefreshWaypoint", "PinsHidden",
+    "SetPinsHidden" }) do
     if type(wm[name]) ~= "function" then return bad("worldmap." .. name) end
   end
   local S, api = om.MapStitch, rawget(_G, "OpenMapAPI")
@@ -160,7 +173,8 @@ function OM.ClearPinSet(set) return raw.stitch.ClearPinSet(set) end
 -- A pin (a button): it keeps data in pin.data.
 function OM.AddPin(set, u, v, look, data) return raw.stitch.AddPin(set, u, v, look, data) end
 function OM.OnPinClick(pin, fn) pin.OnClick = fn end -- fn(pin)
-function OM.AddLine(set, u1, v1, u2, v2, thickness, ...) return raw.stitch.AddLine(set, u1, v1, u2, v2, thickness, ...) end
+function OM.AddLine(set, u1, v1, u2, v2, thickness, ...) return raw.stitch.AddLine(set, u1, v1, u2, v2, thickness,
+  ...) end
 function OM.AddPath(set, points, thickness, ...) return raw.stitch.AddPath(set, points, thickness, ...) end
 
 -- Shared with the next files.

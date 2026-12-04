@@ -8,9 +8,11 @@
 -- The panel lives on its own, independent of the map: moved with Shift-drag, resized by its bottom
 -- edge, shown or hidden by the Objective button and the Steps button.
 
-local ADDON_NAME, ns = ...
-local AreaName, CP, Color, FormatNumber, FormatTime, Geo, K = ns.AreaName, ns.CP, ns.Color, ns.FormatNumber, ns.FormatTime, ns.Geo, ns.K
-local L, Plural, RouteText, Settings, UpdateScrollBar, State = ns.L, ns.Plural, ns.RouteText, ns.Settings, ns.UpdateScrollBar, ns.State
+local _, ns = ...
+local AreaName, CP, Color, FormatNumber, FormatTime = ns.AreaName, ns.CP, ns.Color, ns.FormatNumber, ns.FormatTime
+local Geo, K = ns.Geo, ns.K
+local L, Plural, RouteText, Settings, UpdateScrollBar = ns.L, ns.Plural, ns.RouteText, ns.Settings, ns.UpdateScrollBar
+local State = ns.State
 local IsInLog, OpenQuestDetails = ns.IsInLog, ns.OpenQuestDetails
 local Guard = ns.Guard
 
@@ -88,20 +90,18 @@ function Geo.StepDetailLines(st)
   if figures ~= "" then lines[#lines + 1] = (figures:gsub("^" .. K.DESC_LINE:gsub("%p", "%%%0"), "")) end
   local task = st.task or {}
   local function add(hex, t) lines[#lines + 1] = Color(hex, t) end
-  if st.kind == "fm" and st.fmHub then add(D.good, st.laterFM and L["for later trips"] or L["used afterwards by the route"]) end
+  if st.kind == "fm" and st.fmHub then
+    add(D.good, st.laterFM and L["for later trips"] or L["used afterwards by the route"])
+  end
   if st.escort then add(D.warn, "~" .. FormatTime(st.work or 0) .. L[", do not interrupt"]) end
   if st.kind == "take" then
     if task.levelWarn and task.reqLevel then
       add(D.warn, string.format(L["level %d required: not reached by this route"], task.reqLevel))
     end
-    if task.dep then add(D.chain, string.format(L["follow-up of \"%s\""], task.dep.title or "?")) end
   end
   if st.kind == "obj" and st.spot then
     add(st.spots and st.spots > 1 and D.warn or D.meta, string.format(L["spot of %d monsters"], st.spot.n) ..
       (st.spots and st.spots > 1 and L[", the most efficient (travel + density)"] or ""))
-  end
-  if st.kind == "turnin" then
-    if task.quick then add(D.good, L["ready to turn in"]) end
   end
   if task.id and task.stops and st == task.stops[1] then
     if task.warn then add(D.bad, task.warn) end
@@ -169,7 +169,8 @@ function Geo.MapPanelHeader(route, info, doneCount)
       if src.charges then
         runes = src.charges
       elseif (src.cd or 0) > 0 then
-        travel[#travel + 1] = value(src.name .. " (" .. (src.ready > 0 and FormatTime(src.ready) or L["ready to cast"]) .. ")")
+        travel[#travel + 1] = value(src.name .. " (" .. (src.ready > 0 and FormatTime(src.ready) or L["ready to cast"])
+          .. ")")
       else
         travel[#travel + 1] = value(src.name)
       end
@@ -236,15 +237,19 @@ local function StepActions(st)
   if CP.StepDone(st) then return acts end
   if st.search and qid then
     acts[#acts + 1] = { L["Not here"], function() CP.SkipStep(st) end,
-      L["The quest giver is not at this place: the step is marked done and the Objective button moves to the next place to check."] }
+      L["The quest giver is not at this place: the step is marked done and the Objective button moves to " ..
+        "the next place to check."] }
   end
   if qid then
     acts[#acts + 1] = { L["Remove the quest"], function() CP.ConfirmSkipQuest(st) end,
-      L["Removes the quest from the list (with the prerequisites added only for it); the steps to come of the Roadbook are computed again."] }
+      L["Removes the quest from the list (with the prerequisites added only for it); the steps to come of " ..
+        "the Roadbook are computed again."] }
   elseif (st.kind == "hearth" or st.kind == "travel") and st == CP.CurrentFocus() then
     acts[#acts + 1] = { L["Skip"], function() CP.SkipStep(st) end, st.kind == "travel"
-      and L["Marks this step as done; the steps to come are planned again without this transport for the way to the next step."]
-      or L["Marks this step as done (already there, other way of travel…); the Objective button moves to the next step."] }
+      and L["Marks this step as done; the steps to come are planned again without this transport for the way " ..
+        "to the next step."]
+      or L["Marks this step as done (already there, other way of travel…); the Objective button moves to " ..
+        "the next step."] }
   end
   return acts
 end
@@ -377,7 +382,8 @@ local function Create()
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return b
   end
-  local emptyB = IconButton(16, "Interface\\Buttons\\UI-GroupLoot-Pass-Up", "Interface\\Buttons\\UI-GroupLoot-Pass-Down",
+  local emptyB = IconButton(16, "Interface\\Buttons\\UI-GroupLoot-Pass-Up",
+    "Interface\\Buttons\\UI-GroupLoot-Pass-Down",
     "Interface\\Buttons\\UI-GroupLoot-Pass-Highlight")
   emptyB:SetPoint("TOPRIGHT", -8, -7)
   emptyB:SetScript("OnClick", function() CP.Empty() end)
@@ -393,7 +399,8 @@ local function Create()
     if CP.Replan(L["Recompute requested. "], nil, true) then Geo.MapPanelSync() end
   end)
   recalc:SetScript("OnEnter", function(self)
-    Tip(self, L["Recompute"], L["Plans the steps to come again from where you are: the steps done and the tracking are kept."])
+    Tip(self, L["Recompute"],
+      L["Plans the steps to come again from where you are: the steps done and the tracking are kept."])
   end)
   panel.recalc = recalc
   local track = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
@@ -421,7 +428,11 @@ local function Create()
     Geo.MapPanelSync()
   end)
   track:SetScript("OnEnter", function(self)
-    Tip(self, L["Tracking"], L["On, as soon as the Roadbook exists: the Objective button, the map pin and the watched quest follow it. Off: paused until turned on again, even after a change of the list; the Roadbook is only computed again by the Recompute icon or a change of its list (greyed steps). Turning it on computes the steps to come again."])
+    Tip(self, L["Tracking"],
+      L["On, as soon as the Roadbook exists: the Objective button, the map pin and the watched quest " ..
+      "follow it. Off: paused until turned on again, even after a change of the list; the Roadbook is " ..
+      "only computed again by the Recompute icon or a change of its list (greyed steps). Turning it on " ..
+      "computes the steps to come again."])
   end)
   track:SetScript("OnLeave", function() GameTooltip:Hide() end)
   panel.track = track
@@ -440,7 +451,8 @@ local function Create()
     UpdateScrollBar(panel.scroll)
   end)
   info:SetScript("OnEnter", function(self)
-    Tip(self, L["Info"], L["Shows or hides the information at the top of the panel (quests, steps, XP, travel, warnings)."])
+    Tip(self, L["Info"],
+      L["Shows or hides the information at the top of the panel (quests, steps, XP, travel, warnings)."])
   end)
   info:SetScript("OnLeave", function() GameTooltip:Hide() end)
   panel.info = info
@@ -605,7 +617,8 @@ function Geo.MapPanelSync()
       local isCur = st == cur
       if isCur then target = total end
       r.current:SetShown(isCur)
-      if following then r.num:SetTextColor(isCur and 0.4 or 1, 1, isCur and 0.4 or 1) else r.num:SetTextColor(0.5, 0.5, 0.5) end
+      if following then r.num:SetTextColor(isCur and 0.4 or 1, 1, isCur and 0.4 or 1) else r.num:SetTextColor(0.5, 0.5,
+        0.5) end
       r.time:SetText(FormatTime(math.max(0, (st.at or 0) - (route[i - 1].at or 0)))) -- the step alone
       r:Show()
     end

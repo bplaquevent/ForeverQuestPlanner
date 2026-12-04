@@ -1,8 +1,9 @@
 -- Forever Quest Planner: settings window (Roadbook parameters).
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
-local CP, Color, Geo, K, L, Refresh, Settings, MarkScanDirty, State = ns.CP, ns.Color, ns.Geo, ns.K, ns.L, ns.Refresh, ns.Settings, ns.MarkScanDirty, ns.State
+local _, ns = ...
+local CP, Color, Geo, K, L, Refresh, Settings = ns.CP, ns.Color, ns.Geo, ns.K, ns.L, ns.Refresh, ns.Settings
+local MarkScanDirty, State = ns.MarkScanDirty, ns.State
 
 ---------------------------------------------------------------------------
 -- Settings: Roadbook difficulty and estimate parameters
@@ -10,13 +11,15 @@ local CP, Color, Geo, K, L, Refresh, Settings, MarkScanDirty, State = ns.CP, ns.
 K.PARAMS = {
   { section = L["Difficulty"] },
   { key = "MAX_LEVEL_GAP", label = L["Max quest level"], unit = L[" lvl"], min = -5, max = 5, step = 1, signed = true },
-  { key = "MAX_ELITE_GAP", label = L["Max elite quest level"], unit = L[" lvl"], min = -5, max = 5, step = 1, signed = true },
+  { key = "MAX_ELITE_GAP", label = L["Max elite quest level"], unit = L[" lvl"], min = -5, max = 5, step = 1,
+    signed = true },
   { section = L["Time estimates"] },
   { key = "MOB_TIME", label = L["Time per monster"], unit = L[" s"], min = 10, max = 90, step = 5 },
   { key = "ELITE_MOB_TIME", label = L["Time per elite monster"], unit = L[" s"], min = 20, max = 240, step = 5 },
   { key = "KILLS_NO_RATE", label = L["Monsters per item (unknown drop rate)"], unit = "", min = 1, max = 20, step = 1 },
   { key = "SKILL_TIME", label = L["Time per skill point"], unit = L[" s"], min = 5, max = 120, step = 5 },
-  { key = "DUNGEON_TIME", label = L["Time in a dungeon (Roadbook list)"], unit = L[" min"], min = 15, max = 180, step = 5 },
+  { key = "DUNGEON_TIME", label = L["Time in a dungeon (Roadbook list)"], unit = L[" min"], min = 15, max = 180,
+    step = 5 },
 }
 for _, d in ipairs(K.PARAMS) do
   if d.key then d.default = K[d.key] end
@@ -213,7 +216,8 @@ function Geo.CreateSettingsPanel(f)
   note:SetPoint("LEFT", reset, "RIGHT", 12, 0)
   note:SetWidth(580)
   note:SetJustifyH("LEFT")
-  note:SetText(L["Settings are saved. They apply to the next Roadbook computation; \"Defaults\" resets the difficulty and the estimates."])
+  note:SetText(L["Settings are saved. They apply to the next Roadbook computation; \"Defaults\" resets the " ..
+    "difficulty and the estimates."])
   function panel.Update()
     panel.updating = true
     for _, fn in ipairs(panel.updaters) do fn() end

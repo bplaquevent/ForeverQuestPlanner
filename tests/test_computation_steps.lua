@@ -45,7 +45,7 @@ check("quest read with pauses: planned", ok and cp and #cp.tasks == 1 and #cp.un
 check("its pauses reach the game", pauses >= 2)
 
 broken = true
-local _, ok2, nothing, why, unplanned = compute(plan)
+local _, ok2, nothing, _, unplanned = compute(plan)
 check("a quest in error: unplanned, with the error", ok2 and nothing == nil and unplanned and unplanned[1]
   and unplanned[1].reason:find("quest data broke", 1, true) ~= nil)
 check("and told in the chat", table.concat(log.chat, "\n"):find("quest data broke", 1, true) ~= nil)
@@ -58,7 +58,8 @@ local nested, okN, a, b = compute(function()
   end))
 end)
 local _, r1, r2, r3 = compute(function()
-  return Geo.GuardInSteps(function() local _, v = Geo.GuardInSteps(function() Geo.Yield() return 7 end) Geo.Yield() return v end)
+  return Geo.GuardInSteps(function() local _,
+    v = Geo.GuardInSteps(function() Geo.Yield() return 7 end) Geo.Yield() return v end)
 end)
 check("nested: pauses passed on", nested == 1 and okN and a == true and b == 4)
 check("nested: results of both", r1 == true and r2 == true and r3 == 7)

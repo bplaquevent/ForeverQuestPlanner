@@ -2,9 +2,11 @@
 -- reported as they are.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
-local Geo, AllIds, BuildScanContext, CheckAvailable, EntityPoints = ns.Geo, ns.AllIds, ns.BuildScanContext, ns.CheckAvailable, ns.EntityPoints
-local IsCompleted, IsInLog, PlayerBits, Print, QDB, QGet = ns.IsCompleted, ns.IsInLog, ns.PlayerBits, ns.Print, ns.QDB, ns.QGet
+local _, ns = ...
+local Geo, AllIds, BuildScanContext, CheckAvailable = ns.Geo, ns.AllIds, ns.BuildScanContext, ns.CheckAvailable
+local EntityPoints = ns.EntityPoints
+local IsCompleted, IsInLog, PlayerBits, Print, QDB = ns.IsCompleted, ns.IsInLog, ns.PlayerBits, ns.Print, ns.QDB
+local QGet = ns.QGet
 local QuestDoubts = ns.QuestDoubts
 
 -- /fqp quest <id or part of a name>: what QuestieDB says about the quests that match, and why each is
@@ -46,8 +48,12 @@ local function QuestDiag(text)
       if found > 25 then Print("... more matches, refine the search") break end
       local function g(key) return QGet(QDB.Quest, q, key) end
       local okc, entry = pcall(CheckAvailable, q, ctx)
-      Print(string.format("#%d %s lvl %s req %s races[%s] classes %s sort %s rep %s | pre %s/%s excl %s next %s parent %s | done %s log %s | %s",
-        q, name, tostring(g("questLevel")), tostring(g("requiredLevel")), bits(g("requiredRaces")), tostring(g("requiredClasses")),
+      Print(
+        string.format(
+        "#%d %s lvl %s req %s races[%s] classes %s sort %s rep %s | pre %s/%s excl %s next %s parent %s | " ..
+        "done %s log %s | %s",
+        q, name, tostring(g("questLevel")), tostring(g("requiredLevel")), bits(g("requiredRaces")),
+          tostring(g("requiredClasses")),
         tostring(g("zoneOrSort")), list(g("requiredMinRep")), list(g("preQuestSingle")), list(g("preQuestGroup")),
         list(g("exclusiveTo")), tostring(g("nextQuestInChain")), tostring(g("parentQuest")),
         tostring(IsCompleted(q)), tostring(IsInLog(q)), (okc and entry) and "AVAILABLE" or "hidden"))
@@ -76,7 +82,8 @@ function Geo.NpcInfo()
     local parts = {}
     for _, qid in ipairs(type(list) == "table" and list or {}) do
       if #parts >= 12 then parts[#parts + 1] = "…" break end
-      parts[#parts + 1] = qid .. ":classes=" .. tostring(QGet(QDB.Quest, qid, "requiredClasses")) .. ",sort=" .. tostring(QGet(QDB.Quest, qid, "zoneOrSort"))
+      parts[#parts + 1] = qid .. ":classes=" .. tostring(QGet(QDB.Quest, qid, "requiredClasses")) .. ",sort=" ..
+        tostring(QGet(QDB.Quest, qid, "zoneOrSort"))
         .. ",'" .. tostring(QGet(QDB.Quest, qid, "name")) .. "'"
     end
     out[#out + 1] = field .. " (" .. (type(list) == "table" and #list or 0) .. "): " .. table.concat(parts, " ")

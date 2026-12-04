@@ -3,6 +3,7 @@ local H = dofile("tests/harness.lua")
 local check, finish = H.checker()
 local pos
 local env, ns, log = H.session(nil, { ["Geo.lua"] = function(ns) ns.PlayerPos = function() return pos end end })
+log.fire("ADDON_LOADED", "ForeverQuestPlanner") -- the saved variables loaded
 local Geo, CP = ns.Geo, ns.CP
 local done, tookOff, recorded, restamped, rechecked, followed, stepDone
 CP.AutoUpdate = function(reason) done[#done + 1] = reason end
@@ -24,7 +25,8 @@ local bind = { kind = "bind", p = inn, task = {} }
 follow(bind)
 pos = { c = 0, x = 3, y = 4 }
 log.fire("HEARTHSTONE_BOUND")
-check("bound at the planned inn: its place kept, step done", recorded == inn and #done == 1 and restamped == 1 and rechecked == 0)
+check("bound at the planned inn: its place kept, step done", recorded == inn and #done == 1 and restamped == 1
+  and rechecked == 0)
 
 follow(bind)
 pos = { c = 0, x = 2000, y = 0 }

@@ -101,7 +101,8 @@ do
   local _, _, two = teleports(nil)
   check("no shared reagent: one charge each", count(two, "hearth") == 2)
   local P, core = teleports(17031)
-  local res = S.Evaluate(P, { core[1], step("hearth", 10000, { via = 1 }), core[2], step("hearth", 30000, { via = 2 }), core[3] })
+  local res = S.Evaluate(P, { core[1], step("hearth", 10000, { via = 1 }), core[2], step("hearth", 30000, { via = 2 }),
+    core[3] })
   check("second use of the rune: a rule broken", #res.violations == 1 and res.violations[1].what == "no charge left")
 end
 
@@ -109,7 +110,8 @@ end
 do
   local function quest(n, x)
     return { n = n, id = n, kind = "take", xp = 1000,
-      stops = { step("take", x, { id = n, title = "take" .. n }), step("turnin", x + 10, { id = n, title = "turnin" .. n, xp = 1000 }) } }
+      stops = { step("take", x, { id = n, title = "take" .. n }), step("turnin", x + 10, { id = n, title = "turnin" ..
+        n, xp = 1000 }) } }
   end
   local function two(blockers1, blockers2)
     local P = problem({ tasks = { quest(1, 100), quest(2, 200) } })
@@ -151,7 +153,8 @@ end
 do
   local _, ns = H.session(nil, { ["Route.lua"] = function(ns)
     local Geo = ns.Geo
-    Geo.RecallSources = function() return { { key = 1, p = pt(5), cast = 10, cd = 0, ready = 0, charges = 2, reagent = 17031 } } end
+    Geo.RecallSources = function() return { { key = 1, p = pt(5), cast = 10, cd = 0, ready = 0, charges = 2,
+      reagent = 17031 } } end
     Geo.Innkeepers, Geo.FlightMasters = function() return {} end, function() return {} end
     Geo.CurrentBind = function() return nil end
     Geo.CopyPoint = function(p) return p end
@@ -178,7 +181,8 @@ end
 do
   local P = problem()
   P.custom = list({ step("take", 100, { ti = 1, title = "a" }), step("turnin", 200, { ti = 1, title = "a2" }),
-    step("take", 150, { ti = 2, title = "b" }), step("dungeon", 300, { title = "d" }), step("take", 50, { ti = 3, title = "c" }) },
+    step("take", 150, { ti = 2, title = "b" }), step("dungeon", 300, { title = "d" }), step("take", 50,
+      { ti = 3, title = "c" }) },
     { [2] = { 1 }, [3] = { 2 }, [4] = { 3 } })
   local core = S.BuildCustom(P, { start() })
   local rest = S.WithoutQuests(P, core, { [1] = true })
@@ -218,7 +222,8 @@ do
   P.custom = list({ step("service", 1000) }, {}, 1)
   S.PrepareTasks(P)
   local core = S.InsertTask(P, { start(), P.custom.steps[1] }, P.tasks[1])
-  check("quest next to the player inserted after the service", core and core[2].kind == "service" and S.ValidCustom(P, core))
+  check("quest next to the player inserted after the service", core and core[2].kind == "service" and S.ValidCustom(P,
+    core))
 end
 
 -- 9. no monster XP at the maximum level
@@ -231,7 +236,8 @@ end
 
 -- 10. no figure from the formula: the game's XP counts
 do
-  local P = problem({ quests = { [1] = { qLevel = 38, baseXP = 0, xpNow = 2000 }, [2] = { qLevel = 0, baseXP = 500 } } })
+  local P = problem({ quests = { [1] = { qLevel = 38, baseXP = 0, xpNow = 2000 }, [2] = { qLevel = 0,
+    baseXP = 500 } } })
   check("no base XP: the game's figure", S.TurnInXP(P, 1, 30, 10) == 2000)
   check("no quest level and no figure now: the step's", S.TurnInXP(P, 2, 30, 700) == 700)
   check("maximum level: no XP", S.TurnInXP(P, 1, 60, 10) == 0)
@@ -242,7 +248,8 @@ do
   local P = problem({ world = { docks = { { name = "from", p = pt(0) }, { name = "to", p = pt(20000) } },
     links = { { 1, 2, "ship" } }, recall = { { key = 1, p = pt(0, 5), cast = 10, cd = 0 } } },
     ban = { mode = "ship", from = pt(0), to = pt(20000) } })
-  local res = S.Evaluate(P, { start(), step("hearth", 0, { via = 1 }), step("travel", 20000), step("travel", 0), step("travel", 20000) })
+  local res = S.Evaluate(P, { start(), step("hearth", 0, { via = 1 }), step("travel", 20000), step("travel", 0),
+    step("travel", 20000) })
   check("ban on the leg after the teleport", res.legs[3].net.key:find("#", 1, true) ~= nil and res.travel[3] > 1000)
   check("teleports compared on that network", res.nets[2] == res.legs[3].net and res.nets[3] == res.legs[3].net)
   check("not on the next legs: the line taken", res.legs[5].net.key:find("#", 1, true) == nil and res.travel[5] < 100)

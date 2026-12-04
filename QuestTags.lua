@@ -1,7 +1,7 @@
 -- Forever Quest Planner: the game gives the tag (dungeon, raid, PvP) of a quest out of the log only
 -- once the quest's data are loaded. They are asked for in batches, once per session.
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local K = ns.K
 
 K.TAG_BATCH = 100  -- quests asked to the game at once (in game: 100 answered within 5 s)
@@ -103,4 +103,5 @@ local function TagProgress()
 end
 
 -- Shared with the next files.
-ns.QuestDataLoaded, ns.RequestQuestTags, ns.QuestTagsSettled, ns.TagProgress = QuestDataLoaded, RequestQuestTags, Settled, TagProgress
+ns.QuestDataLoaded, ns.RequestQuestTags, ns.QuestTagsSettled = QuestDataLoaded, RequestQuestTags, Settled
+ns.TagProgress = TagProgress

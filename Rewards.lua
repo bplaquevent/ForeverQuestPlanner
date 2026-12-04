@@ -1,7 +1,7 @@
 -- Forever Quest Planner: quest rewards: their data (items, reputations).
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local ADDON_NAME, ns = ...
+local _, ns = ...
 local Geo, AllIds, GetItemInfoCompat = ns.Geo, ns.AllIds, ns.GetItemInfoCompat
 local L, QDB, QGet = ns.L, ns.QDB, ns.QGet
 local Refresh = ns.Refresh
