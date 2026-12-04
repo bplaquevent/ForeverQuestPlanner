@@ -40,7 +40,8 @@ Reference Manual), never forum answers or user comments.
 ### IV. Protocols and Concepts
 
 The specifications and good practices of the protocols and concepts handled MUST be respected
-(for example semantic versioning, Markdown, Git, the addon `.toc` format).
+(for example semantic versioning, Conventional Commits, Markdown, Git, the addon `.toc`
+format).
 
 - Rationale: interoperability and predictable tooling.
 - How to apply: read the specification of a format before writing or parsing it.
@@ -139,9 +140,7 @@ principles above.
   reads it. Each step has its test.
 - Saved data MUST NOT be erased because its form changed.
 - The migration mechanism (where the steps live, how versions are recorded, edge cases) is
-  defined by its own specification.
-- Transition: until that mechanism is delivered, no change of the form of the saved data is
-  allowed.
+  defined by its own specification, `specs/001-saved-data-migrations/spec.md`.
 
 ### Code Rules
 
@@ -181,11 +180,29 @@ artifacts (`specs/`) are written in English.
   text); busted specs live in `tests/**/*_spec.lua`.
 - **Checks**: `tools/test.sh` runs every check and test in the pinned Docker image of
   `tools/docker/`. It MUST pass before a commit.
-- **Versions and docs**: each user-visible change bumps the patch number of `## Version` in
-  `ForeverQuestPlanner.toc`; `README.md` is updated when a feature or command changes.
-- **Git**: work happens on a feature branch, never directly on `main`. Commit messages have a
-  short title (`Area: change`), then a short paragraph explaining why; a commit that settles a
-  GitHub issue ends its paragraph with `Fixes #n`.
+- **Versions and docs**: `main` holds what players get; each merge into `main` is a release.
+  Its last commit on the branch bumps `## Version` in `ForeverQuestPlanner.toc` once, after
+  semantic versioning, by the strongest commit type of the branch: the major number for a
+  breaking change (a command, setting or feature removed, or changed in a way the player must
+  adapt to), the minor number for a `feat`, the patch number for a `fix` or `perf`; a branch of
+  other types only (`docs`, `test`, `ci`, `chore`, `refactor`…) bumps nothing. The merge
+  commit is tagged `vX.Y.Z` (annotated). `README.md` is updated when a feature or command
+  changes.
+- **Git**: work happens on a branch started from `main`, never directly on `main`: one branch
+  per spec-kit feature, named as its directory (`specs/NNN-short-name`), merged into `main`
+  with `--no-ff` once `tools/test.sh` passes and the maintainer checked it in game. Commit
+  messages follow Conventional Commits 1.0.0:
+  - header `type(scope): description`, then a blank line and a short body explaining why, then
+    the footers after a blank line;
+  - type: `feat` (a feature for the player), `fix` (a defect corrected), or one of `build`,
+    `chore`, `ci`, `docs`, `perf`, `refactor`, `revert`, `style`, `test`;
+  - scope: optional, a lowercase noun naming the area changed (`roadbook`, `saved-data`,
+    `solver`…), left out when the change spans the project;
+  - a breaking change is marked by `!` before the colon and a `BREAKING CHANGE:` footer saying
+    what changes for the player;
+  - a commit that settles a GitHub issue has the footer `Fixes #n`;
+  - a version bump is `chore(release): X.Y.Z`; merge commits keep Git's `Merge <branch>`.
+  Commits made before version 1.1.0 of this constitution keep their former form.
 - **Issues**: GitHub issues are public; they are opened, commented on or closed only when the
   maintainer asks.
 
@@ -205,4 +222,4 @@ artifacts (`specs/`) are written in English.
   "Constitution Check" of the plan); a deviation is recorded with its justification in the plan's
   complexity tracking, or the plan is changed.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-03
+**Version**: 1.1.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-04
