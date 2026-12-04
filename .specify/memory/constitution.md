@@ -182,12 +182,17 @@ artifacts (`specs/`) are written in English.
   `tools/docker/`. It MUST pass before a commit.
 - **Versions and docs**: `main` holds what players get; each merge into `main` is a release.
   Its last commit on the branch bumps `## Version` in `ForeverQuestPlanner.toc` once, after
-  semantic versioning, by the strongest commit type of the branch: the major number for a
-  breaking change (a command, setting or feature removed, or changed in a way the player must
-  adapt to), the minor number for a `feat`, the patch number for a `fix` or `perf`; a branch of
-  other types only (`docs`, `test`, `ci`, `chore`, `refactor`…) bumps nothing. The merge
-  commit is tagged `vX.Y.Z` (annotated). `README.md` is updated when a feature or command
-  changes.
+  semantic versioning, by the strongest commit type of the branch; a branch of other types only
+  (`docs`, `test`, `ci`, `build`, `chore`, `refactor`…) bumps nothing. While the major number is
+  0 (initial development, before the first public release): the minor number for a breaking
+  change (a command, setting or feature removed, or changed in a way the player must adapt to)
+  or a `feat`, the patch number for a `fix` or `perf`. The maintainer sets 1.0.0 at the first
+  public release; from then on: the major number for a breaking change, the minor number for a
+  `feat`, the patch number for a `fix` or `perf`. The merge commit is tagged `vX.Y.Z`
+  (annotated). The numbers used before 0.1.0 were internal and never released. A build
+  installed in game for a test carries its commit as build metadata (`X.Y.Z+<commit>`), added
+  by `tools/install.sh` to the installed copy only. `README.md` is updated when a feature or
+  command changes.
 - **Git**: work happens on a branch started from `main`, never directly on `main`: one branch
   per spec-kit feature, named as its directory (`specs/NNN-short-name`), merged into `main`
   with `--no-ff` once `tools/test.sh` passes and the maintainer checked it in game. Commit
@@ -222,4 +227,4 @@ artifacts (`specs/`) are written in English.
   "Constitution Check" of the plan); a deviation is recorded with its justification in the plan's
   complexity tracking, or the plan is changed.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-04
+**Version**: 1.2.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-04
