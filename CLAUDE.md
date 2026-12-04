@@ -45,7 +45,8 @@ The artifact's text goes through the plan file because plan mode can only edit t
 | `Data/GameData.lua` | fixed facts of the game (Classic rules): professions (`ns.PROFESSIONS`: name, text name, trainer words), `ns.XP_TABLE` |
 | `Solver.lua` | Roadbook solver in pure Lua (no game API, also run by `tools/bench.lua`): XP formulas (`MobXP`, `QuestXP`), the only travel model, also used by the game: world (`S.World`, walks `S.WalkWay` / `S.WalkCost`, passes, danger, network `S.Network`, its shortest ways at a player level `S.Paths`, `S.Route` / `S.Travel`), level-ups `S.LevelUp`, route evaluation `S.Evaluate` (its walked legs: `res.legs`), goal value `S.Objective`, teleports `S.AddRecalls` / `S.Simulate`, objective order ranks `S.Ranks` / `S.RankPreds`, hunting spot variants `S.Variants`, optimizer `S.Optimize` (a search context passed to `S.Construct`, `S.LocalSearch` with its moves `S.Move*`, `S.DestroyAndRebuild`, `S.AddNearbyFlightMasters`; the list: order rules without cycles `S.Rules`, `S.ValidCustom`, `S.BuildCustom`, quests taken out with the steps needing them `S.WithoutQuests`; list with a duration or level: kept and completed or trimmed, `S.MixPrepare`, units `S.InsertUnit` / `S.WithoutUnit`; tuning `S.OPT`) |
 | `Core.lua` | what every file shares: `Print`, errors told in the chat (`Guard` / `ErrorTrace`), `Color`, text normalisation for searches (`Normalize`), formats (`FormatTime`, `FormatNumber`, `MoneyText`, `CoinText`), bit test, `IsCompleted` / `IsInLog`, constants table `K`, `State` |
-| `SavedData.lua` | saved data: `Settings` = the character's, `LearnedData` / `LearnedChar`, format numbers, erasing (`EraseData` / `CheckDataVersion`) |
+| `Migrations.lua` | saved data structure steps and engine in pure Lua (no game API, also loaded by `tools/bench.lua`): sets `Migrations.sets` (settings, questLogs, capture), `Current`, `Run`, `Copy` |
+| `SavedData.lua` | saved data: `Settings` = the character's, `LearnedData` / `LearnedChar`, migration at load (`PrepareSaved`, kept copy `ForeverQuestPlannerBackup`: `RestoreFormer` / `DropFormer`), roots stamped (`QuestLogsRoot`), captures (`SaveCapture`), erasing (`EraseData`) |
 | `QuestData.lua` | QuestieDB access (`QDB`, `QGet`, `AllIds`, `QuestAllowed`, `NpcFriendly`, `PlayerFaction`, `QuestPrereqs` / `AllPrereqs`, `QuestMeta`, `ChainInfo`), dependencies check (`InitDeps`), quest givers texts, professions of the character |
 | `QuestLog.lua` | quest log capture (`Snapshot`, read only through `LogRecord` / `LogQuests` / `LogById` / `LogEntry`), the game's quest tag (`GameTag` / `TagKind`) |
 | `QuestAnalysis.lua` | what a quest done in a group is, dungeon, raid or PvP (`QuestKind` / `LogKind` / `IdKind`, names `K.KIND_*` in `Core.lua`), every kind of a set of quests, in one order (`SetKinds`, `KindNames` / `KindTitle`), quest categories (`QuestCategory`), interest of the log quests' rewards, `Analyze()` (analysis of the last capture, without capturing: the caller calls `Snapshot()` first; returns copies of the captured quests: derived fields are never saved) |
@@ -87,8 +88,9 @@ The import and export rules are in the constitution (Code Rules); `tools/check_i
   one record per thing: `custom`, `roadbook`, `pin`, `mapSaved`, `dismissedPlaces`, `trackingPaused`);
   what is learned in game is apart, to be kept longer, in `LearnedData()` (zone passes, teleport arrivals, for
   every character) and `LearnedChar()` (mount speed, bind point: the current character's, dropped
-  when the game's identifier of the character differs). `DATA_VERSION` / `LEARNED_VERSION` (`SavedData.lua`)
-  number their forms.
+  when the game's identifier of the character differs). Each set of saved data carries its structure version;
+  a change of structure adds a step to `Migrations.sets` (`Migrations.lua`) with its test in
+  `tests/test_migrations.lua`.
 - Mutable variables read by several files live in the `State` table (`State.mainFrame`, `State.currentTab`,
   `State.availFilter`, `State.nearRadius`, search queries, the running computation
   `State.computing` / `State.co` / `State.planCbs`…).

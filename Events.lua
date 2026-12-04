@@ -1,20 +1,24 @@
 -- Forever Quest Planner: game events and slash commands.
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
-local _, ns = ...
+local addonName, ns = ...
 local CP, CreateMinimapButton, ExportAndSave, Geo = ns.CP, ns.CreateMinimapButton, ns.ExportAndSave, ns.Geo
 local InitDeps, K = ns.InitDeps, ns.K
 local L, OnWaypointChanged, PlayerPos, Print, Color = ns.L, ns.OnWaypointChanged, ns.PlayerPos, ns.Print, ns.Color
 local Refresh = ns.Refresh
 local ScheduleSnapshot, Settings, Snapshot, State = ns.ScheduleSnapshot, ns.Settings, ns.Snapshot, ns.State
 local ToggleMainFrame, MarkScanDirty = ns.ToggleMainFrame, ns.MarkScanDirty
-local CheckDataVersion, EraseData, LearnedChar = ns.CheckDataVersion, ns.EraseData, ns.LearnedChar
+local EraseData, LearnedChar, PrepareSaved = ns.EraseData, ns.LearnedChar, ns.PrepareSaved
+local DropFormer, RestoreFormer = ns.DropFormer, ns.RestoreFormer
 local Guard = ns.Guard
 
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
 local f = CreateFrame("Frame")
+f.ready = false -- the saved data is not ready before ADDON_LOADED
+f.resetAllowed = false -- disabled by a failed migration: /fqp reset [all] still works
+f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("QUEST_LOG_UPDATE")
 f:RegisterEvent("QUEST_ACCEPTED")
@@ -60,7 +64,47 @@ local function WindowShown(except)
   return State.mainFrame and State.mainFrame:IsShown() and State.currentTab ~= except
 end
 
+-- The saved variables are loaded: migrated to the current structure before anything reads them. Until
+-- they are ready, no other event reaches the addon (the login tells what happened).
+On({ "ADDON_LOADED" }, function(_, name)
+  if name ~= addonName then return end
+  f:UnregisterEvent("ADDON_LOADED")
+  local ok, saved = Guard(PrepareSaved)
+  f.saved = ok and saved or { state = "failed", error = "PrepareSaved" } -- the Guard told the error
+  f.ready = f.saved.state == "ok"
+end)
+
 On({ "PLAYER_LOGIN" }, function()
+  local saved = f.saved
+  if saved.state == "failed" then
+    f.disabled = L["Forever Quest Planner is disabled (see the message at login): only /fqp reset and /fqp reset " ..
+      "all work."]
+    f.resetAllowed = true
+    f:UnregisterAllEvents()
+    local text = L["Forever Quest Planner is disabled: its saved data could not be converted to this " ..
+      "version.\nError: %s\nYour data is unchanged, and a copy of it is kept. Ways out, in this order:\n1. " ..
+      "Install the previous version of the addon back.\n2. Or wait for a fixed version, and report this " ..
+      "error.\n3. Or type /fqp reset: erases every character's settings, quest lists, Roadbooks and captures; " ..
+      "what the addon learned in game is kept.\n4. Only if that is not enough, /fqp reset all: also erases what " ..
+      "was learned in game (zone passes, teleport arrivals, hearthstone places, mount speeds)."]
+    Print(Color("ff4040", text:format(saved.error)))
+    return
+  end
+  if saved.state == "newer" then
+    local text = L["Forever Quest Planner is disabled: its saved data was written by a newer version of the " ..
+      "addon (data format %d, this version knows up to %d). Install the newer version back; your data is " ..
+      "unchanged."]
+    f.disabled = text:format(saved.version, saved.current)
+    f.resetAllowed = false
+    f:UnregisterAllEvents()
+    Print(Color("ff4040", f.disabled))
+    return
+  end
+  if saved.formerError then
+    local text = L["The copy of your former data still cannot be converted (error: %s): it stays kept. The addon " ..
+      "works with the current data."]
+    Print(Color("ff8000", text:format(saved.formerError)))
+  end
   -- QuestieDB and OpenMap are required: without them (or with an unsupported version) the addon stays off.
   local okD, err = pcall(InitDeps)
   if not okD or err then
@@ -68,16 +112,6 @@ On({ "PLAYER_LOGIN" }, function()
     f:UnregisterAllEvents()
     Print(Color("ff4040", f.disabled))
     return
-  end
-  local lostCharacters, lostLearned = CheckDataVersion()
-  if lostCharacters then
-    Print(Color("ff8000",
-      L["This version cannot use the characters' saved data (settings, quest lists, Roadbooks): it has " ..
-      "been erased, for every character."]))
-  end
-  if lostLearned then
-    Print(Color("ff8000", L["This version cannot use what the addon learned in game (zone passes, teleport arrivals, "
-      .. "hearthstone places, mount speeds): it has been erased."]))
   end
   -- Options saved from the settings window or the tabs.
   local st = Settings()
@@ -96,6 +130,7 @@ On({ "PLAYER_LOGIN" }, function()
   if CP.CHECKPOINT_TOGGLE.get() then CP.CreateCheckpointButton() end
   ScheduleSnapshot()
   CP.ScheduleResume() -- the saved Roadbook is followed again, unless paused
+  if saved.askFormer then StaticPopup_Show("FQP_FORMER_DATA") end
 end)
 
 On({ "PLAYER_LOGOUT" }, function() Snapshot() end)
@@ -215,6 +250,7 @@ On({ "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "
 end)
 
 f:SetScript("OnEvent", function(_, event, ...)
+  if not f.ready and event ~= "ADDON_LOADED" and event ~= "PLAYER_LOGIN" then return end
   local handler = handlers[event]
   if handler then handler(event, ...) end
 end)
@@ -249,14 +285,34 @@ StaticPopupDialogs["FQP_RESET_ALL"] = ResetPopup(
   "positions, quest lists and Roadbooks, and the captures. What the addon learned in game (zone " ..
   "passes, teleport arrivals, hearthstone places, mount speeds) is erased TOO. This cannot be " ..
   "undone. The interface is then reloaded."], true)
+-- A copy kept by a failed migration can be converted by this version, and the player erased their data
+-- since: get it back in place of the current data? Only the two buttons answer (asked again at the next
+-- login otherwise); the copy is deleted either way.
+StaticPopupDialogs["FQP_FORMER_DATA"] = {
+  text = L["A copy of your former data was kept when an update could not convert it; it can now be " ..
+    "converted.\n\nGet it back in place of the current data? The current data of every character (settings, quest " ..
+    "lists, Roadbooks) and what was learned in game since are then replaced, and the interface is reloaded. " ..
+    "Whatever the answer, the copy is then deleted."],
+  button1 = L["Get it back"],
+  button2 = L["Keep current data"],
+  OnAccept = function()
+    RestoreFormer()
+    ReloadUI()
+  end,
+  OnCancel = function() DropFormer() end,
+  timeout = 0,
+  whileDead = true,
+  hideOnEscape = false,
+  preferredIndex = 3,
+}
 
 SLASH_FOREVERQUESTPLANNER1 = "/fqp"
 SlashCmdList.FOREVERQUESTPLANNER = function(msg)
-  if f.disabled then
+  msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  if f.disabled and not (f.resetAllowed and (msg == "reset" or msg == "reset all")) then
     Print(Color("ff4040", f.disabled))
     return
   end
-  msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
   if msg == "save" then
     ExportAndSave()
   elseif msg == "hearth" or msg == "foyer" then

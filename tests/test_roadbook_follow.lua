@@ -27,6 +27,7 @@ local function session()
     ns.QuestPrereqs = function(id) local d = data[id] or {} return d.group or {}, d.single or {} end
   end)
   local env, ns, log = H.session(nil, hooks)
+  log.fire("ADDON_LOADED", "ForeverQuestPlanner") -- the saved variables loaded
   local timers = {}
   env.C_Timer.After = function(_, fn) timers[#timers + 1] = fn end
   env.StaticPopup_Show = function(which, text, _, d)
@@ -457,6 +458,7 @@ do
   local asked = 0
   local _, ns, log = H.session(nil, { ["ObjectiveButton.lua"] = function() end })
   ns.CP.ScheduleResume = function() asked = asked + 1 end
+  log.fire("ADDON_LOADED", "ForeverQuestPlanner")
   log.fire("PLAYER_LOGIN")
   check("resumed after the login", asked == 1)
 end

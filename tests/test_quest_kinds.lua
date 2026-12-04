@@ -2,6 +2,7 @@
 local H = dofile("tests/harness.lua")
 local check, finish = H.checker()
 local env, ns, log = H.session()
+log.fire("ADDON_LOADED", "ForeverQuestPlanner") -- the saved variables loaded
 local Geo, K, QDB = ns.Geo, ns.K, ns.QDB
 local function plain(s) return (tostring(s):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 

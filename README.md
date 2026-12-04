@@ -121,10 +121,12 @@ The French command names (`journal`, `dispo`, `autour`, `reglages`, `foyer`) sti
 
 ## Saved data
 
-Addon updates do not convert saved data. It is saved in two sets, each erased at login **only when a version cannot use it** (going back to a former version does the same), which the chat then says:
+Addon updates convert the saved data at login, whatever version saved it; nothing is erased. The saved data holds:
 
 - the **characters' data**, for **every character**: settings and window positions, quest lists, Roadbooks, and the captures (quest logs, test bench);
 - what the addon **learned in game**: zone passes walked and teleport arrivals, common to the characters, and each character's hearthstone place and mount speed. A character deleted and made again with the same name does not get the former one's.
+
+If a conversion fails, nothing is changed: a copy of the data is kept, the addon disables itself and the chat gives the ways out. `/fqp reset` and `/fqp reset all` still work then; once a fixed version is installed, it offers to get the former data back if it was erased meanwhile. Data saved by a newer version of the addon is left untouched: the addon disables itself and asks for that version.
 
 `/fqp reset` erases the first set on demand, `/fqp reset all` both.
 

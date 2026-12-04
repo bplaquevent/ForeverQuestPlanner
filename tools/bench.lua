@@ -49,12 +49,17 @@ if not file then
 end
 if opts.service and not opts.custom then fail("--service: with --custom") end
 
--- Solver (an addon file: called with the addon name and namespace).
-local chunk, err = loadfile(root .. "/Solver.lua")
-if not chunk then fail(err) end
+-- The addon's files in pure Lua, the same as in the game: the solver (Solver.lua) and the saved data steps
+-- (Migrations.lua). An addon file is called with the addon name and namespace.
 local ns = {}
-chunk("ForeverQuestPlanner", ns)
-local S = ns.Solver
+local function LoadAddonFile(name)
+  local chunk, err = loadfile(root .. "/" .. name)
+  if not chunk then fail(err) end
+  chunk("ForeverQuestPlanner", ns)
+end
+LoadAddonFile("Solver.lua")
+LoadAddonFile("Migrations.lua")
+local S, Migrations = ns.Solver, ns.Migrations
 
 -- Problem: a case file returns it; a SavedVariables file holds ForeverQuestPlannerBench[char].
 local function LoadProblem(path)
@@ -147,6 +152,13 @@ end
 
 ---------------------------------------------------------------------------
 local P = LoadProblem(file)
+-- The capture in the current structure, in memory only: the file read is never written.
+do
+  local out, why, a, b = Migrations.Run("capture", P)
+  if why == "newer" then fail(string.format("capture format %d is newer than this bench's (%d)", a, b)) end
+  if not out then fail(a) end
+  P = out
+end
 if opts.save then
   -- A name only: it goes into a file path and a shell command.
   if not opts.save:match("^[%w_-]+$") then fail("--save: letters, digits, - and _ only") end

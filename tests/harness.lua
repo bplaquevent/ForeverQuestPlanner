@@ -77,8 +77,10 @@ function H.session(saved, after)
   return env, ns, log
 end
 
+-- The saved variables loaded (ADDON_LOADED), then the login.
 function H.login(saved, after)
   local env, ns, log = H.session(saved, after)
+  log.fire("ADDON_LOADED", "ForeverQuestPlanner")
   log.fire("PLAYER_LOGIN")
   return env, ns, log
 end

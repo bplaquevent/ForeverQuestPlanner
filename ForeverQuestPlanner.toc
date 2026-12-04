@@ -3,10 +3,10 @@
 ## Notes: Plans your quests: optimized Roadbook, quest log analysis, available quests, log export.
 ## Notes-frFR: Planifie tes quêtes : Roadbook optimisé, analyse du journal, quêtes disponibles, export du journal.
 ## Author: Claude
-## Version: 2.58.135
+## Version: 2.58.136
 ## Dependencies: QuestieDB, OpenMap
 ## OptionalDeps: Questie
-## SavedVariables: ForeverQuestPlannerDB, ForeverQuestPlannerSettings, ForeverQuestPlannerBench
+## SavedVariables: ForeverQuestPlannerDB, ForeverQuestPlannerSettings, ForeverQuestPlannerBench, ForeverQuestPlannerBackup
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 
 Locales\Locales.lua
@@ -16,6 +16,7 @@ Data\Supplements.lua
 Data\GameData.lua
 Solver.lua
 Core.lua
+Migrations.lua
 SavedData.lua
 QuestData.lua
 QuestLog.lua
