@@ -217,11 +217,11 @@ maintainer's agreement.
 
 **Goal**: rules, dungeon visits, left-out quests. **Independent Test**: `order_spec.lua`.
 
-- [ ] T022 [P] [US2] Spec first `tests/solver/order_spec.lua`: describes of T023 and `FR-006 required
+- [X] T022 [P] [US2] Spec first `tests/solver/order_spec.lua`: describes of T023 and `FR-006 required
   level mandatory`, `FR-007 follow-ups of a left-out quest`, `FR-008 one of the "one of" prerequisites`,
   `FR-009 exclusive quests`, `FR-010 a quest's order holds in dungeon visits`, `FR-015 objectives free
   between pick-up and turn-in`; spec 003's FR-035, FR-037–FR-039 values reused.
-- [ ] T023 [US2] `Solver/Order.lua`: `Order.LeftOut(facts)` → kept quest ids and `leftOut` entries,
+- [X] T023 [US2] `Solver/Order.lua`: `Order.LeftOut(facts)` → kept quest ids and `leftOut` entries,
   in this order: exclusive quests, the first in the list kept (`excluded`, FR-009); required level not
   reached by `XP.Reach` (`level`, need, reach; FR-006); follow-ups of a left-out quest (`needs`, FR-007),
   repeated until stable. `Order.Visits(steps, quests)` (from `Geo.GroupDungeons`, `Custom.lua:540`: one
