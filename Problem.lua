@@ -11,6 +11,7 @@ local PlayerPos, Print, QDB, QGet, Settings = ns.PlayerPos, ns.Print, ns.QDB, ns
 local AllPrereqs, State, QuestPrereqs = ns.AllPrereqs, ns.State, ns.QuestPrereqs
 local TravelSpeed, UnitTime, LogById = ns.TravelSpeed, ns.UnitTime, ns.LogById
 local QuestBlockers, SaveCapture = ns.QuestBlockers, ns.SaveCapture
+local RouteSolver = ns.RouteSolver
 
 local Pb = {}
 K.BENCH_MARGIN = 2       -- capture: map cells added around the points
@@ -459,6 +460,22 @@ end
 ---------------------------------------------------------------------------
 -- /fqp dump: capture for the test bench
 ---------------------------------------------------------------------------
+K.MEASURE_TIME = 30 -- seconds of evaluations measured by a capture (specs/004-solver-rewrite research R11)
+
+-- The speed of the new solver in game (SC-006): the evaluations of the list's order (Simulate.Evaluate) for
+-- K.MEASURE_TIME seconds in the computation's frames, kept in P.measure = { evals, seconds }.
+function Pb.Measure(P)
+  if not (P.facts and #P.facts.steps > 0 and debugprofilestop) then return end
+  local NP = RouteSolver.Plan.Prepare(P.facts)
+  local route = { NP.start }
+  for _, st in ipairs(NP.placed) do route[#route + 1] = st end
+  local function clock() return debugprofilestop() / 1000 end
+  local ctx = RouteSolver.Context.New({ clock = clock, pause = Geo.Yield, seed = 1, maxTime = K.MEASURE_TIME,
+    maxEvals = math.huge })
+  while not RouteSolver.Context.Out(ctx) do RouteSolver.Simulate.Evaluate(NP, route, ctx) end
+  P.measure = { evals = ctx.evals, seconds = clock() - ctx.t0 }
+end
+
 -- Capture work, spread over several frames (Geo.Yield).
 -- The facts (Pb.Facts) are captured beside the former problem, with the same world (spec 004 FR-028).
 function Pb.Capture(P)
@@ -467,6 +484,7 @@ function Pb.Capture(P)
   Pb.World(P)
   P.cells = Pb.Grid(P)
   if cp then P.facts = Pb.Facts(P, cp) end
+  Pb.Measure(P)
 end
 
 function Pb.Run(P)

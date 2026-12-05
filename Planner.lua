@@ -509,22 +509,13 @@ function Geo.FactObjective(r)
   return o
 end
 
--- The instance a step's points are in, if any.
-function Geo.PointsInstance(points)
-  for _, p in ipairs(points) do
-    if p.instance then return p.instance end
-  end
-  return nil
-end
-
 -- The fact steps of a task (Geo.CustomTask): pick-up (one step per place where the quest giver may stand),
--- one step per remaining objective, the profession to raise, the turn-in. Each: kind, quest, points,
--- instance, key (Geo.FactKey).
+-- one step per remaining objective, the profession to raise, the turn-in. Each: kind, quest, points (a point
+-- inside a dungeon carries its instance), key (Geo.FactKey).
 function Geo.QuestFacts(task, pos)
   local id, t, out = task.id, task.targets, {}
   local function add(kind, points, index, extra)
-    local st = { kind = kind, quest = id, points = points, instance = Geo.PointsInstance(points),
-      key = Geo.FactKey(kind, id, index) }
+    local st = { kind = kind, quest = id, points = points, key = Geo.FactKey(kind, id, index) }
     for k, v in pairs(extra or {}) do st[k] = v end
     out[#out + 1] = st
     return st

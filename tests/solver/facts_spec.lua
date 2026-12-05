@@ -11,6 +11,8 @@ local function at(x, y) return { [12] = { { x, y or 0 } } } end
 local function character(env)
   env.UnitLevel = function() return 30 end
   env.UnitXP, env.UnitXPMax = function() return 0 end, function() return 100000 end
+  env.GetXPExhaustion = function() return 0 end
+  env.debugprofilestop = false -- (no measure of the solver's speed, but where a test makes a clock)
   env.GetMaxPlayerLevel = function() return 60 end
   env.C_QuestLog = { GetQuestObjectives = function() return {} end }
 end
@@ -102,12 +104,13 @@ describe("Geo.QuestFacts", function()
     assert.are.equal("take turnin", kinds(steps))
     assert.is_true(steps[2].escort)
   end)
-  it("marks the points inside a dungeon", function()
+  it("keeps the dungeon of the points inside one, nothing derived (FR-002)", function()
     local _, ns, _, fake = game()
     fake.npc[24] = { spawns = { [500] = { { -1, -1 } } } }
     quest(fake, 1, { objectives = { { { 24 } } } })
     local steps = ns.Geo.QuestFacts(task(ns, 1), pt(0))
-    assert.are.equal("area500", steps[2].instance)
+    assert.are.equal("area500", steps[2].points[1].instance)
+    assert.is_nil(steps[2].instance)
   end)
 end)
 
@@ -285,5 +288,28 @@ describe("FR-028 the capture holds the facts", function()
     assert.are.equal("take turnin", kinds(saved.facts.steps))
     assert.are.equal(saved.world, saved.facts.world)
     assert.are.equal(#Geo.Facts(pt(0)).steps, #saved.facts.steps)
+    assert.is_nil(saved.measure)
+  end)
+  it("measures the evaluations of the list's order for 30 s (SC-006, research R11)", function()
+    local saved
+    local env, ns, _, fake = game(nil, { SaveCapture = function(P) saved = P end,
+      PlayerPos = function() return pt(0) end })
+    local ms = 0
+    env.debugprofilestop = function()
+      ms = ms + 1000
+      return ms
+    end
+    quest(fake, 1)
+    local Geo, Pb = ns.Geo, ns.Problem
+    listFacts(ns, { 1 })
+    Geo.RequestPlan = function(cb) cb(nil, "no plan") end
+    Geo.RunSliced = function(co, done)
+      while coroutine.status(co) ~= "dead" do assert(coroutine.resume(co)) end
+      done()
+    end
+    Pb.Grid = function() return 0 end
+    Geo.BenchDump()
+    assert.is_true(saved.measure.evals > 0)
+    assert.is_true(saved.measure.seconds >= 30)
   end)
 end)

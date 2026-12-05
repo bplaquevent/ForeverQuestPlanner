@@ -15,6 +15,7 @@
 --                come first
 --   --steps      print every step of the Roadbooks
 --   --facts      print what the facts of the new solver hold (specs/004-solver-rewrite), then stop
+--   --compare    the former route's order evaluated by the new solver (contracts/capture.md, SC-004)
 
 local root = ((arg[0]:match("^(.*)/[^/]*$")) or ".") .. "/.."
 
@@ -38,6 +39,8 @@ while arg[i] do
     opts.steps = true
   elseif a == "--facts" then
     opts.facts = true
+  elseif a == "--compare" then
+    opts.compare = true
   elseif a == "--service" then
     opts.service = true
   elseif not file then
@@ -49,9 +52,10 @@ while arg[i] do
 end
 if not file then
   fail("usage: lua5.1 tools/bench.lua <file> [--char NAME] [--save NAME] [--steps] [--evals N] [--custom " ..
-    "N] [--service] [--facts]")
+    "N] [--service] [--facts] [--compare]")
 end
 if opts.service and not opts.custom then fail("--service: with --custom") end
+if opts.compare and opts.custom then fail("--compare: the capture's own list, without --custom") end
 
 -- The addon's files in pure Lua, the same as in the game: the solver (Solver.lua), the new solver (the
 -- Solver/ files of the .toc, run from the repository's root) and the saved data steps (Migrations.lua). An
@@ -66,7 +70,7 @@ LoadAddonFile("Solver.lua")
 local addonFiles = dofile(root .. "/tests/harness.lua").files()
 for _, f in ipairs(dofile(root .. "/tools/check_solver.lua").SolverFiles(addonFiles)) do LoadAddonFile(f) end
 LoadAddonFile("Migrations.lua")
-local S, Migrations = ns.Solver, ns.Migrations
+local S, Migrations, RS = ns.Solver, ns.Migrations, ns.RouteSolver
 
 -- Problem: a case file returns it; a SavedVariables file holds ForeverQuestPlannerBench[char].
 local function LoadProblem(path)
@@ -212,6 +216,13 @@ if opts.facts then
   end
   print(string.format("Facts: %d quests, %d steps, %d points, %d spawns, %d rules, %d not planned", Count(F.quests),
     #F.steps, points, spawns, #(F.rules or {}), #(F.unplanned or {})))
+  local m = P.measure
+  if m then
+    print(string.format("Measure in game: %d evaluations in %.1f s, %.0f per second", m.evals, m.seconds,
+      m.evals / math.max(m.seconds, 1e-3)))
+  else
+    print("Measure in game: none")
+  end
   os.exit(0)
 end
 
@@ -298,6 +309,106 @@ local function CustomFrom(n)
   end
   return out
 end
+-- --compare: the former route's order (its steps mapped to the facts' steps by quest, kind, objective kind
+-- and rank among the quest's steps alike), evaluated by the new solver (Simulate.Run; its own teleports).
+local function Compare(route)
+  if not P.facts then
+    print("  compare: captured before facts")
+    return
+  end
+  local NP = RS.Plan.Prepare(P.facts)
+  local function keyer()
+    local seen = {}
+    return function(id, kind)
+      local k = tostring(id) .. ":" .. tostring(kind)
+      seen[k] = (seen[k] or 0) + 1
+      return k .. ":" .. seen[k]
+    end
+  end
+  local factKey, byKey = keyer(), {}
+  for _, st in ipairs(NP.steps) do
+    byKey[factKey(st.quest or "service", st.kind .. (st.objective and st.objective.kind or ""))] = st
+  end
+  local factKinds = { item = "loot", object = "use", explore = "place" } -- (Planner.lua K.FACT_KINDS)
+  local formerKey, fact = keyer(), {}
+  for _, st in ipairs(P.custom.steps) do
+    for _, m in ipairs(st.kind == "dungeon" and st.members or { st }) do
+      local ok = m.obj and m.obj.kind
+      fact[m.ci or m] = byKey[formerKey(m.kind == "service" and "service" or m.id, -- (a spot variant: its ci)
+        m.kind .. (ok and (factKinds[ok] or ok) or ""))]
+    end
+  end
+  local core, used, unmapped = { NP.start }, {}, 0
+  for k = 2, #route do
+    local st = route[k]
+    if st.kind == "bind" then
+      core[#core + 1] = { kind = "bind", points = { st.p } }
+    elseif st.kind == "fm" then
+      core[#core + 1] = { kind = "fm", node = st.fmNode, points = { st.p } }
+    elseif st.kind ~= "hearth" then
+      local mapped = false
+      for _, m in ipairs(st.kind == "dungeon" and st.members or { st }) do
+        local f = fact[m.ci or m]
+        if f then
+          mapped = true
+          local placed = NP.placed[f.at]
+          if not used[placed] then
+            used[placed] = true
+            core[#core + 1] = placed
+          end
+        end
+      end
+      if not mapped then
+        unmapped = unmapped + 1
+        print(string.format("  compare: step %d (%s %s) not mapped", k - 1, st.kind, tostring(st.title)))
+      end
+    end
+  end
+  local missing = 0
+  for _, placed in ipairs(NP.placed) do
+    if not used[placed] then missing = missing + 1 end
+  end
+  local ctx = RS.Context.New({ clock = os.clock, pause = function() end, seed = 1, maxTime = math.huge,
+    maxEvals = math.huge })
+  local res, r = RS.Simulate.Run(NP, core, ctx)
+  local broken = "feasible"
+  if not res.feasible then
+    broken = string.format("BREAKS A RULE (%d pick-ups below their level, %d teleports, order rules %s)",
+      #res.below, #res.recalls, RS.Order.Valid(NP, r) and "met" or "broken")
+  end
+  local pos = {}
+  for k, st in ipairs(r) do
+    if st.ci then pos[st.ci] = k end
+  end
+  for k, st in ipairs(r) do
+    local lo, hi
+    if st.ci then lo, hi = RS.Order.Range(NP.rules, st, pos, #r) end
+    if st.ci and (not lo or lo >= k or (NP.rules.glue[st.ci] and hi ~= k - 1)) then
+      local before = {}
+      for _, pc in ipairs(NP.rules.pred[st.ci] or {}) do
+        local pre = NP.placed[pc]
+        if (pos[pc] or math.huge) >= k then before[#before + 1] = pre.kind .. " " .. tostring(pre.quest) end
+      end
+      print(string.format("  compare: step %d (%s of quest %s) breaks an order rule; comes after it: %s", k - 1,
+        st.kind, tostring(st.quest), table.concat(before, ", ")))
+    end
+  end
+  for _, k in ipairs(res.below) do
+    print(string.format("  compare: step %d (%s of quest %s) below its level at level %d", k - 1, r[k].kind,
+      tostring(r[k].quest), res.level[k - 1]))
+  end
+  if opts.steps then
+    print(string.format("  %4s %-8s %-8s %9s %9s %9s %5s", "#", "kind", "quest", "travel", "on spot", "end", "lvl"))
+    for k = 2, #r do
+      print(string.format("  %4d %-8s %-8s %9s %9s %9s %5d", k - 1, r[k].kind, tostring(r[k].quest or ""),
+        Time(res.travel[k]), Time(res.onSpot[k]), Time(res.endAt[k]), res.level[k]))
+    end
+  end
+  print(string.format("  former order, new solver: total %s, %s, %d XP, level %d; %d steps not mapped, %d placed "
+    .. "steps missing, %d quests left out", Time(res.total), broken,
+    res.xpTotal, res.levelAtEnd, unmapped, missing, #NP.leftOut))
+end
+
 if opts.custom or (P.custom and P.custom.steps) then
   if opts.custom then P.custom = CustomFrom(tonumber(opts.custom)) end
   print("")
@@ -322,6 +433,7 @@ if opts.custom or (P.custom and P.custom.steps) then
     end
   end
   if opts.service then PrintServiceFirst(co.route) end
+  if opts.compare then Compare(co.route) end
 end
 if not (opts.custom or (P.custom and P.custom.steps)) then
   print("No list in this capture: use --custom N on a former one.")

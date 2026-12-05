@@ -255,21 +255,21 @@ maintainer's agreement.
 **Goal**: a route's times, waits, XP, levels and feasibility. **Independent Test**:
 `simulate_spec.lua`; then the speed measured (T030).
 
-- [ ] T026 [P] [US1] Spec first `tests/solver/simulate_spec.lua`: describes of T027 and `FR-004 each
+- [X] T026 [P] [US1] Spec first `tests/solver/simulate_spec.lua`: describes of T027 and `FR-004 each
   step's times and the total`, `FR-005 the value is the total time, no penalty`; US1 scenario 2
   (120 + 10 + 40 + 30 = 200).
-- [ ] T027 [US1] `Solver/Simulate.lua`: `Simulate.Evaluate(P, route, ctx)` (from `S.Evaluate`,
+- [X] T027 [US1] `Solver/Simulate.lua`: `Simulate.Evaluate(P, route, ctx)` (from `S.Evaluate`,
   `Solver.lua:516-597`): for each step, the point by `Objectives.Choose`, `travel` (`Network.Travel`,
   network updated by flight masters activated), `wait` (teleports), `onSpot`, `endAt`, `xp` by
   `XP.Step`, `level`, `legs`; `feasible` false when a pick-up comes below its required level (FR-006)
   or `Order.Valid` fails; `Context.Count(ctx)`. `Simulate.Run(P, core, ctx)` (from `S.Simulate`: up to 4
   passes removing impossible teleports). `Simulate.Value(res)` = `res.total`, or `math.huge` when not
   feasible (FR-005).
-- [ ] T028 [US1] `Solver/Plan.lua` (first part): `Plan.Prepare(facts)` → the prepared problem: world
+- [X] T028 [US1] `Solver/Plan.lua` (first part): `Plan.Prepare(facts)` → the prepared problem: world
   built, kept quests and `leftOut` (`Order.LeftOut`), steps and visits (`Order.Visits`), rules
   (`Order.Rules`), monsters' spots (`Spots.Build`), start network (`Network.Build`). Spec
   `tests/solver/plan_spec.lua` first (describe `Plan.Prepare`).
-- [ ] T029 [US1] `tools/bench.lua --compare` (contracts/capture.md): on a capture with facts and the
+- [X] T029 [US1] `tools/bench.lua --compare` (contracts/capture.md): on a capture with facts and the
   former problem: the former solver's route, its order mapped to the facts' steps by (quest id, kind,
   place or objective index; an unmapped step reported), evaluated by `Simulate.Run`; prints that total,
   and in Phase 9 the new route's (`Plan.Run`) beside it (SC-004).

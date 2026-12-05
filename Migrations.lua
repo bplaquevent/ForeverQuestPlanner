@@ -31,6 +31,9 @@ M.sets = {
         if k[name] == nil then k[name] = v end
       end
     end,
+    -- 4 -> 5: the speed of the new solver measured in game (`measure`, specs/004-solver-rewrite research
+    -- R11); a capture of version 4 has none, so nothing changes.
+    function() end,
   } },
 }
 
