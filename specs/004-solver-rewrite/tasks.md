@@ -137,10 +137,10 @@ maintainer's agreement.
 **Goal**: every XP figure from facts, rested bonus shown, Forever fractions. **Independent Test**:
 `tests/solver/xp_spec.lua`.
 
-- [ ] T013 [P] [US5] Spec `tests/solver/xp_spec.lua` first: describes of T014 and `FR-023 rested XP
+- [X] T013 [P] [US5] Spec `tests/solver/xp_spec.lua` first: describes of T014 and `FR-023 rested XP
   shown and counted`, `FR-030 Forever's quest XP fractions`; spec 003's FR-031–FR-033 values reused
   (`XP.Mob(30, 25, false) = 113`, `XP.Mob(30, 22, false) = 0`).
-- [ ] T014 [US5] `Solver/XP.lua`: `XP.Mob(clevel, mlevel, elite)` (carried from `S.MobXP`);
+- [X] T014 [US5] `Solver/XP.lua`: `XP.Mob(clevel, mlevel, elite)` (carried from `S.MobXP`);
   `XP.Quest(qLevel, base, level, maxLevel)` (from `S.QuestXP`, fractions of FR-030:
   `m = 2 × (qLevel − level) + 20`, clamped to 5..10, × base / 10, then the rounding of spec 003 FR-032;
   0 at the maximum level); `XP.TurnIn(quest, level, current, maxLevel)` (from `S.TurnInXP`: the game's
