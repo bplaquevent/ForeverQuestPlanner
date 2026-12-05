@@ -241,8 +241,8 @@ maintainer's agreement.
 
 ## Phase 7: Teleports and binds (US6, Priority: P2)
 
-- [ ] T024 [P] [US6] Spec first `tests/solver/recall_spec.lua`; spec 003's FR-042–FR-044 values.
-- [ ] T025 [US6] `Solver/Recall.lua`: `Recall.Pool(src)` (from `ChargePool`), `Recall.Add(P, route,
+- [X] T024 [P] [US6] Spec first `tests/solver/recall_spec.lua`; spec 003's FR-042–FR-044 values.
+- [X] T025 [US6] `Solver/Recall.lua`: `Recall.Pool(src)` (from `ChargePool`), `Recall.Add(P, route,
   base)` (from `S.AddRecalls`), `Recall.Bind(P)`: the bind point and the teleports' arrivals of the
   facts (spec 003 FR-043).
 

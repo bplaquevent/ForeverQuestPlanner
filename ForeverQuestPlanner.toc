@@ -23,6 +23,7 @@ Solver\Network.lua
 Solver\Spots.lua
 Solver\Objectives.lua
 Solver\Order.lua
+Solver\Recall.lua
 Core.lua
 Migrations.lua
 SavedData.lua
