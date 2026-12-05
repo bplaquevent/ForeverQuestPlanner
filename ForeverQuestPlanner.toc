@@ -17,6 +17,9 @@ Data\GameData.lua
 Solver.lua
 Solver\RouteSolver.lua
 Solver\XP.lua
+Solver\World.lua
+Solver\Walk.lua
+Solver\Network.lua
 Core.lua
 Migrations.lua
 SavedData.lua

@@ -159,20 +159,20 @@ maintainer's agreement.
 
 **Goal**: walks, danger per piece, network. **Independent Test**: `walk_spec.lua`, `network_spec.lua`.
 
-- [ ] T015 [P] [US3] Specs first: `tests/solver/world_spec.lua`, `tests/solver/walk_spec.lua` (with
+- [X] T015 [P] [US3] Specs first: `tests/solver/world_spec.lua`, `tests/solver/walk_spec.lua` (with
   `FR-011 every piece checked for danger`, `FR-012 only dangerous pieces slowed`),
   `tests/solver/network_spec.lua`; spec 003's FR-020–FR-026 values reused for kept behaviour.
-- [ ] T016 [US3] `Solver/World.lua`: `World.Dist(a, b)` (from `S.Dist`); `World.Build(world)` (from
+- [X] T016 [US3] `Solver/World.lua`: `World.Dist(a, b)` (from `S.Dist`); `World.Build(world)` (from
   `S.World` and `DecodeGrid`); `World.ZoneId(W, p)`; `World.ShortestPaths(D, nxt, n)` (Floyd-Warshall,
   from `ShortestPaths`); `World.PassGraph(W, c)` (from `S.PassGraph`).
-- [ ] T017 [US3] `Solver/Walk.lua`: `Walk.Way(W, a, b)` (from `S.WalkWay`); `Walk.Pieces(W, a, b)`
+- [X] T017 [US3] `Solver/Walk.lua`: `Walk.Way(W, a, b)` (from `S.WalkWay`); `Walk.Pieces(W, a, b)`
   (straight pieces of the way with their length; from `WalkShape` without the 300 yd threshold);
   `Walk.Dangerous(W, piece, level, k)`: the minimum zone level at 0, 25, 50, 75, 100 % of the piece
   exceeds `level + DANGER_MARGIN` (FR-011); `Walk.Length(W, a, b, k)`: the walk's length, × 1.35
   straight or × 1.2 through passes (spec 003 FR-020); `Walk.Cost(W, a, b, speed, level, k)`:
   Σ piece length × (DANGER_FACTOR when dangerous, else 1) / speed, ∞ across continents, cached in
   `W.walkCache` by (a, b, speed, level) (FR-012).
-- [ ] T018 [US3] `Solver/Network.lua`: `Network.Near(a, b, r)`, `Network.BanKey(ban)`,
+- [X] T018 [US3] `Solver/Network.lua`: `Network.Near(a, b, r)`, `Network.BanKey(ban)`,
   `Network.KnownKey(known)`, `Network.FlightDists(W, from, known)` (Dijkstra), `Network.Build(W, known,
   speed, ban)`, `Network.Paths(W, net, level)`, `Network.NearHubs(W, net, p)`, `Network.Route(W, a, b,
   net, level)`, `Network.Travel(W, net, level, a, b)`, `Network.KnownStart(facts)` (carried from the
