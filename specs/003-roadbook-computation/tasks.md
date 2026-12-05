@@ -207,7 +207,7 @@ quests are reported.
 - [X] T060 Check that the R8 table of `specs/003-roadbook-computation/research.md` lists the 132 rule ids of
   `docs/solver-rules.md`, each once: the sorted ids of `grep -oE '^- \[.\] \*\*[A-Z]+-[0-9]{2}\*\*'` on the
   inventory equal those of `grep -oE '^\| [A-Z]+-[0-9]{2} \|'` on research.md (SC-004)
-- [ ] T061 With the maintainer's agreement, after spec 003 is committed and T060 done: delete
+- [X] T061 With the maintainer's agreement, after spec 003 is committed and T060 done: delete
   `docs/solver-rules.md` (SC-004); `docs/solver/` stays until the solver-rewrite specification
 
 ---
