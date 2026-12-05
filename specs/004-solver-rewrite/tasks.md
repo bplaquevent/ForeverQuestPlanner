@@ -123,7 +123,7 @@ captures cases in game while the solver is written. **Independent Test**: `/fqp 
   `--facts`: prints the counts of quests, steps, points, spawns, or "captured before facts".
   `facts_spec.lua` `describe("FR-028 the capture holds the facts")`: `Geo.BenchDump` in a session saves
   `facts` with the steps of `Geo.Facts`.
-- [ ] T012 [US1] Maintainer, in game (quickstart step 2): `tools/install.sh`, three lists (5, 12 and 20
+- [X] T012 [US1] Maintainer, in game (quickstart step 2): `tools/install.sh`, three lists (5, 12 and 20
   quests, one with a dungeon, one with a teleport ready), `/fqp dump` each, then
   `lua5.1 tools/bench.lua <SavedVariables> --char <name> --save <case>`: new `tools/cases/` files.
 
