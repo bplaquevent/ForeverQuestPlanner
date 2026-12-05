@@ -16,7 +16,11 @@ M.sets = {
   -- the quest log images: ForeverQuestPlannerDB
   questLogs = { field = "dataVersion", first = 1, steps = {} },
   -- one test bench capture: ForeverQuestPlannerBench[char] (numbered from 2, its former format number)
-  capture = { field = "version", first = 2, steps = {} },
+  capture = { field = "version", first = 2, steps = {
+    -- 2 -> 3: the facts of the new solver (specs/004-solver-rewrite) beside the problem; a capture of
+    -- version 2 has none, so nothing changes.
+    function() end,
+  } },
 }
 
 -- The current version of a set: its first one, raised by each of its steps.

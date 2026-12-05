@@ -465,6 +465,104 @@ local function MakeStops(task, pos, plevel)
   return stops
 end
 
+---------------------------------------------------------------------------
+-- Facts of a quest for the new solver (specs/004-solver-rewrite, data-model.md): what MakeStops reads,
+-- without a time, an XP, a chosen spot or an order of the objectives (spec 004 FR-002)
+---------------------------------------------------------------------------
+-- Identity of a step among the facts and the game's steps: kind, quest, place of the quest giver or index
+-- of the objective in the quest's targets.
+function Geo.FactKey(kind, id, index)
+  return kind .. ":" .. tostring(id) .. ":" .. tostring(index or "")
+end
+
+-- Index of a target in its quest's targets (QuestTargets), or nil.
+function Geo.TargetIndex(targets, tg)
+  for i, x in ipairs(targets or {}) do
+    if x == tg then return i end
+  end
+  return nil
+end
+
+function Geo.CopyPoints(list)
+  local out = {}
+  for i, p in ipairs(list or {}) do out[i] = Geo.CopyPoint(p) end
+  return out
+end
+
+-- Kinds of objective of the facts (data-model.md).
+K.FACT_KINDS = { item = "loot", object = "use", explore = "place" }
+
+-- The objective of a remaining target r (RemainingTargets): its kind, count, source item, and for monsters
+-- each one's level, rank, drop rate, number of spawns and spawns.
+function Geo.FactObjective(r)
+  local tg = r.tg
+  local o = { kind = K.FACT_KINDS[tg.kind] or tg.kind, count = r.count, sourceItem = tg.sourceItem,
+    needsSource = tg.needsSource or nil }
+  if tg.mobIds and (tg.kind == "kill" or tg.kind == "item") then
+    o.monsters = {}
+    for i, id in ipairs(tg.mobIds) do
+      local spawns = Geo.AllSpawns(id)
+      o.monsters[i] = { id = id, level = Geo.MobLevel(id), rank = QGet(QDB.Npc, id, "rank"),
+        rate = tg.rates and tg.rates[id], n = #spawns, spawns = spawns }
+    end
+  end
+  return o
+end
+
+-- The instance a step's points are in, if any.
+function Geo.PointsInstance(points)
+  for _, p in ipairs(points) do
+    if p.instance then return p.instance end
+  end
+  return nil
+end
+
+-- The fact steps of a task (Geo.CustomTask): pick-up (one step per place where the quest giver may stand),
+-- one step per remaining objective, the profession to raise, the turn-in. Each: kind, quest, points,
+-- instance, key (Geo.FactKey).
+function Geo.QuestFacts(task, pos)
+  local id, t, out = task.id, task.targets, {}
+  local function add(kind, points, index, extra)
+    local st = { kind = kind, quest = id, points = points, instance = Geo.PointsInstance(points),
+      key = Geo.FactKey(kind, id, index) }
+    for k, v in pairs(extra or {}) do st[k] = v end
+    out[#out + 1] = st
+    return st
+  end
+  local escortQuest = Geo.IsEscort(id)
+  if task.kind == "take" then
+    local places = Geo.StartPlaces(id, pos)
+    if places then
+      for i, p in ipairs(places) do add("take", { Geo.CopyPoint(p) }, i, { place = i }) end
+    else
+      add("take", Geo.CopyPoints(t.start))
+    end
+  end
+  local objectives = 0
+  if task.kind ~= "turnin" then
+    for _, r in ipairs(task.remaining or {}) do
+      local index = Geo.TargetIndex(t, r.tg)
+      local escort = r.tg.kind == "explore" and escortQuest or nil
+      add("obj", Geo.CopyPoints(r.tg.points), index, { target = index, objective = Geo.FactObjective(r),
+        escort = escort, glue = escort and task.kind == "take" or nil })
+      objectives = objectives + 1
+    end
+  end
+  -- Profession level: the database's (a quest not in the log) to reach before the pick-up (spec 004 FR-022);
+  -- the log's before the turn-in. Points: the trainers of the profession (none known: no point).
+  local need = task.skillNeed
+  if need and task.kind ~= "turnin" then
+    local points = {}
+    for _, e in ipairs(Geo.SkillTrainers(need.skill)) do points[#points + 1] = Geo.CopyPoint(e.p) end
+    add("skill", points, nil, { skill = need.skill, need = need.need, have = need.have,
+      atPickUp = task.kind == "take" })
+  end
+  -- An escort without a known destination (no objective) ends at the turn-in NPC.
+  local escortEnd = task.kind == "take" and escortQuest and objectives == 0 or nil
+  add("turnin", Geo.CopyPoints(t.finish), nil, { escort = escortEnd, glue = escortEnd })
+  return out
+end
+
 -- Waits, inside a computation spread over frames, for the game's tags of the quests ids.
 function Geo.AwaitTags(ids)
   if RequestQuestTags(ids) then return end

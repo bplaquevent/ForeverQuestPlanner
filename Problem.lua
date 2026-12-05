@@ -8,7 +8,7 @@
 local _, ns = ...
 local CharKey, Geo, K, L, OM = ns.CharKey, ns.Geo, ns.K, ns.L, ns.OM
 local PlayerPos, Print, QDB, QGet, Settings = ns.PlayerPos, ns.Print, ns.QDB, ns.QGet, ns.Settings
-local AllPrereqs, State = ns.AllPrereqs, ns.State
+local AllPrereqs, State, QuestPrereqs = ns.AllPrereqs, ns.State, ns.QuestPrereqs
 local TravelSpeed, UnitTime, LogById = ns.TravelSpeed, ns.UnitTime, ns.LogById
 local QuestBlockers, SaveCapture = ns.QuestBlockers, ns.SaveCapture
 
@@ -346,14 +346,127 @@ function Geo.Problem(pos, cp)
 end
 
 ---------------------------------------------------------------------------
+-- Facts for the new solver (specs/004-solver-rewrite, data-model.md): read from the game, nothing
+-- computed (spec 004 FR-002)
+---------------------------------------------------------------------------
+-- The order rules that Geo.ApplyNearFirst adds to the list's: { { a, b } } game steps, a before b.
+function Pb.NearRules(cp, near)
+  local before = {}
+  for _, s in ipairs(cp.steps) do before[s] = #(cp.pred[s] or {}) end
+  Geo.ApplyNearFirst(cp.tasks, cp.steps, cp.pred, near, cp.service)
+  local out = {}
+  for _, s in ipairs(cp.steps) do
+    local list = cp.pred[s] or {}
+    for k = (before[s] or 0) + 1, #list do out[#out + 1] = { list[k], s } end
+  end
+  return out
+end
+
+-- The fact indices of a game step (a dungeon visit: its members'), through their key (Geo.FactKey).
+function Pb.FactIndices(st, byKey)
+  if st.kind == "dungeon" then
+    local out = {}
+    for _, m in ipairs(st.task and st.task.members or {}) do
+      for _, i in ipairs(Pb.FactIndices(m, byKey)) do out[#out + 1] = i end
+    end
+    return out
+  end
+  if st.kind == "service" then return { byKey.service } end
+  local task = st.task or {}
+  local index = st.search and st.search.i or (st.r and Geo.TargetIndex(task.targets, st.r.tg))
+  return { byKey[Geo.FactKey(st.kind, task.id, index)] }
+end
+
+-- The quests of the facts: data of the database and of the log, prerequisites and exclusive quests kept
+-- to the list.
+function Pb.FactQuests(tasks)
+  local inList, out, log = {}, {}, LogById()
+  for _, task in ipairs(tasks) do inList[task.id] = true end
+  local function kept(ids)
+    local l = {}
+    for _, q in ipairs(type(ids) == "table" and ids or {}) do
+      if inList[q] then l[#l + 1] = q end
+    end
+    return l
+  end
+  for _, task in ipairs(tasks) do
+    local id, row = task.id, QDB.xp and QDB.xp[task.id]
+    local all, any = QuestPrereqs(id)
+    local q = log[id]
+    out[id] = { title = task.title, qLevel = row and row[1], baseXP = row and row[2], xpNow = q and q.xp,
+      reqLevel = QGet(QDB.Quest, id, "requiredLevel"), inLog = task.kind ~= "take", complete = task.kind == "turnin",
+      prereq = { all = kept(all), any = kept(any) }, exclusive = kept(QGet(QDB.Quest, id, "exclusiveTo")) }
+  end
+  return out
+end
+
+-- The facts of the list cp (Geo.CustomPlanSteps) with P's constants, character and world; near: the
+-- rules of Pb.NearRules.
+function Pb.Facts(P, cp, near)
+  local player = {}
+  for k, v in pairs(P.player) do player[k] = v end
+  local settings = {}
+  for k, v in pairs(P.k) do settings[k] = v end
+  for k, v in pairs(player.settings or {}) do settings[k] = v end
+  player.settings, player.xpNeeded, player.posSrc = nil, nil, nil
+  local facts = { player = player, xpTable = Geo.XPNeededTable(), settings = settings, world = P.world,
+    quests = Pb.FactQuests(cp.tasks), steps = {}, rules = {}, unplanned = {} }
+  local byKey = {}
+  local function add(st)
+    facts.steps[#facts.steps + 1] = st
+    byKey[st.key] = #facts.steps
+  end
+  if cp.service then
+    local sv = cp.service
+    add({ kind = "service", points = { Geo.CopyPoint(sv.p) }, service = sv.task.service, title = sv.task.title,
+      key = "service" })
+  end
+  for _, task in ipairs(cp.tasks) do
+    for _, st in ipairs(Geo.QuestFacts(task, P.player.pos)) do add(st) end
+  end
+  local function rule(a, b)
+    for _, i in ipairs(Pb.FactIndices(a, byKey)) do
+      for _, j in ipairs(Pb.FactIndices(b, byKey)) do
+        if i ~= j then facts.rules[#facts.rules + 1] = { i, j } end
+      end
+    end
+  end
+  for _, r in ipairs(near or {}) do rule(r[1], r[2]) end
+  if cp.service then
+    for j = 2, #facts.steps do facts.rules[#facts.rules + 1] = { 1, j } end -- the service first
+  end
+  for i, u in ipairs(cp.unplanned or {}) do facts.unplanned[i] = { id = u.id, title = u.title, reason = u.reason } end
+  return facts
+end
+
+-- The facts of the Roadbook list in game (live world). opts: near (steps on the spot first), ban (a skipped
+-- transport). nil, error, unplanned when no quest of the list can be planned. The "Not here" marks covering
+-- every place of a quest are erased here (Geo.StartPlaces), before the solver (spec 004 FR-025).
+function Geo.Facts(pos, opts)
+  opts = opts or {}
+  local cp, err, unplanned = Geo.CustomPlanSteps(pos, UnitLevel("player"))
+  if not cp then return nil, err, unplanned end
+  local near = opts.near and Pb.NearRules(cp, opts.near)
+  local P = { quests = {} }
+  Pb.Constants(P)
+  Pb.Player(P, pos)
+  Pb.World(P, true)
+  local facts = Pb.Facts(P, cp, near)
+  facts.ban = opts.ban
+  return facts
+end
+
+---------------------------------------------------------------------------
 -- /fqp dump: capture for the test bench
 ---------------------------------------------------------------------------
 -- Capture work, spread over several frames (Geo.Yield).
+-- The facts (Pb.Facts) are captured beside the former problem, with the same world (spec 004 FR-028).
 function Pb.Capture(P)
   local cp = Geo.CustomPlanSteps(P.player.pos, P.player.level)
   if cp then Pb.Custom(P, cp) end
   Pb.World(P)
   P.cells = Pb.Grid(P)
+  if cp then P.facts = Pb.Facts(P, cp) end
 end
 
 function Pb.Run(P)

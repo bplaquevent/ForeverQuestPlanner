@@ -49,7 +49,8 @@ end
 -- Drop rate (%) of an item on an NPC, in Questie's order: manual corrections, then the private server
 -- data (quest-only drops, measured on players having the quest), then Wowhead's (every kill counted:
 -- far too low for an item that only drops during the quest). Questie's own DropDB when Questie is
--- loaded, otherwise the same order on the tables shipped with QuestieDB. nil: unknown.
+-- loaded and it knows a rate for the monster, otherwise the same order on the tables shipped with QuestieDB
+-- (spec 004 FR-020). nil: unknown.
 K.DROP_WOWHEAD, K.DROP_PSERVER = -1, -2 -- correction pointing to another table (Questie's DropDB.correctionKeys)
 local function DropRate(itemId, npcId)
   if Geo.dropDB == nil then
@@ -61,7 +62,7 @@ local function DropRate(itemId, npcId)
   end
   if Geo.dropDB and Geo.dropDB.tablePserver then -- Questie loaded and its drop tables ready
     local ok, r = Guard(Geo.dropDB.GetItemDroprate, itemId, npcId)
-    if ok then return type(r) == "table" and r[1] or nil end
+    if ok and type(r) == "table" and r[1] then return r[1] end
   end
   if Geo.drops == nil then
     Geo.drops = false
@@ -902,15 +903,18 @@ local function AddCreditTarget(add, o)
 end
 
 -- Target of an item to collect for a quest: where it drops (monsters, objects), with the average
--- drop rate.
+-- drop rate and each monster's. A loot only when a monster dropping it stands somewhere; otherwise
+-- used at an object holding it, else bought (spec 004 FR-018).
 function Geo.AddItemTarget(add, itemId, questId)
   -- Drop rate: average over the monsters, each weighted by its number of spawns (the ones met).
-  local pts, rateSum, rateN = {}, 0, 0
+  local pts, rateSum, rateN, rates, located = {}, 0, 0, {}, false
   local npcs = Geo.DropSources("npc", QGet(QDB.Item, itemId, "npcDrops") or {}, questId)
   for i = 1, #npcs do
     local spawns = EntityPoints("npc", npcs[i])
     for _, p in ipairs(spawns) do pts[#pts + 1] = p end
+    if #spawns > 0 then located = true end
     local r = DropRate(itemId, npcs[i])
+    rates[npcs[i]] = r
     if r and #spawns > 0 then
       local n = SpawnCount(npcs[i])
       rateSum, rateN = rateSum + r * n, rateN + n
@@ -920,7 +924,8 @@ function Geo.AddItemTarget(add, itemId, questId)
   for i = 1, #objs do
     for _, p in ipairs(EntityPoints("object", objs[i])) do pts[#pts + 1] = p end
   end
-  local kind = (#npcs == 0 and #objs > 0) and "object" or "item"
+  local kind = located and "item" or "object"
+  if not located then npcs = {} end -- no monster to kill
   if #pts == 0 then
     -- Not dropped by anything located: sold by vendors (QuestieDB `vendors`): one purchase.
     -- Every vendor of the player's faction (a common item has many: the nearest one is chosen later).
@@ -935,7 +940,8 @@ function Geo.AddItemTarget(add, itemId, questId)
   end
   local ids = {}
   for i = 1, #npcs do ids[i] = npcs[i] end
-  add(kind, QGet(QDB.Item, itemId, "name"), pts, rateN > 0 and rateSum / rateN or nil, npcs[1], #ids > 0 and ids or nil)
+  add(kind, QGet(QDB.Item, itemId, "name"), pts, rateN > 0 and rateSum / rateN or nil, npcs[1], #ids > 0 and ids or nil,
+    rates)
 end
 
 -- Static quest targets: located objectives, start, end.
@@ -944,17 +950,17 @@ local function QuestTargets(id)
   if t then return t end
   t = { id = id }
   local calls = 0
-  local function add(kind, name, points, rate, mob, mobIds)
+  local function add(kind, name, points, rate, mob, mobIds, rates)
     calls = calls + 1
     if #points > 0 then
-      local tg = { kind = kind, name = name, points = points, rate = rate, mobIds = mobIds or (mob and { mob }) }
-      -- Monster level (min/max average) for the XP earned by killing it.
+      -- ord: its place in the database's list of objectives, located or not (the numbers of the text).
+      local tg = { kind = kind, name = name, points = points, rate = rate, mobIds = mobIds or (mob and { mob }),
+        rates = rates, ord = calls }
+      -- Monster level (min/max average) for the XP earned by killing it; its rank, even without a level
+      -- (spec 004 FR-019).
       if mob then
         tg.mobLevel = Geo.MobLevel(mob)
-        if tg.mobLevel then
-          local rank = QGet(QDB.Npc, mob, "rank")
-          tg.elite = K.ELITE_RANKS[rank] or false
-        end
+        tg.elite = K.ELITE_RANKS[QGet(QDB.Npc, mob, "rank")] or false
       end
       t[#t + 1] = tg
     end
@@ -1009,18 +1015,21 @@ local function QuestTargets(id)
     if #t > before then t[#t].sourceItem = itemId end
   end
   local hasSource = #t > nPlaced
-  -- Quantities read from the objective text ("Kill 8 ogres…"), default values otherwise.
+  -- Quantities read from the objective text ("Kill 8 ogres…"): the i-th number to the i-th objective of the
+  -- database's list (spec 004 FR-017); a talk or a place counts 1; default values otherwise.
   local texts, nums = QGet(QDB.Quest, id, "objectivesText"), {}
   if type(texts) == "table" then
     for _, s in ipairs(texts) do
       for n in tostring(s):gmatch("(%d+)") do
-        local v = tonumber(n)
-        if v and v > 1 and v <= 50 then nums[#nums + 1] = v end
+        nums[#nums + 1] = tonumber(n)
       end
     end
   end
-  for i, tg in ipairs(t) do
-    tg.defaultCount = tg.sourceItem and 1 or nums[i] or ((tg.kind == "kill" or tg.kind == "item") and 6 or 1)
+  for _, tg in ipairs(t) do
+    local one = tg.sourceItem or tg.kind == "talk" or tg.kind == "explore"
+    local n = nums[tg.ord]
+    if not (n and n > 1 and n <= 50) then n = nil end -- a number out of these bounds is not a count
+    tg.defaultCount = one and 1 or n or ((tg.kind == "kill" or tg.kind == "item") and 6 or 1)
     -- Objective done at a place with the source item (object, NPC, area): after the item.
     if hasSource and not tg.sourceItem and tg.kind ~= "kill" and tg.kind ~= "item" then tg.needsSource = true end
   end

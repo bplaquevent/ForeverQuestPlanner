@@ -42,7 +42,7 @@ describe("FR-011 objectives read in order", function()
   end)
 end)
 
-describe("FR-012 loot / use an object / buy; at most 6 [OQ-018]", function()
+describe("FR-012 loot / use an object / buy; at most 6 [004 FR-018]", function()
   it("loots an item dropped by monsters or objects, monsters first", function()
     local _, ns, _, fake = M.gameData()
     fake.npc[24] = { spawns = at(4) }
@@ -66,11 +66,13 @@ describe("FR-012 loot / use an object / buy; at most 6 [OQ-018]", function()
     assert.are.equal("buy", g.kind)
     assert.are.equal(1, #g.points)
   end)
-  it("stays a loot when its monsters stand nowhere but an object drops it (OQ-018)", function()
+  it("is used at the object when its monsters stand nowhere (004 FR-018)", function()
     local _, ns, _, fake = M.gameData()
     fake.object[60] = { spawns = at(6) }
     fake.item[7] = { npcDrops = { 25 }, objectDrops = { 60 } }
-    assert.are.equal("item", itemTarget(ns, 7).kind)
+    local g = itemTarget(ns, 7)
+    assert.are.equal("object", g.kind)
+    assert.is_nil(g.mob)
   end)
   it("looks at 6 sources at most", function()
     local _, ns = M.gameData()
@@ -78,7 +80,7 @@ describe("FR-012 loot / use an object / buy; at most 6 [OQ-018]", function()
   end)
 end)
 
-describe("FR-013 count needed [OQ-017]", function()
+describe("FR-013 count needed [004 FR-017]", function()
   local function counts(ns, q, t)
     local out = {}
     for _, r in ipairs(ns.RemainingTargets(q, t)) do out[#out + 1] = r.count end
@@ -102,14 +104,15 @@ describe("FR-013 count needed [OQ-017]", function()
     end }
     assert.are.same({ 1 }, counts(ns, nil, { id = 1, tg("kill", "Wolf") }))
   end)
-  it("reads the numbers of the text in order, between 2 and 50, else 6 to kill or loot, 1 else (OQ-017)", function()
+  it("gives the i-th number of the text to the i-th objective of the database, between 2 and 50, else 6 to kill or "
+    .. "loot, 1 else (004 FR-017)", function()
     local _, ns, _, fake = M.gameData()
     fake.npc[24], fake.npc[26] = { spawns = at(1) }, { spawns = at(2) }
     fake.object[60] = { spawns = at(3) }
     fake.quest[1] = { objectives = { { { 24 }, { 99 }, { 26 } } },
       objectivesText = { "Slay 8 wolves, 3 bears and 4 boars; 1 rat; 51 bats" } }
     local t = ns.QuestTargets(1)
-    assert.are.same({ 8, 3 }, { t[1].defaultCount, t[2].defaultCount })
+    assert.are.same({ 8, 4 }, { t[1].defaultCount, t[2].defaultCount })
     fake.quest[2] = { objectives = { { { 24 } }, { { 60 } } } }
     t = ns.QuestTargets(2)
     assert.are.same({ 6, 1 }, { t[1].defaultCount, t[2].defaultCount })
@@ -164,21 +167,21 @@ describe("FR-014 sampling, dungeon entrance", function()
   end)
 end)
 
-describe("FR-015 monster level, elite [OQ-005][OQ-019]", function()
+describe("FR-015 monster level, elite [OQ-005][004 FR-019]", function()
   it("is the rounded mean of the levels", function()
     local _, ns, _, fake = M.gameData()
     fake.npc[1], fake.npc[2], fake.npc[3] = { minLevel = 10, maxLevel = 13 }, { minLevel = 10, maxLevel = 11 }, {}
     assert.are.same({ 12, 11 }, { ns.Geo.MobLevel(1), ns.Geo.MobLevel(2) })
     assert.is_nil(ns.Geo.MobLevel(3))
   end)
-  it("marks the elites by rank, not without a level (OQ-019)", function()
+  it("marks the elites by rank, even without a level (004 FR-019)", function()
     local _, ns, _, fake = M.gameData()
     fake.npc[1] = { spawns = at(1), minLevel = 10, rank = 1 }
     fake.npc[2] = { spawns = at(2), minLevel = 10, rank = 0 }
     fake.npc[3] = { spawns = at(3), rank = 1 }
     for id = 1, 3 do fake.quest[id] = { objectives = { { { id } } } } end
     assert.are.same({ true, false }, { ns.QuestTargets(1)[1].elite, ns.QuestTargets(2)[1].elite })
-    assert.is_nil(ns.QuestTargets(3)[1].elite)
+    assert.is_true(ns.QuestTargets(3)[1].elite)
   end)
   it("takes a loot's level and rank from its first monster (OQ-005)", function()
     local _, ns, _, fake = M.gameData()
@@ -191,7 +194,7 @@ describe("FR-015 monster level, elite [OQ-005][OQ-019]", function()
   end)
 end)
 
-describe("FR-016 drop rate [OQ-005][OQ-020]", function()
+describe("FR-016 drop rate [OQ-005][004 FR-020]", function()
   it("averages Questie's rates weighted by the spawns, without the monsters standing nowhere", function()
     local _, ns, _, fake = M.gameData()
     local many = {}
@@ -202,13 +205,13 @@ describe("FR-016 drop rate [OQ-005][OQ-020]", function()
     ns.Geo.dropDB = { tablePserver = true, GetItemDroprate = function(_, npc) return { rates[npc] } end }
     assert.near((10 * 100 + 90) / 101, itemTarget(ns, 7).rate, 1e-9)
   end)
-  it("stays unknown when Questie knows none, whatever the tables (OQ-020)", function()
+  it("reads the database's tables when Questie knows no rate for the monster (004 FR-020)", function()
     local _, ns, _, fake = M.gameData()
     fake.npc[40] = { spawns = at(1) }
     fake.item[7] = { npcDrops = { 40 } }
     ns.Geo.dropDB = { tablePserver = true, GetItemDroprate = function() return {} end }
     ns.Geo.drops = { fix = {}, wowhead = { [7] = { [40] = 30 } }, pserver = {} }
-    assert.is_nil(itemTarget(ns, 7).rate)
+    assert.are.equal(30, itemTarget(ns, 7).rate)
   end)
   it("reads QuestieDB's tables in Questie's order", function()
     local _, ns, _, fake = M.gameData()

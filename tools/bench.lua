@@ -3,6 +3,7 @@
 -- (Solver.lua, the same file as in the game) on it.
 --
 -- Usage: lua5.1 tools/bench.lua <file> [--char NAME] [--save NAME] [--steps] [--evals N] [--custom N] [--service]
+--        [--facts]
 --   <file>       the SavedVariables file (WTF/Account/<ACCOUNT>/SavedVariables/ForeverQuestPlanner.lua)
 --                or a saved case (tools/cases/<name>.lua)
 --   --char NAME  character to use ("Name-Realm"; default: the most recent capture)
@@ -13,6 +14,7 @@
 --   --service    service shortcut test: a service step at the place of the last quest step, that must
 --                come first
 --   --steps      print every step of the Roadbooks
+--   --facts      print what the facts of the new solver hold (specs/004-solver-rewrite), then stop
 
 local root = ((arg[0]:match("^(.*)/[^/]*$")) or ".") .. "/.."
 
@@ -34,6 +36,8 @@ while arg[i] do
     i = i + 1
   elseif a == "--steps" then
     opts.steps = true
+  elseif a == "--facts" then
+    opts.facts = true
   elseif a == "--service" then
     opts.service = true
   elseif not file then
@@ -45,7 +49,7 @@ while arg[i] do
 end
 if not file then
   fail("usage: lua5.1 tools/bench.lua <file> [--char NAME] [--save NAME] [--steps] [--evals N] [--custom " ..
-    "N] [--service]")
+    "N] [--service] [--facts]")
 end
 if opts.service and not opts.custom then fail("--service: with --custom") end
 
@@ -193,6 +197,23 @@ for _, s in ipairs(w.recall) do
     Time(s.ready), Time(s.cd), s.charges and (", " .. s.charges .. " charges") or ""))
 end
 print(string.format("List: %d quests", P.custom and #(P.custom.tasks or P.custom.list or {}) or 0))
+
+-- The facts of the new solver: their counts.
+if opts.facts then
+  local F = P.facts
+  if not F then
+    print("Facts: captured before facts")
+    os.exit(0)
+  end
+  local points, spawns = 0, 0
+  for _, st in ipairs(F.steps) do
+    points = points + #(st.points or {})
+    for _, m in ipairs(st.objective and st.objective.monsters or {}) do spawns = spawns + #(m.spawns or {}) end
+  end
+  print(string.format("Facts: %d quests, %d steps, %d points, %d spawns, %d rules, %d not planned", Count(F.quests),
+    #F.steps, points, spawns, #(F.rules or {}), #(F.unplanned or {})))
+  os.exit(0)
+end
 
 -- A Roadbook computed in game, evaluated again by the solver.
 local function Report(name, b)

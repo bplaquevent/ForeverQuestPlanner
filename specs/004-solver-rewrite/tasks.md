@@ -85,22 +85,22 @@ written last (T049), so that every commit passes `tools/test.sh`.
 captures cases in game while the solver is written. **Independent Test**: `/fqp dump` in game, then
 `tools/bench.lua <SavedVariables> --facts` prints the facts' counts.
 
-- [ ] T006 [P] [US1] Spec `tests/solver/facts_spec.lua` first (game session of
+- [X] T006 [P] [US1] Spec `tests/solver/facts_spec.lua` first (game session of
   `tests/computation/support.lua` `M.gameData`): describes `Geo.QuestFacts`, `Geo.Facts`, and
   `FR-002 facts only`, `FR-017 numbers follow the database's objectives`, `FR-018 loot needs a located
   monster`, `FR-019 rank without a level`, `FR-020 database rates when the drop data is empty`,
   `FR-022 profession level at pick-up`, `FR-025 the solver writes no saved data` (Phase 10 adds its
   solver half). Recipes in the appendix.
-- [ ] T007 [US1] `Geo.lua` fact readings (FR-017–FR-020), in place: `Geo.QuestTargets` gives the i-th
+- [X] T007 [US1] `Geo.lua` fact readings (FR-017–FR-020), in place: `Geo.QuestTargets` gives the i-th
   number of the objectives text to the i-th objective of the database's list, located or not, and 1 to
   a talk or place objective; `Geo.AddItemTarget` makes "loot" only when a dropping monster has a
   located point, else "use an object" when an object holding it is located, else "buy"; the elite flag
   is read from the rank whatever the level (line ~955); `DropRate` reads the database's rates (spec 003
   FR-016 step 2) when Questie's drop data gives no rate for the monster.
-- [ ] T008 [US1] Update spec 003's checks whose expected values these decisions change (SC-002):
+- [X] T008 [US1] Update spec 003's checks whose expected values these decisions change (SC-002):
   `tests/computation/objectives_spec.lua` describes of FR-012 (OQ-018), FR-013 (OQ-017), FR-015
   (OQ-019), FR-016 (OQ-020): expected values of spec 004, label `[OQ-0xx]` replaced by `[004 FR-0xx]`.
-- [ ] T009 [US1] `Planner.lua` `Geo.QuestFacts(task, pos)`: the fact steps of a task (data-model.md
+- [X] T009 [US1] `Planner.lua` `Geo.QuestFacts(task, pos)`: the fact steps of a task (data-model.md
   Facts `steps[i]`), from what `MakeStops` reads, without `work`, `xp`, chosen spot or objective order:
   pick-up places (`Geo.StartPlaces`, one step per place with `place = i`) or the giver's points; one
   objective step per remaining target with `objective = { kind, count, sourceItem, needsSource,
@@ -109,7 +109,7 @@ captures cases in game while the solver is written. **Independent Test**: `/fqp 
   with `atPickUp` true for the database's level of a quest not in the log (FR-022); the turn-in with
   the finish points; `instance` on every point inside a dungeon. `MakeStops` stays for the former
   solver until Phase 11.
-- [ ] T010 [US1] `Problem.lua` `Geo.Facts(pos)`: the facts of data-model.md: `player` (as
+- [X] T010 [US1] `Problem.lua` `Geo.Facts(pos)`: the facts of data-model.md: `player` (as
   `Pb.Player`), `xpTable` (`Geo.XPNeededTable()`), `settings` (`Pb.Constants`' values and the four
   player settings), `world` (`Pb.World` live), `quests[id]` (title, qLevel and baseXP of `QDB.xp`, xpNow
   for a log quest, reqLevel, inLog, complete, `prereq = { all, any }` from `QuestPrereqs` kept to the
@@ -117,7 +117,7 @@ captures cases in game while the solver is written. **Independent Test**: `/fqp 
   list through `Geo.QuestFacts`, the service step first), `rules` (`Geo.ApplyNearFirst`'s and the
   service's as index pairs), `ban`, `unplanned` (the game's reasons of spec 003 FR-008). The "Not here"
   marks are handled by `Geo.StartPlaces` before the solver (FR-025).
-- [ ] T011 [US1] `Problem.lua` `Geo.BenchDump`: saves `facts = Geo.Facts(pos)` beside the former
+- [X] T011 [US1] `Problem.lua` `Geo.BenchDump`: saves `facts = Geo.Facts(pos)` beside the former
   fields (contracts/capture.md, FR-028). `Migrations.lua`: capture step 1 (version 2 → 3) changes nothing (a
   capture of version 2 has no facts); its test in `tests/test_migrations.lua`. `tools/bench.lua`
   `--facts`: prints the counts of quests, steps, points, spawns, or "captured before facts".

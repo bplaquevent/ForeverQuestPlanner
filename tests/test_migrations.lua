@@ -38,7 +38,7 @@ end
 do
   local M = Engine()
   check("current versions", M.Current("settings") == 3 and M.Current("questLogs") == 2
-    and M.Current("capture") == 2)
+    and M.Current("capture") == 3)
   check("version absent: the first", M.Version("settings", {}) == 1)
   check("version read", M.Version("settings", { dataVersion = 2 }) == 2)
   for _, v in ipairs({ 0, -1, 1.5, "2" }) do
@@ -47,6 +47,10 @@ do
   check("capture: field version, first 2", M.sets.capture.field == "version" and M.sets.capture.first == 2)
   check("capture below the first: the first", M.Version("capture", { version = 1 }) == 2
     and M.Version("capture", {}) == 2)
+  local v2 = { version = 2, char = "A-R", world = { nodes = {} } }
+  local v3 = M.Run("capture", v2)
+  check("capture 2 -> 3: nothing changes but the version (no facts before)", v3 ~= v2 and v3.version == 3
+    and v3.char == "A-R" and v3.facts == nil and #v3.world.nodes == 0 and v2.version == 2)
 
   local cur = { dataVersion = 3, x = 1 }
   check("current: the same table, unchanged", M.Run("settings", cur) == cur and same(cur, { dataVersion = 3, x = 1 }))
