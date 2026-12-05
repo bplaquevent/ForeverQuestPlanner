@@ -10,7 +10,8 @@ No way to run the game here: check with `tools/test.sh` (needs Docker running), 
 (`tools/docker/`: Lua 5.1, busted, luacov, luacheck, git) `tools/check.sh` (compiles every file, luacheck with
 `.luacheckrc`, which holds the one list of the game's globals, `ns.X` imported before its export, new solver
 conventions, references of the constitution) and `tests/run.sh` (tests with the game faked by `tests/harness.lua`,
-then the busted specs `tests/**/*_spec.lua` and the new solver's coverage).
+then the busted specs `tests/**/*_spec.lua`, among them the Roadbook computation's checks, one per
+requirement of spec 003, in `tests/computation/`, and the new solver's coverage).
 New solver: files `Solver/` as the `.toc` lists them, `ns.RouteSolver.<Module>.<Function>`, tests in `tests/solver/`;
 `tools/check_solver.lua` checks its conventions (see its header).
 Roadbook solver: test bench `lua5.1 tools/bench.lua <SavedVariables or tools/cases/*.lua>` on a problem captured by
