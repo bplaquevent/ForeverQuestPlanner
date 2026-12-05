@@ -273,7 +273,7 @@ maintainer's agreement.
   former problem: the former solver's route, its order mapped to the facts' steps by (quest id, kind,
   place or objective index; an unmapped step reported), evaluated by `Simulate.Run`; prints that total,
   and in Phase 9 the new route's (`Plan.Run`) beside it (SC-004).
-- [ ] T030 [US1] `Problem.lua` `Geo.BenchDump`: with a list, also records `measure` = evaluations of
+- [X] T030 [US1] `Problem.lua` `Geo.BenchDump`: with a list, also records `measure` = evaluations of
   `Simulate.Evaluate` on the list's order repeated for 30 s in the computation's coroutine
   (`Geo.RunSliced`, the game's context); `tools/bench.lua --facts` prints evaluations per second.
   Maintainer, in game: a list of 20 quests, `/fqp dump`; the figure in `research.md` R11 (SC-006).

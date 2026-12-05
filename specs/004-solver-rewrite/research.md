@@ -102,3 +102,8 @@
   the evaluations per second, written here before the search is tuned (SC-006). `Plan.Run`'s own figure
   is read again at the switch (T048).
 - **Rationale**: the game/bench speed ratio was never measured (plan of 2026-11-28).
+- **Measured** (2026-12-06, case `tools/cases/hunter-orgrimmar-20q.lua`: 20 quests, 42 placed steps, the
+  list's order): 16 260 evaluations in 30 s in game, 542 per second; the bench, 2 661 per second: the game
+  is about 4.9 times slower. Within 30 s in game the search of a 20-quest list gets about 16 000
+  evaluations, under the 40 000 of `maxEvals`: the time limit, not the evaluations, ends it (T037 tunes the
+  search for that budget).

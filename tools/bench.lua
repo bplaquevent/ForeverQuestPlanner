@@ -309,33 +309,41 @@ local function CustomFrom(n)
   end
   return out
 end
--- --compare: the former route's order (its steps mapped to the facts' steps by quest, kind, objective kind
--- and rank among the quest's steps alike), evaluated by the new solver (Simulate.Run; its own teleports).
+-- --compare: the former route's order (each of its steps mapped to the facts' step of the same quest, kind and
+-- objective kind holding the point nearest its place, each fact step once), evaluated by the new solver
+-- (Simulate.Run; its own teleports).
 local function Compare(route)
   if not P.facts then
     print("  compare: captured before facts")
     return
   end
   local NP = RS.Plan.Prepare(P.facts)
-  local function keyer()
-    local seen = {}
-    return function(id, kind)
-      local k = tostring(id) .. ":" .. tostring(kind)
-      seen[k] = (seen[k] or 0) + 1
-      return k .. ":" .. seen[k]
-    end
-  end
-  local factKey, byKey = keyer(), {}
-  for _, st in ipairs(NP.steps) do
-    byKey[factKey(st.quest or "service", st.kind .. (st.objective and st.objective.kind or ""))] = st
-  end
   local factKinds = { item = "loot", object = "use", explore = "place" } -- (Planner.lua K.FACT_KINDS)
-  local formerKey, fact = keyer(), {}
+  local byKey = {}
+  for _, st in ipairs(NP.steps) do
+    local key = tostring(st.quest or "service") .. ":" .. st.kind .. (st.objective and st.objective.kind or "")
+    byKey[key] = byKey[key] or {}
+    table.insert(byKey[key], st)
+  end
+  local fact, taken = {}, {}
   for _, st in ipairs(P.custom.steps) do
     for _, m in ipairs(st.kind == "dungeon" and st.members or { st }) do
       local ok = m.obj and m.obj.kind
-      fact[m.ci or m] = byKey[formerKey(m.kind == "service" and "service" or m.id, -- (a spot variant: its ci)
-        m.kind .. (ok and (factKinds[ok] or ok) or ""))]
+      local key = tostring(m.kind == "service" and "service" or m.id) .. ":" .. m.kind
+        .. (ok and (factKinds[ok] or ok) or "")
+      local best, bd
+      for _, f in ipairs(byKey[key] or {}) do
+        if not taken[f] then
+          local d = math.huge
+          for _, p in ipairs(f.points) do
+            local dp = m.p and S.Dist(m.p, p)
+            if dp and dp < d then d = dp end
+          end
+          if not best or d < bd then best, bd = f, d end
+        end
+      end
+      if best then taken[best] = true end
+      fact[m.ci or m] = best -- (a spot variant: its ci)
     end
   end
   local core, used, unmapped = { NP.start }, {}, 0
