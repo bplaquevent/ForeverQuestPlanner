@@ -49,8 +49,9 @@ if not file then
 end
 if opts.service and not opts.custom then fail("--service: with --custom") end
 
--- The addon's files in pure Lua, the same as in the game: the solver (Solver.lua) and the saved data steps
--- (Migrations.lua). An addon file is called with the addon name and namespace.
+-- The addon's files in pure Lua, the same as in the game: the solver (Solver.lua), the new solver (the
+-- Solver/ files of the .toc, run from the repository's root) and the saved data steps (Migrations.lua). An
+-- addon file is called with the addon name and namespace.
 local ns = {}
 local function LoadAddonFile(name)
   local chunk, err = loadfile(root .. "/" .. name)
@@ -58,6 +59,8 @@ local function LoadAddonFile(name)
   chunk("ForeverQuestPlanner", ns)
 end
 LoadAddonFile("Solver.lua")
+local addonFiles = dofile(root .. "/tests/harness.lua").files()
+for _, f in ipairs(dofile(root .. "/tools/check_solver.lua").SolverFiles(addonFiles)) do LoadAddonFile(f) end
 LoadAddonFile("Migrations.lua")
 local S, Migrations = ns.Solver, ns.Migrations
 
