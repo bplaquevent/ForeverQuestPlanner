@@ -189,15 +189,15 @@ maintainer's agreement.
 **Goal**: spots, loot weighting, every step's time on the spot, point chosen by travel time.
 **Independent Test**: `spots_spec.lua`, `objectives_spec.lua`.
 
-- [ ] T019 [P] [US4] Specs first: `tests/solver/spots_spec.lua`, `tests/solver/objectives_spec.lua`
+- [X] T019 [P] [US4] Specs first: `tests/solver/spots_spec.lua`, `tests/solver/objectives_spec.lua`
   (with `FR-013 escort walks the travel model`, `FR-014 point chosen by travel time`, `FR-016 one set
   of monsters for level, rank and rate`, `FR-019 an elite of unknown level timed as an elite`,
   `FR-021 escort with several places`); spec 003's FR-024 and FR-027–FR-030 values reused.
-- [ ] T020 [US4] `Solver/Spots.lua`: `Spots.Build(monsters)` (from `Geo.Spots`, `Planner.lua:295`:
+- [X] T020 [US4] `Solver/Spots.lua`: `Spots.Build(monsters)` (from `Geo.Spots`, `Planner.lua:295`:
   groups within 100 yd of their centre, ≥ 3 spawns, the spawn nearest the centre, sorted by size);
   `Spots.Factor(spot, kills)` (from `Geo.SpotFactor`, `Planner.lua:343`); `Spots.Candidates(step)`:
   the 8 most populated spots when there are any, else the step's sampled points (research R6).
-- [ ] T021 [US4] `Solver/Objectives.lua`: `Objectives.Monsters(objective)` → level (rounded mean
+- [X] T021 [US4] `Solver/Objectives.lua`: `Objectives.Monsters(objective)` → level (rounded mean
   weighted by `n`), elite share, rate (weighted by `n`), over the monsters with a known rate and a point
   (FR-016; the level of all when no rate is known); `Objectives.PerUnit(objective, settings)` (spec 003
   FR-028; time per monster = (1 − share) × MOB_TIME + share × ELITE_MOB_TIME, an elite of unknown level

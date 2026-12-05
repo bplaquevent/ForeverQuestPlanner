@@ -20,6 +20,17 @@ M.sets = {
     -- 2 -> 3: the facts of the new solver (specs/004-solver-rewrite) beside the problem; a capture of
     -- version 2 has none, so nothing changes.
     function() end,
+    -- 3 -> 4: the facts' settings gain the profession time, the escort's speed and margin and the elite
+    -- ranks, with the values the addon had then.
+    function(capture)
+      local k = capture.facts and capture.facts.settings
+      if not k then return end
+      local added = { SKILL_TIME = 20, ESCORT_SPEED = 2.5, ESCORT_MARGIN = 90,
+        ELITE_RANKS = { [1] = true, [2] = true, [3] = true } }
+      for name, v in pairs(added) do
+        if k[name] == nil then k[name] = v end
+      end
+    end,
   } },
 }
 

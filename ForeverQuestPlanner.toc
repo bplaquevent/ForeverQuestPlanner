@@ -20,6 +20,8 @@ Solver\XP.lua
 Solver\World.lua
 Solver\Walk.lua
 Solver\Network.lua
+Solver\Spots.lua
+Solver\Objectives.lua
 Core.lua
 Migrations.lua
 SavedData.lua

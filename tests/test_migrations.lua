@@ -38,7 +38,7 @@ end
 do
   local M = Engine()
   check("current versions", M.Current("settings") == 3 and M.Current("questLogs") == 2
-    and M.Current("capture") == 3)
+    and M.Current("capture") == 4)
   check("version absent: the first", M.Version("settings", {}) == 1)
   check("version read", M.Version("settings", { dataVersion = 2 }) == 2)
   for _, v in ipairs({ 0, -1, 1.5, "2" }) do
@@ -49,8 +49,14 @@ do
     and M.Version("capture", {}) == 2)
   local v2 = { version = 2, char = "A-R", world = { nodes = {} } }
   local v3 = M.Run("capture", v2)
-  check("capture 2 -> 3: nothing changes but the version (no facts before)", v3 ~= v2 and v3.version == 3
+  check("capture 2 -> 4: nothing changes but the version (no facts before)", v3 ~= v2 and v3.version == 4
     and v3.char == "A-R" and v3.facts == nil and #v3.world.nodes == 0 and v2.version == 2)
+  local c3 = { version = 3, facts = { settings = { MOB_TIME = 30, SKILL_TIME = 40 } } }
+  local c4 = M.Run("capture", c3)
+  local k = c4.facts.settings
+  check("capture 3 -> 4: the facts' settings completed, a value present kept", c4.version == 4
+    and k.MOB_TIME == 30 and k.SKILL_TIME == 40 and k.ESCORT_SPEED == 2.5 and k.ESCORT_MARGIN == 90
+    and k.ELITE_RANKS[1] and k.ELITE_RANKS[3] and not k.ELITE_RANKS[0] and c3.facts.settings.ESCORT_SPEED == nil)
 
   local cur = { dataVersion = 3, x = 1 }
   check("current: the same table, unchanged", M.Run("settings", cur) == cur and same(cur, { dataVersion = 3, x = 1 }))
