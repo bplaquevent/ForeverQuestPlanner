@@ -327,7 +327,7 @@ maintainer's agreement.
 
 ## Phase 10: Steps on the spot first, services, skipped transport (US7, Priority: P2)
 
-- [ ] T038 [US7] `tests/solver/plan_spec.lua`: `FR-025 the solver writes no saved data`: `Plan.Run` on
+- [X] T038 [US7] `tests/solver/plan_spec.lua`: `FR-025 the solver writes no saved data`: `Plan.Run` on
   facts frozen with a metatable raising on any write (facts and settings) succeeds; the near-first
   rules and the service first (facts `rules`) hold in the route; the ban of spec 003 FR-026 applies on
   the first leg.

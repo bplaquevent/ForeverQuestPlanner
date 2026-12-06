@@ -193,3 +193,44 @@ describe("FR-003 one source", function()
     assert.are.equal(RS.XP.Quest(20, 1000, 30, 60), Plan.QuestXP({ qLevel = 20, baseXP = 1000 }, 30, 60))
   end)
 end)
+
+-- facts with every table refusing a new key (__newindex), and a deep copy to compare a changed value with.
+local function frozen(t, seen)
+  seen = seen or {}
+  if type(t) ~= "table" or seen[t] then return t end
+  seen[t] = true
+  for _, v in pairs(t) do frozen(v, seen) end
+  return setmetatable(t, { __newindex = function(_, k) error("facts written: " .. tostring(k)) end })
+end
+
+local function copy(t, seen)
+  seen = seen or {}
+  if type(t) ~= "table" then return t end
+  if seen[t] then return seen[t] end
+  local out = {}
+  seen[t] = out
+  for k, v in pairs(t) do out[k] = copy(v, seen) end
+  return out
+end
+
+describe("FR-025 the solver writes no saved data", function()
+  it("plans frozen facts, keeping their rules and the skipped transport, without changing them", function()
+    -- 1: take at B (x = 6000, a flight away), 2: near-first rule: the service (x = 6100) before the take.
+    local f = M.facts({ quests = { [1] = q() }, steps = { step("take", 1, 6000), step("turnin", 1, 6050),
+      { kind = "service", points = { pt(6100) } } }, world = flights,
+      ban = { mode = "flight", from = pt(0), to = pt(6000) } })
+    f.rules = { { 3, 1 } }
+    local before = copy(f)
+    frozen(f)
+    local out = Plan.Run(f, ctx())
+    assert.are.same(before, copy(f))
+    assert.are.equal("service take turnin", kinds(out))
+    assert.are.same({}, out.route[1].legs)
+    assert.near(6100 * walk, out.route[1].travel, 1e-9)
+    local free = M.facts({ quests = { [1] = q() }, steps = { step("take", 1, 6000), step("turnin", 1, 6050),
+      { kind = "service", points = { pt(6100) } } }, world = flights })
+    local plain = Plan.Run(free, ctx())
+    assert.are.equal("flight", plain.route[1].legs[1].mode)
+    assert.are.equal("take turnin service", kinds(plain))
+  end)
+end)
