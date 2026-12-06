@@ -335,6 +335,8 @@ L["No Roadbook. Fill the list with the \"Add\" button (or \"Add all\" on a categ
   "Aucun Roadbook. Remplis la liste avec le bouton \"Ajouter\" (ou \"Tout ajouter\" sur une " ..
   "catégorie) des onglets Autour de moi, Journal et Disponibles. Le Roadbook est calculé à chaque " ..
   "changement de la liste : il fait toutes les quêtes de la liste au plus vite, et le bouton Objectif le suit."
+L["No Roadbook: no quest of the list can be planned (see below)."] =
+  "Aucun Roadbook : aucune quête de la liste ne peut être planifiée (voir ci-dessous)."
 L["No such place found."] = "Aucun lieu de ce type trouvé."
 L["no turn-in NPC of your faction"] = "aucun PNJ de rendu de ta faction"
 L["No usable quest found around you."] = "Aucune quête exploitable trouvée autour de toi."

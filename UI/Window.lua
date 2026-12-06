@@ -138,10 +138,12 @@ local function RenderXP()
   -- No Roadbook: how to make one (and why the last computation failed).
   if not fz and not searching then
     if State.lastPlanError then qItems[#qItems + 1] = { text = Color(K.DESC.bad, State.lastPlanError) } end
-    qItems[#qItems + 1] = { text = Color("ffd100",
-      L["No Roadbook. Fill the list with the \"Add\" button (or \"Add all\" on a category) of the Around " ..
+    local allLeftOut = #Geo.CustomList() > 0 and next(State.customUnplanned or {}) ~= nil
+    local text = allLeftOut and L["No Roadbook: no quest of the list can be planned (see below)."]
+      or L["No Roadbook. Fill the list with the \"Add\" button (or \"Add all\" on a category) of the Around " ..
       "me, Quest log and Available tabs. The Roadbook is computed at each change of the list: it does " ..
-      "every quest of the list in the least time, and the Objective button follows it."]) }
+      "every quest of the list in the least time, and the Objective button follows it."]
+    qItems[#qItems + 1] = { text = Color("ffd100", text) }
   end
   local before = #qItems
   local shown, total = Geo.RoadbookQuestItems(qItems, fz, query)

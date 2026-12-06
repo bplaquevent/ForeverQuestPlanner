@@ -728,7 +728,7 @@ function Geo.RoadbookQuests(fz)
   local list, entry, why = Geo.CustomList(), {}, {}
   for _, it in ipairs(list) do entry[it.id] = it end
   for _, u in ipairs((fz and fz.info.unplanned) or State.customUnplanned or {}) do why[u.id] = u.reason end
-  for _, it in ipairs(list) do add(it.id, it.title, it.level, fz ~= nil) end
+  for _, it in ipairs(list) do add(it.id, it.title, it.level, fz ~= nil or why[it.id] ~= nil) end
   local logById, plevel = LogById(), UnitLevel("player")
   for _, it in ipairs(quests) do
     it.reason = why[it.id]
