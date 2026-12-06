@@ -8,8 +8,8 @@
   small budget (cold start, unreliable gains); evaluation only (finds nothing).
 - **R3 Cost**: `Geo.Facts` reads the game and is heavy; only the position changes between checks. The facts
   and P are cached with the saved plan; `Plan.Reposition(P, pos)` replaces `P.player` (copy with the new
-  position) and `P.start`. The cache is dropped when the list, the saved plan, the ways back or the
-  character's level change (FR-004's state). Rejected: `Geo.Facts` per check (seconds).
+  position) and `P.start`. The cache is dropped when the list, the saved plan, the keys to come (a step done: `Geo.MarkDone`
+  changes the step in place), the ways back or the character's level change (FR-004's state). Rejected: `Geo.Facts` per check (seconds).
 - **R4 Never worse**: `facts.incumbent` (the saved keys in order) is tried first by `Search.Run`
   (`Search.Try`): the result is never worse; `Result.kept` is true when no strictly better route was found.
   The game then keeps the saved plan and says so once (US1 scenario 4). Bonus: every recompute is warm-started.
@@ -26,7 +26,9 @@
 - **R8 Mismatch**: the saved keys must be exactly the placed steps of P (done steps excluded). A step saved by
   0.1.1 has no key, a list or quest change leaves different steps: no check (those have their own triggers).
 - **R9 Measure**: bench `--improve` (time of a check on a saved case); in game one `Geo.Trace("adapt", …)`
-  line per search with its elapsed time, read with `/fqp trace` (SC-002).
+  line per search with its elapsed time, read with `/fqp trace` (SC-002). The reading of the game's facts
+  (`Geo.Facts`, spread over frames, after a step done or a change of list) is timed and recorded apart: the
+  1 s of SC-002 is the search's, the 20 ms per frame applies to both.
 
 ## Alternatives × principles
 
