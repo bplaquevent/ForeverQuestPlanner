@@ -142,7 +142,7 @@ describe("Geo.Facts", function()
     assert.are.equal("service take turnin", kinds(F.steps))
     assert.are.same({ { 1, 2 }, { 1, 3 } }, F.rules)
   end)
-  it("gives the steps on the spot first as rules", function()
+  it("gives no rule for steps on the spot first any more (spec 005 FR-007)", function()
     local _, ns, _, fake = game()
     quest(fake, 1)
     quest(fake, 2)
@@ -152,11 +152,7 @@ describe("Geo.Facts", function()
     local key = listFacts(ns, { 1, 2 }).steps[3].key
     local F = Geo.Facts(pt(0), { near = { keys = { [key] = true } } })
     assert.are.equal("take turnin take turnin", kinds(F.steps))
-    local before = {}
-    for _, r in ipairs(F.rules) do
-      if r[1] == 3 then before[#before + 1] = r[2] end
-    end
-    assert.are.same({ 1, 2, 4 }, before)
+    assert.are.same({}, F.rules)
   end)
   it("fails as the list does when no quest can be located", function()
     local _, ns = game()

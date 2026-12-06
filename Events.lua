@@ -126,7 +126,6 @@ On({ "PLAYER_LOGIN" }, function()
     Guard(Geo.PassTick) -- zone passes learned on foot
     Guard(Geo.LearnMountSpeed)
   end)
-  C_Timer.NewTicker(3, function() Guard(CP.NearbyCheck) end) -- steps on the spot first (Roadbook.lua)
   C_Timer.NewTicker(K.ADAPT_TICK, function() Guard(CP.AdaptCheck) end) -- adaptive following (Roadbook.lua)
   if CP.CHECKPOINT_TOGGLE.get() then CP.CreateCheckpointButton() end
   ScheduleSnapshot()

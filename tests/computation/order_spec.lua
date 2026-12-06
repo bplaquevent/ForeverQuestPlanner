@@ -157,75 +157,10 @@ describe("FR-040 pick-up below its level [004 FR-005][004 FR-006]", function()
 end)
 
 describe("FR-041 steps on the spot first", function()
-  local function follow()
+  it("is amended by spec 005: no fixed radius, one check of the time left", function()
     local t = M.follow()
-    local Geo, CP = t.Geo, t.CP
-    Geo.Tracking = function() return true end
-    Geo.ServicePending = function() return nil end
-    CP.StepDone = function() return false end
-    CP.Busy = function() return false end
-    t.replans = {}
-    CP.Replan = function(_, opts)
-      t.replans[#t.replans + 1] = opts.near
-      return true
-    end
-    return t
-  end
-  local function check(second, extra)
-    local t = follow()
-    if extra then extra(t) end
-    M.freeze(t.Geo, M.gameStep("turnin", 1, 5000), second)
-    t.CP.NearbyCheck()
-    return t.replans[1]
-  end
-  it("brings a step within 150 yd before the others", function()
-    local near = check(M.gameStep("take", 2, 100))
-    assert.is_true(near.keys["take:2"])
-    assert.is_nil(check(M.gameStep("take", 2, 200)))
-  end)
-  it("does nothing when the step comes first already, while busy, with a service, or below its level", function()
-    local t = follow()
-    M.freeze(t.Geo, M.gameStep("take", 2, 100), M.gameStep("turnin", 1, 5000))
-    t.CP.NearbyCheck()
-    assert.are.equal(0, #t.replans)
-    assert.is_nil(check(M.gameStep("take", 2, 100), function(x) x.CP.Busy = function() return true end end))
-    assert.is_nil(check(M.gameStep("take", 2, 100), function(x)
-      x.Geo.ServicePending = function() return { kind = "vendor" } end
-    end))
-    assert.is_nil(check(M.gameStep("take", 2, 100), function(x) x.data[2] = { requiredLevel = 31 } end))
-  end)
-  it("takes an objective up to the character's level + 2, an elite one up to − 2", function()
-    local function objective(level)
-      return M.gameStep("obj", 2, 100, { task = { id = 2, title = "q2", level = level } })
-    end
-    assert.is_not_nil(check(objective(32)))
-    assert.is_nil(check(objective(33)))
-    local function elite(t) t.Geo.IsEliteQuest = function() return true end end
-    assert.is_not_nil(check(objective(28), elite))
-    assert.is_nil(check(objective(29), elite))
-    assert.is_nil(check(objective(20), function(t)
-      elite(t)
-      t.ns.Settings().noElite = true
-    end))
-  end)
-  it("brings every step of the city first", function()
-    local near = check(M.gameStep("take", 2, 3000), function(t)
-      t.Geo.ZoneIdAt = function(p) return p.x < 4000 and 1453 or nil end
-    end)
-    assert.is_true(near.keys["take:2"])
-    assert.are.equal(1453, near.city)
-  end)
-  it("checks every 3 s", function()
-    local env, ns, log = M.session()
-    local tickers = {}
-    env.C_Timer.NewTicker = function(interval, fn) tickers[#tickers + 1] = { interval = interval, fn = fn } end
-    log.fire("ADDON_LOADED", "ForeverQuestPlanner")
-    log.fire("PLAYER_LOGIN")
-    local calls = 0
-    ns.CP.NearbyCheck = function() calls = calls + 1 end
-    for _, tk in ipairs(tickers) do
-      if tk.interval == 3 then tk.fn() end
-    end
-    assert.are.equal(1, calls)
+    assert.is_nil(t.CP.NearbyCheck)
+    assert.is_nil(t.ns.K.NEARBY_RADIUS)
+    assert.is_function(t.CP.AdaptCheck)
   end)
 end)

@@ -525,14 +525,6 @@ function Geo.IsEliteQuest(id)
   return v
 end
 
--- Highest level of a quest whose steps can be brought first (CP.StepLevelOk), from your level (or the
--- required level, if higher); -math.huge for an elite quest when "Include elite quests" is unchecked.
-function Geo.MaxQuestLevel(id, plevel, reqLevel)
-  local elite = Geo.IsEliteQuest(id)
-  if elite and Settings().noElite then return -math.huge end -- "Include elite quests" unchecked
-  return math.max(plevel, reqLevel or 0) + (elite and K.MAX_ELITE_GAP or K.MAX_LEVEL_GAP)
-end
-
 local function CurrentZoneNames()
   local names = {}
   local function add(n) if n and n ~= "" then names[n] = true end end

@@ -213,33 +213,33 @@ alone decide what can come first.
 
 ### Tests for US3 (write first)
 
-- [ ] T032 [P] [US3] `tests/adaptive/removal_spec.lua`: `describe("FR-007 the old rule is gone")`:
+- [X] T032 [P] [US3] `tests/adaptive/removal_spec.lua`: `describe("FR-007 the old rule is gone")`:
   `CP.NearbyCheck`, `CP.RouteRules`, `CP.StepLevelOk`, `CP.nearSeen`, `Geo.ApplyNearFirst`,
   `Geo.StepsReachable`, `Geo.MaxQuestLevel`, `K.NEARBY_RADIUS`, `K.NEARBY_KINDS` are nil; `Geo.Facts(pos,
   { near = {...} })` adds no rule. `describe("FR-008 unchanged recomputations")`: `CP.CheckLanding`,
   `CP.Reroute`, `CP.RecallCheck`, `CP.AheadCheck` exist. `describe("FR-010 no saved data change")`:
   `Migrations.Current("settings")` equals the value noted at T001.
-- [ ] T033 [P] [US3] `tests/adaptive/rules_spec.lua`: `describe("FR-006 only the solver's rules")`: facts of one
+- [X] T033 [P] [US3] `tests/adaptive/rules_spec.lua`: `describe("FR-006 only the solver's rules")`: facts of one
   quest (take, obj, turnin), player next to the turn-in: `Plan.Improve`'s best order keeps the turn-in after the
   objective (best is feasible); an objective of a quest five levels above the character comes first when it
   saves time (no level limit of the check).
-- [ ] T034 [US3] `tests/computation/order_spec.lua` `describe("FR-041 steps on the spot first")`: rewritten:
+- [X] T034 [US3] `tests/computation/order_spec.lua` `describe("FR-041 steps on the spot first")`: rewritten:
   one `it("is amended by spec 005: no fixed radius, one check of the time left")` asserting `CP.NearbyCheck`
   and `K.NEARBY_RADIUS` are nil and `CP.AdaptCheck` exists (the behaviour is in `tests/adaptive/`).
 
 ### Implementation for US3
 
-- [ ] T035 [US3] Remove: `CP.NearbyCheck`, `K.NEARBY_RADIUS`, `K.NEARBY_KINDS`, `CP.nearSeen`, `CP.StepLevelOk`,
+- [X] T035 [US3] Remove: `CP.NearbyCheck`, `K.NEARBY_RADIUS`, `K.NEARBY_KINDS`, `CP.nearSeen`, `CP.StepLevelOk`,
   `CP.RouteRules` and the 3 s `CP.NearbyCheck` ticker (`Roadbook.lua`, `Events.lua`); `Geo.ApplyNearFirst`,
   `Geo.StepsReachable` (`Custom.lua`); `Geo.MaxQuestLevel` (`Planner.lua`, keep `Geo.IsEliteQuest`, used by
   `UI/QuestDesc.lua`); the `opts.near` branch of `Geo.Facts` (`Problem.lua`) and its mention in the comment of
   `CP.Replan`'s callers; `K.MAX_ELITE_GAP` and the elite settings stay (read by `UI/Settings.lua`
   and `Core.lua`).
-- [ ] T036 [US3] Remove their tests: delete `tests/test_near_first.lua`; in `tests/test_roadbook_follow.lua` the
+- [X] T036 [US3] Remove their tests: delete `tests/test_near_first.lua`; in `tests/test_roadbook_follow.lua` the
   section "3. steps on the spot first"; in `tests/test_elite.lua` the `Geo.MaxQuestLevel` checks;
   `t.replans`/`opts.near` helpers of `tests/computation/support.lua` if unused; `Locales/frFR.lua`:
   `"Step nearby first: "` and `"Steps in this city first: "`.
-- [ ] T037 Checkpoint: `tools/test.sh` green; commit `refactor(roadbook): drop the fixed-radius steps on the
+- [X] T037 Checkpoint: `tools/test.sh` green; commit `refactor(roadbook): drop the fixed-radius steps on the
   spot first`.
 
 ---
