@@ -94,11 +94,6 @@ function Geo.StepDetailLines(st)
     add(D.good, st.laterFM and L["for later trips"] or L["used afterwards by the route"])
   end
   if st.escort then add(D.warn, "~" .. FormatTime(st.work or 0) .. L[", do not interrupt"]) end
-  if st.kind == "take" then
-    if task.levelWarn and task.reqLevel then
-      add(D.warn, string.format(L["level %d required: not reached by this route"], task.reqLevel))
-    end
-  end
   if st.kind == "obj" and st.spot then
     add(st.spots and st.spots > 1 and D.warn or D.meta, string.format(L["spot of %d monsters"], st.spot.n) ..
       (st.spots and st.spots > 1 and L[", the most efficient (travel + density)"] or ""))

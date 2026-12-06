@@ -251,16 +251,10 @@ for _, g in ipairs(okA and a.instances or {}) do cats[#cats + 1] = g.kind .. "/"
 table.sort(cats)
 local got = table.concat(cats, " ")
 check("log categories: " .. got, got == "dungeon/La Mine:1 dungeon/Zone:1 pvp/Bassin Arathi:1 raid/Zone:1")
-local function task(id) return { id = id, title = "Q" .. id, stops = {}, pres = {} } end
 local function visitTitle(...)
-  local tasks = {}
-  for _, id in ipairs({ ... }) do
-    local t = task(id)
-    t.stops = { { kind = "obj", p = { instance = "Lieu" }, task = t, xp = 0 } }
-    tasks[#tasks + 1] = t
-  end
-  local v = Geo.GroupDungeons(tasks)
-  return v[1] and v[1].task.title
+  local steps = {}
+  for _, id in ipairs({ ... }) do steps[#steps + 1] = { kind = "obj", task = { id = id, title = "Q" .. id } } end
+  return Geo.VisitTitle(steps, "Lieu")
 end
 check("visit PvP: " .. tostring(visitTitle(1)), visitTitle(1) == "JcJ : Lieu")
 check("visit: every kind, in order: " .. tostring(visitTitle(1, 2, 3)), visitTitle(1, 3,

@@ -1,6 +1,7 @@
 -- Saved data migrations: the engine (Migrations.lua alone), then the login, a failed migration, data of a
 -- newer version and the test bench captures, through the real files (tests/harness.lua).
--- No step is shipped yet: the test steps TS below are put into ns.Migrations once Migrations.lua is loaded.
+-- The engine is checked with the test steps TS below, put into ns.Migrations once Migrations.lua is loaded; the
+-- steps shipped are checked apart (Shipped).
 local H = dofile("tests/harness.lua")
 local check, finish = H.checker()
 
@@ -26,6 +27,24 @@ local function TS(M, fail)
 end
 
 ---------------------------------------------------------------------------
+-- Shipped steps: settings 1 -> 2 (specs/004-solver-rewrite FR-029)
+---------------------------------------------------------------------------
+do
+  local ns = {}
+  assert(loadfile("Migrations.lua"))("ForeverQuestPlanner", ns)
+  local M = ns.Migrations
+  local step = { kind = "take", at = 10, task = { id = 7, title = "Q", levelWarn = true, reqLevel = 40 } }
+  local d = { dataVersion = 1, chars = { ["A-R"] = { roadbook = { steps = { step, { kind = "travel", task = {} } },
+    info = { count = 1 } } }, ["B-R"] = { custom = { list = {} } } } }
+  local out = M.Run("settings", d)
+  local rb = out.chars["A-R"].roadbook
+  check("settings 1 -> 2: levelWarn removed, the steps kept", out.dataVersion == M.Current("settings")
+    and #rb.steps == 2 and rb.steps[1].task.levelWarn == nil and rb.steps[1].task.reqLevel == 40
+    and rb.steps[1].at == 10 and rb.steps[1].key == nil and rb.info.count == 1 and step.task.levelWarn == true)
+  check("settings 1 -> 2: a character without a Roadbook kept", same(out.chars["B-R"], { custom = { list = {} } }))
+end
+
+---------------------------------------------------------------------------
 -- Engine
 ---------------------------------------------------------------------------
 local function Engine(fail)
@@ -38,7 +57,7 @@ end
 do
   local M = Engine()
   check("current versions", M.Current("settings") == 3 and M.Current("questLogs") == 2
-    and M.Current("capture") == 2)
+    and M.Current("capture") == 6)
   check("version absent: the first", M.Version("settings", {}) == 1)
   check("version read", M.Version("settings", { dataVersion = 2 }) == 2)
   for _, v in ipairs({ 0, -1, 1.5, "2" }) do
@@ -47,6 +66,22 @@ do
   check("capture: field version, first 2", M.sets.capture.field == "version" and M.sets.capture.first == 2)
   check("capture below the first: the first", M.Version("capture", { version = 1 }) == 2
     and M.Version("capture", {}) == 2)
+  local v2 = { version = 2, char = "A-R", world = { nodes = {} } }
+  local v3 = M.Run("capture", v2)
+  check("capture 2 -> 6: nothing changes but the version (no facts before)", v3 ~= v2 and v3.version == 6
+    and v3.char == "A-R" and v3.facts == nil and #v3.world.nodes == 0 and v2.version == 2)
+  local c3 = { version = 3, facts = { settings = { MOB_TIME = 30, SKILL_TIME = 40 } } }
+  local c4 = M.Run("capture", c3)
+  local k = c4.facts.settings
+  check("capture 3 -> 6: the facts' settings completed, a value present kept", c4.version == 6
+    and k.MOB_TIME == 30 and k.SKILL_TIME == 40 and k.ESCORT_SPEED == 2.5 and k.ESCORT_MARGIN == 90
+    and k.ELITE_RANKS[1] and k.ELITE_RANKS[3] and not k.ELITE_RANKS[0] and c3.facts.settings.ESCORT_SPEED == nil)
+  local c5 = M.Run("capture", { version = 4, facts = { steps = {} } })
+  check("capture 4 -> 6: nothing changes but the version (no measure before)", c5.version == 6
+    and c5.measure == nil and #c5.facts.steps == 0)
+  local c6 = M.Run("capture", { version = 5, facts = { steps = {} }, custom = { steps = {} } })
+  check("capture 5 -> 6: the former problem kept, nothing changes but the version", c6.version == 6
+    and c6.custom ~= nil and #c6.facts.steps == 0)
 
   local cur = { dataVersion = 3, x = 1 }
   check("current: the same table, unchanged", M.Run("settings", cur) == cur and same(cur, { dataVersion = 3, x = 1 }))

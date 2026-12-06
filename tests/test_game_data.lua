@@ -116,28 +116,26 @@ local escort = { tg = { kind = "explore", points = { p }, needsSource = true }, 
 local item = { tg = { kind = "item", points = { p }, sourceItem = 7 }, count = 1 }
 local task = { id = 8, kind = "take", xp = 10, remaining = { escort, item }, targets = { start = { p },
   finish = { p } } }
-local ok, stops = pcall(ns.MakeStops, task, p, 10)
-check("escort waiting for its item: both planned, the item first: " .. tostring(not ok and stops or ""),
-  ok and stops and #stops == 4 and stops[2].r == item and stops[3].r == escort)
+local ok, stops = pcall(Geo.QuestFacts, task, p)
+check("escort waiting for its item: both planned, the item before it: " .. tostring(not ok and stops or ""),
+  ok and stops and #stops == 4 and stops[2].objective.needsSource and stops[2].escort
+  and stops[3].objective.sourceItem == 7)
 
--- hunting spot: chosen on the solver's travel times. One spot across the continent but by zeppelin,
--- one on another continent far from where the boat lands.
+-- hunting spot: chosen on the solver's travel times (spec 004 FR-014). One spot across the continent but by
+-- zeppelin, one on another continent far from where the boat lands.
 do
-  local S = ns.Solver
+  local CS = dofile("tests/computation/support.lua")
+  local RS = ns.RouteSolver
   local function at(c, x) return { c = c, x = x, y = 0 } end
-  local P = { world = { docks = { { name = "A", p = at(0, 100) }, { name = "B", p = at(0, 30000) },
-      { name = "C", p = at(1, 0) } }, links = { { 1, 2, "zeppelin" }, { 1, 3, "boat" } } },
-    k = { PATH_FACTOR = 1, PASS_PATH_FACTOR = 1, PASS_MIN = 300, DANGER_MARGIN = 5, DANGER_FACTOR = 3,
-      FLIGHT_SPEED = 30, FLIGHT_OVERHEAD = 10, TRANSPORT_TIME = 60, K_HUBS = 4, CROSS_CONTINENT = 480 } }
-  local W = S.World(P)
-  local oldWorld, oldNet = Geo.World, Geo.Net
-  Geo.World = function() return W end
-  Geo.Net = function(speed) return S.Network(W, {}, speed) end
   local zeppelin, abroad = { p = at(0, 30100), n = 8 }, { p = at(1, 20000), n = 8 }
-  local r = { tg = { kind = "kill", spots = { abroad, zeppelin } }, count = 3 }
-  local spot, spots, kills = Geo.BestSpot(r, at(0, 0), 10, 10)
-  check("hunting spot: the fastest to reach, by transport", spot == zeppelin and spots == 2 and kills == 3)
-  Geo.World, Geo.Net = oldWorld, oldNet
+  local P = RS.Plan.Prepare(CS.facts({ world = { docks = { { name = "A", p = at(0, 100) },
+      { name = "B", p = at(0, 30000) }, { name = "C", p = at(1, 0) } },
+      links = { { 1, 2, "zeppelin" }, { 1, 3, "boat" } } },
+    quests = { [1] = CS.quest({ inLog = true }) },
+    steps = { { kind = "obj", quest = 1, points = { abroad.p }, objective = { kind = "kill", count = 3 },
+      cands = { { p = abroad.p, spot = abroad }, { p = zeppelin.p, spot = zeppelin } } } } }))
+  local c = RS.Objectives.Choose(P, P.net0, 10, at(0, 0), P.placed[1])
+  check("hunting spot: the fastest to reach, by transport", c and c.spot == zeppelin)
 end
 
 -- maximum reputation

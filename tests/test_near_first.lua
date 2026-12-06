@@ -1,5 +1,6 @@
--- Steps on the spot first and the order of a quest's objectives: an objective kept at its place among
--- them (talking, an event, a place to reach...) does not come before the ones planned ahead of it.
+-- Steps on the spot first (spec 003 FR-041) on the solver's order rules, the only ones (spec 004 FR-015: a
+-- quest's objectives free between its pick-up and its turn-in): the facts' (Geo.ApplyNearFirst) and the saved
+-- Roadbook's (CP.RouteRules).
 local H = dofile("tests/harness.lua")
 local check, finish = H.checker()
 
@@ -10,7 +11,7 @@ for i, f in ipairs(files) do
   if f == "Roadbook.lua" then
     hooks[files[i - 1]] = function(ns)
       ns.PlayerPos = function() return here end
-      ns.AllPrereqs = function() return {} end
+      ns.QuestPrereqs = function(id) return id == 2 and { 1 } or {}, {} end
     end
   end
 end
@@ -24,57 +25,61 @@ CP.Busy = function() return false end
 Geo.Tracking = function() return true end
 Geo.ServicePending = function() return nil end
 
--- A quest to do: its objectives in their planned order ({ kind, distance from the player }), then its
--- turn-in, far away.
+local RS = ns.RouteSolver
+
+-- Quest 1 to do: its objectives ({ kind, distance from the player }), then its turn-in, far away; with quest 2,
+-- its follow-up, to pick up near the player and turn in far away. The game steps, in that order.
 local function quest(...)
-  local task = { id = 1, title = "Q", kind = "do", stops = {}, pres = {} }
-  for i, o in ipairs({ ... }) do
-    task.stops[i] = { kind = "obj", task = task, p = { c = 0, x = o[2], y = 0 }, work = 1,
-      r = { count = 1, tg = { kind = o[1], name = "target" .. i } } }
-  end
-  task.stops[#task.stops + 1] = { kind = "turnin", task = task, p = { c = 0, x = 5000, y = 0 }, work = 1 }
-  task.order = task.stops
+  local task = { id = 1, title = "Q", kind = "do" }
   local steps = {}
-  for i, s in ipairs(task.stops) do steps[i] = s end
-  return task, steps
+  for i, o in ipairs({ ... }) do
+    local tg = { kind = o[1], name = "target" .. i, ref = "npc:" .. i }
+    steps[i] = { kind = "obj", task = task, p = { c = 0, x = o[2], y = 0 }, work = 1, key = "obj:1:npc:" .. i,
+      r = { count = 1, tg = tg } }
+  end
+  steps[#steps + 1] = { kind = "turnin", task = task, p = { c = 0, x = 5000, y = 0 }, work = 1, key = "turnin:1" }
+  local follow = { id = 2, title = "F", kind = "take" }
+  steps[#steps + 1] = { kind = "take", task = follow, p = { c = 0, x = 10, y = 0 }, work = 1, key = "take:2" }
+  steps[#steps + 1] = { kind = "turnin", task = follow, p = { c = 0, x = 6000, y = 0 }, work = 1, key = "turnin:2" }
+  return steps
 end
 
-local function after(pred, b, a)
-  local n = 0
-  for _, p in ipairs(pred[b] or {}) do if p == a then n = n + 1 end end
-  return n
+-- The facts of those steps, prepared (Plan.Prepare).
+local function prepared(steps)
+  local fsteps = {}
+  for i, s in ipairs(steps) do
+    fsteps[i] = { kind = s.kind, quest = s.task.id, points = { s.p }, key = s.key,
+      objective = s.r and { kind = s.r.tg.kind, count = 1 } or nil }
+  end
+  local q = { qLevel = 30, baseXP = 100, inLog = true, prereq = { all = {}, any = {} } }
+  local f = { qLevel = 30, baseXP = 100, inLog = false, prereq = { all = { 1 }, any = {} } }
+  return RS.Plan.Prepare(dofile("tests/solver/support.lua").facts({ quests = { [1] = q, [2] = f },
+    steps = fsteps }))
 end
 
-local function nearFirst(task, steps, ...)
-  local pred = Geo.CustomConstraints({ task })
+-- The rules of the steps wanted first (Geo.ApplyNearFirst): { before = { key, ... } } by key after.
+local function nearFirst(steps, ...)
   local keys = {}
-  for _, s in ipairs({ ... }) do keys[Geo.StepKey(s)] = true end
-  return Geo.ApplyNearFirst({ task }, steps, pred, { keys = keys }), pred
+  for _, s in ipairs({ ... }) do keys[s.key] = true end
+  local out = {}
+  for _, r in ipairs(Geo.ApplyNearFirst(prepared(steps), { keys = keys })) do out[r[2]] = (out[r[2]] or 0) + 1 end
+  return out
 end
 
--- the objective to talk, planned after the monsters
+-- an objective nearby: brought first, whatever its kind (talk, event, place...)
 do
-  local task, steps = quest({ "kill", 3000 }, { "talk", 20 })
-  local kill, talk = steps[1], steps[2]
-  check("an objective kept at its place: after the one before it", after(Geo.CustomConstraints({ task }), talk,
-    kill) == 1)
-  local n, pred = nearFirst(task, steps, talk)
-  check("nearby alone: not brought first", n == 0 and after(pred, kill, talk) == 0)
-  n = nearFirst(task, steps, kill, talk)
-  check("with the one before it nearby: both first", n == 2)
-end
-
--- monsters, items and objects: in any order
-do
-  local task, steps = quest({ "kill", 3000 }, { "object", 20 })
-  local pred = Geo.CustomConstraints({ task })
-  check("free objectives: no order between them", after(pred, steps[2], steps[1]) == 0)
-  check("free objective nearby: brought first", nearFirst(task, steps, steps[2]) == 1)
+  local steps = quest({ "kill", 3000 }, { "talk", 20 })
+  local first = nearFirst(steps, steps[2])
+  check("an objective nearby: before every other step", first["obj:1:npc:1"] == 1 and first["turnin:1"] == 1
+    and first["take:2"] == 1)
+  check("a turn-in nearby, its objectives far: not brought first", next(nearFirst(steps, steps[3])) == nil)
+  check("a follow-up nearby, its prerequisite not turned in first: not brought first",
+    next(nearFirst(steps, steps[4])) == nil)
 end
 
 -- the saved Roadbook, read again as after a reload
 local function replans(...)
-  local _, steps = quest(...)
+  local steps = quest(...)
   local route, tasks = { { kind = "start", p = here } }, {}
   for _, s in ipairs(steps) do
     route[#route + 1] = Geo.DeserializeStep(Geo.SerializeStep(s), tasks)
@@ -86,15 +91,29 @@ local function replans(...)
   CP.NearbyCheck()
   return asked
 end
-check("saved Roadbook: the objective to talk waits, nothing computed", replans({ "kill", 3000 }, { "talk", 20 }) == 0)
-check("saved Roadbook: a free objective nearby: computed", replans({ "kill", 3000 }, { "object", 20 }) == 1)
+check("saved Roadbook: an objective nearby: computed", replans({ "kill", 3000 }, { "talk", 20 }) == 1)
+check("saved Roadbook: only a follow-up nearby: nothing computed", replans({ "kill", 3000 }) == 0)
 
--- the solver gets each of these rules once
+-- one source of order rules: on the same quests, CP.RouteRules gives the rules of Plan.Prepare
 do
-  local task, steps = quest({ "kill", 3000 }, { "talk", 20 })
-  local P = { quests = { [1] = {} } }
-  ns.Problem.Custom(P, { tasks = { task }, steps = steps, pred = Geo.CustomConstraints({ task }), unplanned = {} })
-  check("the solver's rules: the monsters before the talk, once", after(P.custom.pred, 2, 1) == 1)
+  local steps = quest({ "kill", 3000 }, { "talk", 20 })
+  local route, todo = { { kind = "start", p = here } }, {}
+  for i, s in ipairs(steps) do
+    route[i + 1] = s
+    todo[i] = i + 1
+  end
+  local pred = CP.RouteRules(route, todo)
+  local P = prepared(steps)
+  local index, same = {}, true
+  for i, s in ipairs(steps) do index[s] = i end
+  for b, list in pairs(pred) do
+    local want = {}
+    for _, c in ipairs(P.rules.pred[index[b]] or {}) do want[c] = true end
+    for _, a in ipairs(list) do same = same and want[index[a]] == true end
+    same = same and #list == #(P.rules.pred[index[b]] or {})
+  end
+  for ci in pairs(P.rules.pred) do same = same and pred[steps[ci]] ~= nil end
+  check("one source of order rules: the saved Roadbook's are the facts'", same)
 end
 
 finish()

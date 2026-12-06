@@ -5,7 +5,7 @@ local check, finish = H.checker()
 
 -- A session whose timers wait for tick(), with the places and prerequisites given by the test.
 local function session()
-  local data, prereqs, pos = {}, {}, { c = 0, x = 0, y = 0 }
+  local data, pos = {}, { c = 0, x = 0, y = 0 }
   local posKnown, geoReady = true, true
   local hooks = {}
   local files = H.files()
@@ -20,7 +20,6 @@ local function session()
   end)
   before("Roadbook.lua", function(ns)
     ns.PlayerPos = function() if posKnown then return pos end end
-    ns.AllPrereqs = function(id) return prereqs[id] or {} end
     ns.GeoReady = function() return geoReady end
     ns.Snapshot = function() end
   end)
@@ -45,7 +44,7 @@ local function session()
   Geo.ZoneIdAt = function() return nil end
   CP.StepLine = function() return "" end
   CP.RefreshButton = function() end
-  return { env = env, ns = ns, Geo = Geo, CP = CP, State = ns.State, log = log, data = data, prereqs = prereqs,
+  return { env = env, ns = ns, Geo = Geo, CP = CP, State = ns.State, log = log, data = data,
     pos = pos,
     setPosKnown = function(v) posKnown = v end,
     setGeoReady = function(v) geoReady = v end,
@@ -57,7 +56,8 @@ local function session()
 end
 
 local function step(kind, id, x, extra)
-  local s = { kind = kind, p = { c = 0, x = x, y = 0 }, task = { id = id, title = "q" .. tostring(id) }, work = 1 }
+  local s = { kind = kind, p = { c = 0, x = x, y = 0 }, task = { id = id, title = "q" .. tostring(id) }, work = 1,
+    key = kind .. ":" .. tostring(id) .. "@" .. x }
   for k, v in pairs(extra or {}) do s[k] = v end
   return s
 end
@@ -123,15 +123,20 @@ end
 -- 3. steps on the spot first: the place nearby alone, not every place of the quest giver
 do
   local t = session()
-  local Geo = t.Geo
-  local near = step("take", 7, 50, { search = { i = 1, n = 3 } })
-  local far = step("take", 7, 5000, { search = { i = 2, n = 3 } })
-  local other = step("take", 8, 3000)
-  local task = { order = { near, far } }
-  local pred = {}
-  local n = Geo.ApplyNearFirst({ task, { order = { other } } }, { other, near, far }, pred,
-    { keys = { [Geo.StepKey(near)] = true } })
-  check("one place first", n == 1 and pred[far] and pred[far][1] == near and pred[near] == nil)
+  local RS = t.ns.RouteSolver
+  local function take(id, x, key, extra)
+    local st = { kind = "take", quest = id, points = { { c = 0, x = x, y = 0 } }, key = key }
+    for k, v in pairs(extra or {}) do st[k] = v end
+    return st
+  end
+  local q = { qLevel = 30, baseXP = 100, inLog = false, prereq = { all = {}, any = {} } }
+  local P = RS.Plan.Prepare(dofile("tests/solver/support.lua").facts({ quests = { [7] = q, [8] = q },
+    steps = { take(8, 3000, "other"), take(7, 50, "near", { place = 1, places = 2 }),
+      take(7, 5000, "far", { place = 2, places = 2 }) } }))
+  local rules = {}
+  for _, r in ipairs(t.Geo.ApplyNearFirst(P, { keys = { near = true } })) do rules[#rules + 1] = r[1] .. ">" .. r[2] end
+  table.sort(rules)
+  check("one place first: " .. table.concat(rules, " "), table.concat(rules, " ") == "near>far near>other")
 end
 
 -- 4. the alternative prerequisite already in the list is the one kept
@@ -148,7 +153,7 @@ do
   local function nearby(prereqs, ...)
     local t = session()
     local CP, Geo = t.CP, t.Geo
-    for id, p in pairs(prereqs) do t.prereqs[id] = p end
+    for id, p in pairs(prereqs) do t.data[id] = { group = p } end
     local route = freeze(Geo, ...)
     local asked = 0
     Geo.Tracking = function() return true end

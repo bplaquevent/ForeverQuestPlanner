@@ -8,59 +8,65 @@ local function hearth(extra)
   return s
 end
 
--- A character walking 13.5 yd/s (a walk of d yards takes d / 10 s), with this world.
-local function fast(S, fields, extra)
-  local e = { world = fields, player = { speed = 13.5 } }
+local RS = M.solver()
+
+-- Quest i turned in at xs[i] (in the log), a character walking 13.5 yd/s (a walk of d yards takes d / 10 s),
+-- with this world: the prepared problem.
+local function fast(fields, xs, extra)
+  local e = { world = fields, player = { speed = 13.5 }, quests = {}, steps = {} }
   for k, v in pairs(extra or {}) do e[k] = v end
-  return M.problem(S, e)
+  for n, x in ipairs(xs or {}) do
+    e.quests[n] = M.quest({ inLog = true })
+    e.steps[n] = M.step("turnin", n, x)
+  end
+  return M.problem(RS, e)
+end
+
+-- The placed steps of P in their order, run with their teleports: the evaluation and the route.
+local function run(P)
+  local core = { P.start }
+  for _, st in ipairs(P.placed) do core[#core + 1] = st end
+  return RS.Simulate.Run(P, core, M.ctx(RS))
 end
 
 local function count(route, kind) return M.count(route, kind) end
 
 describe("FR-042 teleports [OQ-009]", function()
   it("teleports back when it gains 120 s or more", function()
-    local S = M.solver()
-    local P = fast(S, { recall = { hearth() }, bind = pt(3000) })
-    local res, route = S.Simulate(P, { M.start(), M.step("take", 4000) }, "custom")
+    local res, route = run(fast({ recall = { hearth() }, bind = pt(3000) }, { 4000 }))
     assert.are.equal("hearth", route[2].kind)
     assert.near(270, route[2].gain, 1e-9)
-    assert.near(130, res.time, 1e-9)
+    assert.near(140, res.total, 1e-9)
   end)
   it("never before a step glued to the previous one", function()
-    local S = M.solver()
-    local P = fast(S, { recall = { hearth() }, bind = pt(3000) })
-    local res, route = S.Simulate(P, { M.start(), M.step("take", 4000, { glue = true }) }, "custom")
+    local P = fast({ recall = { hearth() }, bind = pt(3000) }, { 4000 })
+    P.placed[1].glue = true
+    local res, route = run(P)
     assert.are.equal(0, count(route, "hearth"))
-    assert.near(400, res.time, 1e-9)
+    assert.near(410, res.total, 1e-9)
   end)
   it("uses one teleport per leg, the one gaining most", function()
-    local S = M.solver()
     local spell = { key = 3561, p = pt(3900), cast = 30, cd = 0, ready = 0 }
-    local P = fast(S, { recall = { hearth(), spell }, bind = pt(3000) })
-    local _, route = S.Simulate(P, { M.start(), M.step("take", 4000) }, "custom")
+    local _, route = run(fast({ recall = { hearth(), spell }, bind = pt(3000) }, { 4000 }))
     assert.are.equal(1, count(route, "hearth"))
     assert.are.equal(3561, route[2].via)
     assert.near(360, route[2].gain, 1e-9)
   end)
   it("waits for the cooldown between two uses, none before it is ready", function()
-    local S = M.solver()
-    local core = { M.start(), M.step("take", 4000), M.step("take", 100), M.step("take", 4000), M.step("take", 100) }
-    local P = fast(S, { recall = { hearth() }, bind = pt(0) })
-    local _, route = S.Simulate(P, core, "custom")
+    local xs = { 4000, 100, 4000, 100 }
+    local _, route = run(fast({ recall = { hearth() }, bind = pt(0) }, xs))
     assert.are.equal(1, count(route, "hearth"))
-    local Q = fast(S, { recall = { hearth({ ready = 10000 }) }, bind = pt(0) })
-    _, route = S.Simulate(Q, core, "custom")
+    _, route = run(fast({ recall = { hearth({ ready = 10000 }) }, bind = pt(0) }, xs))
     assert.are.equal(0, count(route, "hearth"))
   end)
-  it("makes a route holding a teleport not ready worse than any other, its wait added", function()
-    local S = M.solver()
-    assert.are.equal(1e12 + 1, S.Objective({}, { time = 5, violations = { { kind = "recall" } } }, "custom"))
-    local res = S.Evaluate(fast(S, { recall = { { key = "hearth", ready = 500, cd = 3600 } }, bind = pt(0) }),
-      { M.start(), M.step("take", 1000), { kind = "hearth", via = "hearth", p = pt(0) } })
-    assert.are.equal(400, res.wait)
-    assert.are.equal(1, #res.violations)
-    assert.are.equal("recall", res.violations[1].kind)
-    assert.near(530, res.time, 1e-9)
+  it("makes a route holding a teleport not ready infeasible, its wait added (004 FR-005)", function()
+    local P = fast({ recall = { { key = "hearth", bind = true, ready = 500, cd = 3600, cast = 0 } }, bind = pt(0) },
+      { 1000 })
+    local res = RS.Simulate.Evaluate(P, { P.start, P.placed[1], { kind = "hearth", via = "hearth", p = pt(0),
+      bindDest = true } }, M.ctx(RS))
+    assert.are.same({ 390, 1, false, math.huge }, { res.wait[3], #res.recalls, res.feasible,
+      RS.Simulate.Value(res) })
+    assert.near(500, res.total, 1e-9)
   end)
   it("reads the hearthstone and the class spells known, unless turned off", function()
     local env, ns, log = M.gameData()
@@ -137,39 +143,39 @@ describe("FR-043 bind point, arrival", function()
 end)
 
 describe("FR-044 binding at an inn", function()
-  local function steps() return { M.step("take", 300), M.step("take", 9000), M.step("take", 450) } end
-  local function search(S, fields)
-    local P = M.problem(S, { world = fields })
-    P.custom = M.list(steps())
-    local core = { M.start() }
-    for _, s in ipairs(P.custom.steps) do core[#core + 1] = s end
-    return M.search(S, P, core), P
+  -- Steps at 300, 9000 and 450 walked at 7 yd/s, in that order: the search on them.
+  local function search(fields)
+    local e = { world = fields, quests = {}, steps = {} }
+    for n, x in ipairs({ 300, 9000, 450 }) do
+      e.quests[n] = M.quest({ inLog = true })
+      e.steps[n] = M.step("turnin", n, x)
+    end
+    local P = M.problem(RS, e)
+    return M.search(RS, P, M.route(P, 1, 2, 3)), P
   end
   local inn = { name = "Inn", p = pt(400) }
   it("binds at an inn within 500 yd of a step when the route gains", function()
-    local S = M.solver()
-    local X = search(S, { recall = { hearth() }, inns = { inn } })
-    assert.near(3384.64, X.score, 1e-2)
-    assert.is_true(S.MoveBinds(X))
+    local X = search({ recall = { hearth() }, inns = { inn } })
+    assert.near(17550 * 1.35 / 7 + 30, X.value, 1e-2)
+    assert.is_true(RS.Search.MoveBinds(X))
     local xs = {}
-    for i = 2, #X.core do xs[#xs + 1] = X.core[i].kind .. "@" .. X.core[i].p.x end
-    assert.are.equal("bind@400 take@300 take@9000 take@450", table.concat(xs, " "))
-    assert.near(1833.93, X.score, 1e-2)
-    assert.are.equal(20, X.core[2].work)
+    for i = 2, #X.core do xs[#xs + 1] = X.core[i].kind .. "@" .. RS.Search.Point(X.core[i]).x end
+    assert.are.equal("bind@400 turnin@300 turnin@9000 turnin@450", table.concat(xs, " "))
+    assert.are.equal(20, X.res.onSpot[2])
     local bindAt
     for i, st in ipairs(X.route) do if st.kind == "bind" then bindAt = i end end
-    assert.are.equal(inn.p, X.res.binds[bindAt + 1])
+    assert.are.equal(inn.p, X.res.bind[bindAt + 1])
     assert.are.equal(1, M.count(X.route, "hearth"))
+    assert.is_true(X.value < 17550 * 1.35 / 7 / 1.8)
   end)
   it("does not bind again where the bind point is, without a way back, or far from every step", function()
-    local S = M.solver()
-    assert.is_false(S.MoveBinds((search(S, { recall = { hearth() }, inns = { inn }, bind = pt(420) }))))
-    assert.is_false(S.MoveBinds((search(S, { inns = { inn } }))))
-    assert.is_false(S.MoveBinds((search(S, { recall = { hearth() }, inns = { { name = "Far", p = pt(-600) } } }))))
+    assert.is_false(RS.Search.MoveBinds((search({ recall = { hearth() }, inns = { inn }, bind = pt(420) }))))
+    assert.is_false(RS.Search.MoveBinds((search({ inns = { inn } }))))
+    assert.is_false(RS.Search.MoveBinds((search({ recall = { hearth() }, inns = { { name = "Far", p = pt(-600) } } }))))
   end)
 end)
 
-describe("FR-045 flight masters [OQ-007]", function()
+describe("FR-045 flight masters [OQ-007][004 FR-024]", function()
   it("places a flight master at its NPC, else at its flight point", function()
     local _, ns = M.session({ ["OpenMapLink.lua"] = function(n)
       n.OM.FlightNodes = function() return { [1] = { c = 0, x = 1000, y = 0 } } end
@@ -192,45 +198,45 @@ describe("FR-045 flight masters [OQ-007]", function()
     return { nodes = { { id = 1, p = pt(x) }, { id = 2, p = pt(30000), known = true } },
       edges = { { 1, 2, 30000 - x }, { 2, 1, 30000 - x } }, fms = { { node = 1, p = pt(x), name = "FM" } } }
   end
+  -- The search on steps at these x, in that order, in this world.
+  local function search(world, xs)
+    local e = { world = world, quests = {}, steps = {} }
+    local order = {}
+    for n, x in ipairs(xs) do
+      e.quests[n] = M.quest({ inLog = true })
+      e.steps[n] = M.step("turnin", n, x)
+      order[n] = n
+    end
+    local P = M.problem(RS, e)
+    return M.search(RS, P, M.route(P, unpack(order)))
+  end
   it("activates a flight master within 500 yd of a step, even when the route loses (OQ-007)", function()
-    local S = M.solver()
     for _, case in ipairs({ { 1300, 1 }, { 1600, 0 } }) do
-      local P = M.problem(S, { world = fmWorld(case[1]) })
-      P.custom = M.list({ M.step("take", 1000) })
-      local X = M.search(S, P, { M.start(), P.custom.steps[1] })
-      local before = X.score
-      S.AddNearbyFlightMasters(X)
+      local X = search(fmWorld(case[1]), { 1000 })
+      local before = X.value
+      RS.Search.NearbyFlightMasters(X)
       assert.are.equal(case[2], M.count(X.core, "fm"))
       if case[2] == 1 then
-        assert.near(192.86, before, 1e-2)
-        assert.near(260.71, X.score, 1e-2)
+        assert.near(1000 * 1.35 / 7 + 10, before, 1e-2)
+        assert.near(1000 * 1.35 / 7 + 10 + 300 * 1.35 / 7 + 10, X.value, 1e-2) -- after the step
       end
     end
   end)
   it("tries a flight master within 2500 yd of a step, kept when the route gains", function()
-    local S = M.solver()
-    local function try(x)
-      local P = M.problem(S, { world = fmWorld(x) })
-      P.custom = M.list({ M.step("take", 30000), M.step("take", 0), M.step("take", 30000) })
-      local core = { M.start() }
-      for _, s in ipairs(P.custom.steps) do core[#core + 1] = s end
-      local X = M.search(S, P, core)
-      local before = X.score
-      return S.MoveFlightMasters(X), X, before
-    end
-    local kept, X, before = try(2400)
-    assert.is_true(kept)
-    assert.near(17357.14, before, 1e-2)
-    assert.near(4248.57, X.score, 1e-2)
-    assert.is_false((try(2600)))
+    local X = search(fmWorld(2400), { 30000, 0, 30000 })
+    local before = X.value
+    assert.is_true(RS.Search.MoveFlightMasters(X))
+    assert.near(90000 * 1.35 / 7 + 30, before, 1e-2)
+    assert.is_true(X.value < before / 3)
+    assert.is_false((RS.Search.MoveFlightMasters(search(fmWorld(2600), { 30000, 0, 30000 }))))
   end)
   it("makes the activated flight point usable on the next leg", function()
-    local S = M.solver()
     local w = { nodes = { { id = 1, p = pt(0) }, { id = 2, p = pt(3000), known = true } }, edges = { { 1, 2, 3000 } } }
-    local P = M.problem(S, { world = w })
-    local res = S.Evaluate(P, { M.start(), M.step("fm", 0, { fmNode = 1 }), M.step("take", 3000) })
+    local P = M.problem(RS, { world = w, quests = { [1] = M.quest({ inLog = true }) },
+      steps = { M.step("turnin", 1, 3000) } })
+    local fm = { kind = "fm", node = 1, points = { pt(0) } }
+    local res = RS.Simulate.Evaluate(P, { P.start, fm, P.placed[1] }, M.ctx(RS))
     assert.near(130, res.travel[3], 1e-9)
-    local Q = M.problem(S, { world = w })
-    assert.near(578.571, S.Evaluate(Q, { M.start(), M.step("take", 3000) }).travel[2], 1e-3)
+    assert.near(578.571, RS.Simulate.Evaluate(P, { P.start, P.placed[1] }, M.ctx(RS)).travel[2], 1e-3)
   end)
 end)

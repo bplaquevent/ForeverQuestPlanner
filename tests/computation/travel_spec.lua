@@ -1,35 +1,50 @@
 -- Roadbook computation, travel (spec 003: FR-020 to FR-026).
 local M = dofile("tests/computation/support.lua")
 local pt = M.pt
+local RS = M.solver()
+local Walk, Network = RS.Walk, RS.Network
 
--- A solver and its world from these world fields.
+-- The prepared problem (and its world W) of these world fields.
 local function world(fields, extra)
-  local S = M.solver()
   local e = { world = fields or {} }
   for k, v in pairs(extra or {}) do e[k] = v end
-  local P = M.problem(S, e)
-  return S, S.World(P), P
+  local P = M.problem(RS, e)
+  return P.W, P
+end
+
+-- The travel of each step of a route of pick-ups at xs (quests 1, 2…), as Simulate.Evaluate gives it.
+local function travel(fields, extra, xs)
+  local e = { world = fields or {}, quests = {}, steps = {} }
+  for k, v in pairs(extra or {}) do e[k] = v end
+  for i, x in ipairs(xs) do
+    e.quests[i] = M.quest({ inLog = true })
+    e.steps[i] = M.step("turnin", i, x)
+  end
+  local P = M.problem(RS, e)
+  local r = { P.start }
+  for _, st in ipairs(P.placed) do r[#r + 1] = st end
+  return RS.Simulate.Evaluate(P, r, M.ctx(RS)).travel
 end
 
 describe("FR-020 walk length", function()
   it("is the straight distance × 1.35 at 7 yd/s, none to another continent", function()
-    local S, W = world()
-    assert.near(135, S.WalkCost(W, pt(0), pt(700), 7, 30), 1e-9)
-    assert.are.equal(math.huge, S.WalkCost(W, pt(0), pt(700, 0, 1), 7, 30))
+    local W = world()
+    assert.near(135, Walk.Cost(W, pt(0), pt(700), 7, 30), 1e-9)
+    assert.are.equal(math.huge, Walk.Cost(W, pt(0), pt(700, 0, 1), 7, 30))
   end)
   it("goes through the passes × 1.2 between zones, straight under 200 yd", function()
     local zoneAt = function(p) return p.x < 500 and 1 or 2 end
-    local S, W = world({ zoneAt = zoneAt, passes = { { c = 0, x = 500, y = 300, a = 1, b = 2 } } })
-    assert.near(2 * math.sqrt(340000) * 1.2 / 7, S.WalkCost(W, pt(0), pt(1000), 7, 30), 1e-9)
-    assert.near(199.918, S.WalkCost(W, pt(0), pt(1000), 7, 30), 1e-3)
-    assert.near(190 * 1.35 / 7, S.WalkCost(W, pt(400), pt(590), 7, 30), 1e-9)
+    local W = world({ zoneAt = zoneAt, passes = { { c = 0, x = 500, y = 300, a = 1, b = 2 } } })
+    assert.near(2 * math.sqrt(340000) * 1.2 / 7, Walk.Cost(W, pt(0), pt(1000), 7, 30), 1e-9)
+    assert.near(199.918, Walk.Cost(W, pt(0), pt(1000), 7, 30), 1e-3)
+    assert.near(190 * 1.35 / 7, Walk.Cost(W, pt(400), pt(590), 7, 30), 1e-9)
     local zone3 = function(p) return (p.x < 500 and 1) or (p.x < 1000 and 2) or 3 end
-    local S3, W3 = world({ zoneAt = zone3, passes = { { c = 0, x = 500, y = 0, a = 1, b = 2 },
+    local W3 = world({ zoneAt = zone3, passes = { { c = 0, x = 500, y = 0, a = 1, b = 2 },
       { c = 0, x = 1000, y = 0, a = 2, b = 3 } } })
-    local d, way = S3.WalkWay(W3, pt(0), pt(1500))
+    local d, way = Walk.Way(W3, pt(0), pt(1500))
     assert.are.equal(1500, d)
     assert.are.equal(2, #way)
-    assert.near(1500 * 1.2 / 7, S3.WalkCost(W3, pt(0), pt(1500), 7, 30), 1e-9)
+    assert.near(1500 * 1.2 / 7, Walk.Cost(W3, pt(0), pt(1500), 7, 30), 1e-9)
   end)
 end)
 
@@ -47,28 +62,25 @@ describe("FR-021 speed [OQ-023]", function()
     assert.are.equal(9.8, ns.TravelSpeed())
   end)
   it("divides every walk", function()
-    local S = M.solver()
-    local P = M.problem(S, { player = { speed = 10 } })
-    local res = S.Evaluate(P, { M.start(), M.step("take", 700), M.step("take", 1000) })
-    assert.near(700 * 1.35 / 10, res.travel[2], 1e-9)
-    assert.near(300 * 1.35 / 10, res.travel[3], 1e-9)
+    local t = travel({}, { player = { speed = 10 } }, { 700, 1000 })
+    assert.near(700 * 1.35 / 10, t[2], 1e-9)
+    assert.near(300 * 1.35 / 10, t[3], 1e-9)
   end)
 end)
 
-describe("FR-022 danger [KD-001][OQ-001]", function()
+describe("FR-022 danger [004 FR-011][004 FR-012]", function()
   local zones = { [1] = { min = 30 }, [2] = { min = 33 } }
-  it("makes the whole walk 1.5 times as long through a zone above the level + 2", function()
-    local S, W = world({ zones = zones, zoneAt = function(p) return p.x >= 600 and 2 or 1 end })
-    assert.near(202.5, S.WalkCost(W, pt(0), pt(700), 7, 30), 1e-9)
-    assert.near(135, S.WalkCost(W, pt(0), pt(700), 7, 31), 1e-9)
+  it("makes a piece 1.5 times as long through a zone above the level + 2", function()
+    local W = world({ zones = zones, zoneAt = function(p) return p.x >= 600 and 2 or 1 end })
+    assert.near(202.5, Walk.Cost(W, pt(0), pt(700), 7, 30), 1e-9)
+    assert.near(135, Walk.Cost(W, pt(0), pt(700), 7, 31), 1e-9)
   end)
-  it("does not check a piece of 300 yd or less, nor its start (KD-001)", function()
-    local S, W = world({ zones = { [1] = { min = 30 }, [2] = { min = 40 } },
-      zoneAt = function(p) return p.x >= 200 and 2 or 1 end })
-    assert.near(300 * 1.35 / 7, S.WalkCost(W, pt(0), pt(300), 7, 30), 1e-9)
-    local S2, W2 = world({ zones = { [1] = { min = 30 }, [2] = { min = 40 } },
-      zoneAt = function(p) return p.x < 100 and 2 or 1 end })
-    assert.near(135, S2.WalkCost(W2, pt(0), pt(700), 7, 30), 1e-9)
+  it("checks every piece, short or long, at its start and every quarter (004 FR-011)", function()
+    local hot = { [1] = { min = 30 }, [2] = { min = 40 } }
+    local W = world({ zones = hot, zoneAt = function(p) return p.x >= 200 and 2 or 1 end })
+    assert.near(300 * 1.35 * 1.5 / 7, Walk.Cost(W, pt(0), pt(300), 7, 30), 1e-9)
+    local W2 = world({ zones = hot, zoneAt = function(p) return p.x < 100 and 2 or 1 end })
+    assert.near(202.5, Walk.Cost(W2, pt(0), pt(700), 7, 30), 1e-9)
   end)
 end)
 
@@ -80,21 +92,21 @@ describe("FR-023 network", function()
   it("flies between known flight points: length / 30 + 30", function()
     local f = nodes(true)
     f.edges = { { 1, 2, 3000 } }
-    local S, W, P = world(f)
-    assert.near(130, S.Route(W, pt(0), pt(3000), P.net0, 30), 1e-9)
-    assert.near(157, S.Route(W, pt(-70), pt(3070), P.net0, 30), 1e-9)
+    local W, P = world(f)
+    assert.near(130, Network.Route(W, pt(0), pt(3000), P.net0, 30), 1e-9)
+    assert.near(157, Network.Route(W, pt(-70), pt(3070), P.net0, 30), 1e-9)
   end)
   it("flies over known flight points only", function()
     local f = nodes(false)
     f.edges = { { 1, 3, 1500 }, { 3, 2, 1500 } }
-    local S, W, P = world(f)
-    assert.near(578.571, S.Route(W, pt(0), pt(3000), P.net0, 30), 1e-3)
+    local W, P = world(f)
+    assert.near(578.571, Network.Route(W, pt(0), pt(3000), P.net0, 30), 1e-3)
   end)
   it("takes a line in 180 s, one way", function()
-    local S, W, P = world({ docks = { { name = "a", p = pt(0) }, { name = "b", p = pt(20000) } },
+    local W, P = world({ docks = { { name = "a", p = pt(0) }, { name = "b", p = pt(20000) } },
       links = { { 1, 2, "boat" } } })
-    assert.near(180, S.Route(W, pt(0), pt(20000), P.net0, 30), 1e-9)
-    assert.near(3857.143, S.Route(W, pt(20000), pt(0), P.net0, 30), 1e-3)
+    assert.near(180, Network.Route(W, pt(0), pt(20000), P.net0, 30), 1e-9)
+    assert.near(3857.143, Network.Route(W, pt(20000), pt(0), P.net0, 30), 1e-3)
   end)
   it("keeps the lines of the character's faction, docks within 60 yd merged", function()
     local env, ns = M.session()
@@ -132,42 +144,46 @@ describe("FR-023 network", function()
 end)
 
 describe("FR-024 hunting spots [OQ-016]", function()
+  local function spawns(list)
+    local out = {}
+    for i, xy in ipairs(list) do out[i] = pt(xy[1] * 10, xy[2] * 10) end
+    return out
+  end
   it("groups the spawns within 100 yd, 3 at least, 400 read at most", function()
-    local _, ns, _, fake = M.gameData()
-    fake.npc[1] = { spawns = { [12] = { { 10, 10 }, { 12, 10 }, { 10, 12 }, { 12, 12 }, { 50, 50 }, { 51, 50 },
-      { 50, 51 }, { 90, 90 }, { -1, -1 } } } }
-    local spots = ns.Geo.Spots({ kind = "kill", mobIds = { 1 } })
+    local spots = RS.Spots.Build({ { spawns = spawns({ { 10, 10 }, { 12, 10 }, { 10, 12 }, { 12, 12 }, { 50, 50 },
+      { 51, 50 }, { 50, 51 }, { 90, 90 } }) } })
     assert.are.equal(2, #spots)
     assert.are.same({ 4, 100, 100 }, { spots[1].n, spots[1].p.x, spots[1].p.y })
     assert.are.same({ 3, 500, 500 }, { spots[2].n, spots[2].p.x, spots[2].p.y })
+    local _, ns, _, fake = M.gameData()
     local many = {}
     for i = 1, 450 do many[i] = { i % 90, 10 } end
     fake.npc[2] = { spawns = { [12] = many } }
     assert.are.equal(400, #ns.Geo.AllSpawns(2))
   end)
   it("chooses the spot of least travel and hunting time", function()
-    local _, ns = M.gameData()
-    M.useWorld(ns, {})
-    local near, far = { p = pt(70), n = 3 }, { p = pt(700), n = 20 }
-    local spot, n, kills = ns.Geo.BestSpot({ tg = { kind = "kill", spots = { near, far } }, count = 10 }, pt(0), 7, 30)
-    assert.are.equal(far, spot)
-    assert.are.same({ 2, 10 }, { n, kills })
+    local monsters = { { level = 30, rank = 0, n = 23, spawns = spawns({ { 7, 0 }, { 7.2, 0 }, { 7.4, 0 },
+      { 70, 0 }, { 70, 1 }, { 70, 2 }, { 70, 3 }, { 70, 4 }, { 70, 5 }, { 70, 6 }, { 70, 7 }, { 70, 8 },
+      { 70, 9 }, { 70, -1 }, { 70, -2 }, { 70, -3 }, { 70, -4 }, { 70, -5 }, { 70, -6 }, { 70, -7 }, { 70, -8 },
+      { 70, -9 }, { 71, 0 } }) } }
+    local P = M.problem(RS, { quests = { [1] = M.quest({ inLog = true }) },
+      steps = { M.step("obj", 1, 70, { objective = { kind = "kill", count = 10, monsters = monsters } }) } })
+    local c = RS.Objectives.Choose(P, P.net0, 30, pt(0), P.placed[1])
+    assert.are.same({ 2, 20, 700 }, { #P.placed[1].cands, c.spot.n, c.p.x })
   end)
   it("offers the solver the 8 densest spots, none for an escort", function()
-    local _, ns = M.gameData()
-    local spots = {}
-    for i = 1, 10 do spots[i] = { p = pt(i * 1000), n = 20 } end
-    local tg = { kind = "kill", mobIds = { 1 }, spots = spots }
-    local out = ns.Problem.Spots({ kind = "obj", r = { tg = tg, count = 2 } })
-    assert.are.equal(8, #out)
-    assert.are.equal(45, out[1].work)
-    assert.is_nil(ns.Problem.Spots({ kind = "obj", escort = true, r = { tg = tg, count = 2 } }))
+    local list = {}
+    for i = 1, 10 do
+      for j = 0, 2 do list[#list + 1] = { i * 100, j } end
+    end
+    local o = { kind = "kill", count = 2, monsters = { { level = 30, rank = 0, n = 30, spawns = spawns(list) } } }
+    assert.are.equal(8, #RS.Spots.Candidates({ kind = "obj", objective = o }))
+    assert.are.equal(1, #RS.Spots.Candidates({ kind = "obj", objective = o, escort = true, points = { pt(0) } }))
   end)
-  it("makes one variant per spot 30 yd or more away", function()
-    local S = M.solver()
-    local st = M.step("obj", 0, { spots = { { p = pt(20) }, { p = pt(500) } } })
-    S.Variants(st)
-    assert.are.equal(2, #st.variants)
+  it("makes one place per spot", function()
+    local o = { kind = "kill", count = 2, monsters = { { level = 30, rank = 0, n = 6,
+      spawns = spawns({ { 2, 0 }, { 2, 1 }, { 2, 2 }, { 50, 0 }, { 50, 1 }, { 50, 2 } }) } } }
+    assert.are.equal(2, #RS.Spots.Candidates({ kind = "obj", objective = o }))
   end)
 end)
 
@@ -175,37 +191,31 @@ describe("FR-025 a leg", function()
   it("starts from one of the 3 network points nearest", function()
     local docks = {}
     for i, x in ipairs({ -100, -110, -120, 130, 20130 }) do docks[i] = { name = "d" .. i, p = pt(x) } end
-    local S, W, P = world({ docks = docks, links = { { 4, 5, "boat" } } })
-    assert.near(330 * 1.35 / 7 + 180, S.Route(W, pt(0), pt(20130), P.net0, 30), 1e-9)
+    local W, P = world({ docks = docks, links = { { 4, 5, "boat" } } })
+    assert.near(330 * 1.35 / 7 + 180, Network.Route(W, pt(0), pt(20130), P.net0, 30), 1e-9)
   end)
-  it("costs 480 s with no way, 0 without a point (S.Route only)", function()
-    local S, W, P = world()
-    assert.are.equal(480, S.Route(W, pt(0), pt(0, 0, 1), P.net0, 30))
-    assert.are.equal(0, S.Route(W, nil, pt(0), P.net0, 30))
-    assert.are.equal(0, S.Route(W, pt(0), nil, P.net0, 30))
+  it("costs 480 s with no way, 0 without a point (Network.Route only)", function()
+    local W, P = world()
+    assert.are.equal(480, Network.Route(W, pt(0), pt(0, 0, 1), P.net0, 30))
+    assert.are.equal(0, Network.Route(W, nil, pt(0), P.net0, 30))
+    assert.are.equal(0, Network.Route(W, pt(0), nil, P.net0, 30))
   end)
 end)
 
 describe("FR-026 skipped transport banned once", function()
   local flights = { nodes = { { id = 1, p = pt(0), known = true }, { id = 2, p = pt(3000), known = true } },
     edges = { { 1, 2, 3000 }, { 2, 1, 3000 } } }
-  local function travel(fields, ban, xs)
-    local S, _, P = world(fields, { ban = ban })
-    local route = { M.start() }
-    for _, x in ipairs(xs) do route[#route + 1] = M.step("take", x) end
-    return S.Evaluate(P, route).travel
-  end
   it("bans the flights from within 200 yd on the first leg only", function()
-    local t = travel(flights, { mode = "flight", from = pt(150) }, { 3000, 0, 3000 })
+    local t = travel(flights, { ban = { mode = "flight", from = pt(150) } }, { 3000, 0, 3000 })
     assert.near(578.571, t[2], 1e-3)
     assert.near(130, t[3], 1e-9)
     assert.near(130, t[4], 1e-9)
-    assert.near(130, travel(flights, { mode = "flight", from = pt(250) }, { 3000 })[2], 1e-9)
+    assert.near(130, travel(flights, { ban = { mode = "flight", from = pt(250) } }, { 3000 })[2], 1e-9)
   end)
   it("bans the line whose two docks are within 200 yd", function()
     local boat = { docks = { { name = "a", p = pt(0) }, { name = "b", p = pt(20000) } }, links = { { 1, 2, "boat" } } }
-    assert.near(3857.143, travel(boat, { mode = "boat", from = pt(150), to = pt(20150) }, { 20000 })[2], 1e-3)
-    assert.near(180, travel(boat, { mode = "boat", from = pt(150), to = pt(20250) }, { 20000 })[2], 1e-9)
+    assert.near(3857.143, travel(boat, { ban = { mode = "boat", from = pt(150), to = pt(20150) } }, { 20000 })[2], 1e-3)
+    assert.near(180, travel(boat, { ban = { mode = "boat", from = pt(150), to = pt(20250) } }, { 20000 })[2], 1e-9)
   end)
   it("is asked when the player skips a transport", function()
     local t = M.follow()

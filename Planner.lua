@@ -2,12 +2,12 @@
 -- The names shared between files are published in ns at the end of each file (load order: .toc).
 
 local _, ns = ...
-local Dist, Geo, K, L = ns.Dist, ns.Geo, ns.K, ns.L
+local Geo, K, L = ns.Geo, ns.K, ns.L
 local Nearest, PlayerPos, PlayerSkills, QDB, QGet = ns.Nearest, ns.PlayerPos, ns.PlayerSkills, ns.QDB, ns.QGet
 local QuestTargets, AllPrereqs, RemainingTargets = ns.QuestTargets, ns.AllPrereqs, ns.RemainingTargets
-local Settings, StartPoints, State, TravelSpeed = ns.Settings, ns.StartPoints, ns.State, ns.TravelSpeed
+local Settings, StartPoints, State = ns.Settings, ns.StartPoints, ns.State
 local TurnInText = ns.TurnInText
-local UnitTime, WorldPos, scan, LogQuests, SkillName = ns.UnitTime, ns.WorldPos, ns.scan, ns.LogQuests, ns.SkillName
+local WorldPos, scan, LogQuests, SkillName = ns.WorldPos, ns.scan, ns.LogQuests, ns.SkillName
 local LogEntry, Normalize, GeoReady = ns.LogEntry, ns.Normalize, ns.GeoReady
 local RequestQuestTags, QuestTagsSettled = ns.RequestQuestTags, ns.QuestTagsSettled
 local SetKinds = ns.SetKinds
@@ -244,25 +244,9 @@ function Geo.XPNeededTable()
   return needed
 end
 
--- Monster XP (Classic formula: level difference, gray monsters, elites x2).
-Geo.MobXP = ns.Solver.MobXP
-
--- XP of the monsters killed for an objective (kill, or loot an item from monsters).
-function Geo.ObjectiveXP(r, plevel)
-  local tg = r.tg
-  if not tg.mobLevel then return 0 end
-  local kills
-  if tg.kind == "kill" then kills = r.count
-  elseif tg.kind == "item" then kills = r.count * Geo.KillsPerItem(tg)
-  else return 0 end
-  return math.floor(kills * Geo.MobXP(plevel, tg.mobLevel, tg.elite))
-end
-
 ---------------------------------------------------------------------------
--- Monster spots: grouping of QuestieDB spawn points into hunting areas
+-- Monster spawns (the solver groups them into hunting spots, Solver/Spots.lua)
 ---------------------------------------------------------------------------
-K.SPOT_RADIUS = 100   -- m: two spawns closer than this belong to the same spot
-K.SPOT_MIN = 3        -- a spot has at least 3 monsters
 K.MAX_SPAWNS = 400    -- maximum spawn points read per monster
 
 -- All spawn points of an NPC (outside dungeons), in world coordinates.
@@ -290,179 +274,102 @@ function Geo.AllSpawns(id)
   return c
 end
 
--- Spots of a monster objective (every species that counts), from the most to the least populated.
--- Each spot: { p = most central spawn point, n = number of monsters, r = radius }.
-function Geo.Spots(tg)
-  if tg.spots ~= nil then return tg.spots or nil end
-  if not (tg.mobIds and (tg.kind == "kill" or tg.kind == "item")) then
-    tg.spots = false
-    return nil
-  end
-  local pts = {}
-  for _, id in ipairs(tg.mobIds) do
-    for _, w in ipairs(Geo.AllSpawns(id)) do pts[#pts + 1] = w end
-  end
-  local clusters = {}
-  for _, w in ipairs(pts) do
-    local best, bd
-    for _, cl in ipairs(clusters) do
-      if cl.c == w.c then
-        local dx, dy = cl.x - w.x, cl.y - w.y
-        local d = math.sqrt(dx * dx + dy * dy)
-        if d <= K.SPOT_RADIUS and (not bd or d < bd) then best, bd = cl, d end
-      end
-    end
-    if best then
-      best.pts[#best.pts + 1] = w
-      local n = #best.pts
-      best.x, best.y = best.x + (w.x - best.x) / n, best.y + (w.y - best.y) / n
-    else
-      clusters[#clusters + 1] = { c = w.c, x = w.x, y = w.y, pts = { w } }
-    end
-  end
-  local spots = {}
-  for _, cl in ipairs(clusters) do
-    if #cl.pts >= K.SPOT_MIN then
-      local center, cd, rad = nil, nil, 0
-      for _, w in ipairs(cl.pts) do
-        local dx, dy = w.x - cl.x, w.y - cl.y
-        local d = math.sqrt(dx * dx + dy * dy)
-        if not cd or d < cd then center, cd = w, d end
-        if d > rad then rad = d end
-      end
-      spots[#spots + 1] = { p = center, n = #cl.pts, r = math.max(rad, 30) }
-    end
-  end
-  table.sort(spots, function(a, b) return a.n > b.n end)
-  tg.spots = #spots > 0 and spots or false
-  return tg.spots or nil
-end
-
--- Time per monster depending on spot density (close monsters = less walking between fights),
--- plus respawn waiting if more monsters are needed than the spot holds.
-function Geo.SpotFactor(spot, kills)
-  local n = spot and spot.n or 8
-  local f = (n >= 15 and 0.75) or (n >= 8 and 1) or (n >= 4 and 1.25) or 1.6
-  if kills and kills > n then f = f * 1.3 end
-  return f
-end
-
--- Best spot for an objective: travel from "from" (the solver's travel model: flights, boats and
--- zeppelins included) + hunting time based on density. Returns the spot, the number of spots and
--- the monsters to kill.
-function Geo.BestSpot(r, from, speed, plevel)
-  local spots = Geo.Spots(r.tg)
-  if not spots then return nil end
-  local kills = (r.tg.kind == "item") and r.count * Geo.KillsPerItem(r.tg) or r.count
-  local W, net = Geo.World(), Geo.Net(speed)
-  local best, bc
-  for _, sp in ipairs(spots) do
-    local travel = ns.Solver.Travel(W, net, plevel, from, sp.p)
-    local cost = travel + kills * Geo.MobTime(r.tg) * Geo.SpotFactor(sp, kills)
-    if not bc or cost < bc then best, bc = sp, cost end
-  end
-  return best, #spots, kills
-end
-
--- Quest steps: pick up (if needed), each remaining objective, turn in.
--- Objectives are chained from nearest to nearest starting at the departure point.
--- For monsters, the chosen spot is the most efficient one (travel + density).
--- Each step carries its XP (monsters for an objective, reward for the turn-in).
 K.ESCORT_SPEED = 2.5   -- walking speed of an escorted NPC (yd/s)
 K.ESCORT_MARGIN = 90   -- ambushes, waiting for the NPC to start
-local function MakeStops(task, pos, plevel)
-  plevel = plevel or UnitLevel("player")
-  local speed = TravelSpeed()
-  local t = task.targets
-  local stops, from = {}, pos
+
+---------------------------------------------------------------------------
+-- Facts of a quest for the new solver (specs/004-solver-rewrite, data-model.md): its steps, places and
+-- monsters, without a time, an XP, a chosen spot or an order of the objectives (spec 004 FR-002)
+---------------------------------------------------------------------------
+-- Identity of a step, the same for the facts, the saved Roadbook and its following: kind, quest, what the
+-- target is in the database (tg.ref, QuestTargets), and for a place where the quest giver may stand, that
+-- point. Stable from one computation to the next (no name, no index in a list).
+function Geo.MakeStepKey(kind, id, tg, place)
+  return kind .. ":" .. tostring(id) .. ":" .. tostring(tg and tg.ref or "")
+    .. (place and string.format("@%.0f,%.0f", place.x, place.y) or "")
+end
+
+-- Index of a target in its quest's targets (QuestTargets), or nil.
+function Geo.TargetIndex(targets, tg)
+  for i, x in ipairs(targets or {}) do
+    if x == tg then return i end
+  end
+  return nil
+end
+
+function Geo.CopyPoints(list)
+  local out = {}
+  for i, p in ipairs(list or {}) do out[i] = Geo.CopyPoint(p) end
+  return out
+end
+
+-- Kinds of objective of the facts (data-model.md).
+K.FACT_KINDS = { item = "loot", object = "use", explore = "place" }
+
+-- The objective of a remaining target r (RemainingTargets): its kind, count, source item, and for monsters
+-- each one's level, rank, drop rate, number of spawns and spawns.
+function Geo.FactObjective(r)
+  local tg = r.tg
+  local o = { kind = K.FACT_KINDS[tg.kind] or tg.kind, count = r.count, sourceItem = tg.sourceItem,
+    needsSource = tg.needsSource or nil }
+  if tg.mobIds and (tg.kind == "kill" or tg.kind == "item") then
+    o.monsters = {}
+    for i, id in ipairs(tg.mobIds) do
+      local spawns = Geo.AllSpawns(id)
+      o.monsters[i] = { id = id, level = Geo.MobLevel(id), rank = QGet(QDB.Npc, id, "rank"),
+        rate = tg.rates and tg.rates[id], n = #spawns, spawns = spawns }
+    end
+  end
+  return o
+end
+
+-- The fact steps of a task (Geo.CustomTask): pick-up (one step per place where the quest giver may stand),
+-- one step per remaining objective, the profession to raise, the turn-in. Each: kind, quest, points (a point
+-- inside a dungeon carries its instance), key (Geo.MakeStepKey); a place of the quest giver: its index and
+-- the number of places.
+function Geo.QuestFacts(task, pos)
+  local id, t, out = task.id, task.targets, {}
+  local function add(kind, points, key, extra)
+    local st = { kind = kind, quest = id, points = points, key = key }
+    for k, v in pairs(extra or {}) do st[k] = v end
+    out[#out + 1] = st
+    return st
+  end
+  local escortQuest = Geo.IsEscort(id)
   if task.kind == "take" then
-    local places = task.id and Geo.StartPlaces(task.id, pos)
+    local places = Geo.StartPlaces(id, pos)
     if places then
-      -- Quest giver moving between places: one step per place to check (search = { i, n }), all
-      -- before the objectives; those left go once the quest is picked up (Roadbook.lua).
       for i, p in ipairs(places) do
-        stops[#stops + 1] = { task = task, kind = "take", p = p, work = K.OVERHEAD / 2, search = { i = i,
-          n = #places } }
+        add("take", { Geo.CopyPoint(p) }, Geo.MakeStepKey("take", id, nil, p), { place = i, places = #places })
       end
-      from = places[1]
     else
-      local p = Nearest(t.start, pos)
-      if not p then return nil end
-      stops[#stops + 1] = { task = task, kind = "take", p = p, work = K.OVERHEAD / 2 }
-      from = p
+      add("take", Geo.CopyPoints(t.start), Geo.MakeStepKey("take", id))
     end
   end
-  local takes = #stops
+  local objectives = 0
   if task.kind ~= "turnin" then
-    local todo = {}
-    for _, r in ipairs(task.remaining) do todo[#todo + 1] = r end
-    -- Escort: it starts at the quest giver, so it comes first, before the other objectives.
-    local escortFirst = task.kind == "take" and Geo.IsEscort(task.id)
-    -- Source item (QuestieDB requiredSourceItems): the objectives that use it wait for it.
-    local sourced = false
-    while #todo > 0 do
-      local bi, bp, bd, bspot, bspots, bkills
-      local onlyExplore, sourceLeft = false, false
-      for _, r in ipairs(todo) do if r.tg.sourceItem then sourceLeft = true end end
-      if escortFirst then
-        -- An escort waiting for the source item comes once the item is obtained.
-        for _, r in ipairs(todo) do
-          if r.tg.kind == "explore" and not (sourceLeft and r.tg.needsSource) then onlyExplore = true end
-        end
-      end
-      for i, r in ipairs(todo) do
-        if not (onlyExplore and r.tg.kind ~= "explore") and not (sourceLeft and r.tg.needsSource) then
-          local spot, count, kills = Geo.BestSpot(r, from, speed, plevel)
-          local p, d
-          if spot then p, d = spot.p, Dist(from, spot.p) else p, d = Nearest(r.tg.points, from) end
-          if p and (not bi or (d or math.huge) < bd) then
-            bi, bp, bd, bspot, bspots, bkills = i, p, d or math.huge, spot, count, kills
-          end
-        end
-      end
-      if not bi then break end
-      local r = table.remove(todo, bi)
-      local xp = Geo.ObjectiveXP(r, plevel)
-      local work = r.count * UnitTime(r.tg)
-      if bspot then work = work * Geo.SpotFactor(bspot, bkills) end
-      local st = { task = task, kind = "obj", p = bp, work = work, r = r, xp = xp,
-        spot = bspot, spots = bspots }
-      if r.tg.sourceItem then sourced = true end
-      -- After the source item: fixed place in the quest's order (not a free objective).
-      if sourced and r.tg.needsSource then st.afterSource = true end
-      if r.tg.kind == "explore" and Geo.IsEscort(task.id) then
-        -- Escort: the NPC walks (slower than you) and ambushes happen on the way.
-        local d = Dist(from, bp) or 0
-        st.escort = true
-        st.work = math.max(0, d / K.ESCORT_SPEED - d / speed) + K.ESCORT_MARGIN
-        -- Right after the pick-up: nothing may come between them (glued to the previous stop).
-        if task.kind == "take" and #stops == 1 and takes == 1 then st.glue = true end
-      end
-      stops[#stops + 1] = st
-      from = bp
+    for _, r in ipairs(task.remaining or {}) do
+      local index = Geo.TargetIndex(t, r.tg)
+      local escort = r.tg.kind == "explore" and escortQuest or nil
+      add("obj", Geo.CopyPoints(r.tg.points), Geo.MakeStepKey("obj", id, r.tg), { target = index,
+        objective = Geo.FactObjective(r),
+        escort = escort, glue = escort and task.kind == "take" or nil })
+      objectives = objectives + 1
     end
   end
-  -- Profession level to reach before the turn-in: a step at the nearest trainer of the profession
-  -- (no place when none is known: it then stays where the route is).
+  -- Profession level: the database's (a quest not in the log) to reach before the pick-up (spec 004 FR-022);
+  -- the log's before the turn-in. Points: the trainers of the profession (none known: no point).
   local need = task.skillNeed
   if need and task.kind ~= "turnin" then
-    local trainer = Geo.NearestSkillTrainer(need.skill, from)
-    stops[#stops + 1] = { task = task, kind = "skill", p = trainer and trainer.p or Geo.CopyPoint(from),
-      work = math.max(1, need.need - need.have) * K.SKILL_TIME, skill = need, npc = trainer and trainer.name,
-      nopin = not trainer or nil }
-    if trainer then from = trainer.p end
+    local points = {}
+    for _, e in ipairs(Geo.SkillTrainers(need.skill)) do points[#points + 1] = Geo.CopyPoint(e.p) end
+    add("skill", points, Geo.MakeStepKey("skill", id), { skill = need.skill, need = need.need, have = need.have,
+      atPickUp = task.kind == "take" })
   end
-  local f = Nearest(t.finish, from)
-  if not f then return nil end
-  local turnin = { task = task, kind = "turnin", p = f, work = K.OVERHEAD / 2, xp = task.xp }
-  -- Escort without a known destination (no completion trigger): it ends at the turn-in NPC.
-  if task.kind == "take" and #stops == 1 and takes == 1 and Geo.IsEscort(task.id) then
-    local d = Dist(from, f) or 0
-    turnin.escort, turnin.glue = true, true
-    turnin.work = turnin.work + math.max(0, d / K.ESCORT_SPEED - d / speed) + K.ESCORT_MARGIN
-  end
-  stops[#stops + 1] = turnin
-  return stops
+  -- An escort without a known destination (no objective) ends at the turn-in NPC.
+  local escortEnd = task.kind == "take" and escortQuest and objectives == 0 or nil
+  add("turnin", Geo.CopyPoints(t.finish), Geo.MakeStepKey("turnin", id), { escort = escortEnd, glue = escortEnd })
+  return out
 end
 
 -- Waits, inside a computation spread over frames, for the game's tags of the quests ids.
@@ -734,5 +641,5 @@ function Geo.AvailableGroups(filter, matches, showLow)
 end
 
 -- Shared with the next files.
-ns.CurrentMapSet, ns.MakeStops, ns.NearItems = CurrentMapSet, MakeStops, NearItems
+ns.CurrentMapSet, ns.NearItems = CurrentMapSet, NearItems
 ns.PointInMaps = PointInMaps

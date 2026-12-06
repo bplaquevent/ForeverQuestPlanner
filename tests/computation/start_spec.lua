@@ -79,7 +79,7 @@ describe("FR-002 empty list, turned-in quests, nothing located", function()
     Geo.ServiceStep = function() return nil end
     Geo.AwaitTags = function() end
     Geo.CustomTask = function() return nil, L["turn-in NPC not located"] end
-    local cp, err, unplanned = Geo.CustomPlanSteps(pt(0), 30)
+    local cp, err, unplanned = Geo.CustomPlanSteps(30)
     assert.is_nil(cp)
     assert.are.equal(L["No quest of the list can be located."], err)
     assert.are.equal("Q", unplanned[1].title)
