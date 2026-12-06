@@ -417,10 +417,10 @@ maintainer's agreement.
 - [X] T050 `tools/bench_compare.sh` (against `main`): every run has a result and the service first;
   the differences, expected from the new solver, are listed in the report of T052.
 - [ ] T051 `git status` shows only the files of this feature; `docs/solver/` untracked.
-- [ ] T052 Report to the maintainer (in French): checks, cases compared, the routes per second in game;
+- [X] T052 Report to the maintainer (in French): checks, cases compared, the routes per second in game;
   then on request `chore(release): 0.2.0` (`## Version` of `ForeverQuestPlanner.toc`), merge
   `--no-ff`, annotated tag `v0.2.0`, push.
-- [ ] T053 With the maintainer's agreement, after spec 004 is committed: delete `docs/solver/`.
+- [X] T053 With the maintainer's agreement, after spec 004 is committed: delete `docs/solver/`.
 
 ---
 
