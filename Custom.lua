@@ -658,6 +658,7 @@ function Geo.ListRoute(facts, out, cp)
     if st.kind == "dungeon" then dungeons = dungeons + 1 end
   end
   info.custom, info.dungeons, info.discovered = true, dungeons, discovered
+  info.kept = out.kept
   info.skipped, info.unplanned = #unplanned, unplanned
   Geo.TraceService(route)
   return route, info

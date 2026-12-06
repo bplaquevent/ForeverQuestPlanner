@@ -106,23 +106,23 @@ nothing replaces the saved plan.
 
 ### Tests for US1 (write first, they fail)
 
-- [ ] T014 [US1] `tests/adaptive/check_spec.lua`: `describe("FR-001 the saved order is compared with a
+- [X] T014 [US1] `tests/adaptive/check_spec.lua`: `describe("FR-001 the saved order is compared with a
   better one from the position")`: `Geo.Facts` replaced by a stub returning the facts of two groups, a frozen
   Roadbook with keys, `ns.RouteSolver.Plan.Improve` replaced by a recorder: `CP.AdaptCheck(true)` calls it once
   with the keys of the steps to come in saved order, the done steps and the `travel`, `hearth`, `bind`, `fm`
   steps left out, after `Plan.Reposition` to `PlayerPos()`; with a step without key (saved by 0.1.1) it is not
   called; a frozen dungeon step gives as key the solver's visit key (`instance#wave`, `Solver/Order.lua`), so
   that `Search.Order` accepts it.
-- [ ] T015 [US1] same file: `describe("FR-002 a gain of 30 s computes the Roadbook again")`: `Plan.Improve` stub
+- [X] T015 [US1] same file: `describe("FR-002 a gain of 30 s computes the Roadbook again")`: `Plan.Improve` stub
   returning `saved - best` = 29: `CP.Replan` not called; = 30: called once with `opts.adapt == true` and a
   message holding the formatted gain (`FormatTime`); `saved = math.huge`, `best` finite: called with the
   message of the infeasible case; `best = math.huge`: not called.
-- [ ] T016 [US1] same file: describe of US1 scenario 4 inside `FR-002`: `Geo.Recompute` with
+- [X] T016 [US1] same file: describe of US1 scenario 4 inside `FR-002`: `Geo.Recompute` with
   `re.opts.adapt` and `info.kept == true`: `Geo.Frozen()` is the same table afterwards, "No faster order found"
   is printed once, `CP.FocusNext` is not called; with `info.kept` false the plan is adopted as today.
-- [ ] T017 [P] [US1] `tests/adaptive/messages_spec.lua`: `describe("FR-009 messages translated")`: the three keys
+- [X] T017 [P] [US1] `tests/adaptive/messages_spec.lua`: `describe("FR-009 messages translated")`: the three keys
   of T021 are present in `Locales/frFR.lua` (text search), each with a non-empty translation.
-- [ ] T018 [P] [US1] `tests/adaptive/solver_spec.lua`: `describe("SC-001 two distant groups")`: 100 lists
+- [X] T018 [P] [US1] `tests/adaptive/solver_spec.lua`: `describe("SC-001 two distant groups")`: 100 lists
   generated with a fixed seed (group A x 0–300, group B x 6000–6500, 2–4 take/obj/turnin steps each, groups
   sometimes 100 yd apart), saved order B then A or A then B, player near A: the decision
   `saved - best >= 30` is true in 100 % of the lists whose real gain (A then B vs B then A evaluated by
@@ -130,18 +130,18 @@ nothing replaces the saved plan.
 
 ### Implementation for US1
 
-- [ ] T019 [US1] `Roadbook.lua`: `CP.AdaptKeys()`: ordered `Geo.StepKey` of the steps to come of
+- [X] T019 [US1] `Roadbook.lua`: `CP.AdaptKeys()`: ordered `Geo.StepKey` of the steps to come of
   `Geo.Frozen().route` (index ≥ 2, `not CP.StepDone(st)`, kind not `travel`, `hearth`, `bind`, `fm`; a `dungeon` step by its visit key); `nil` when
   a step has no key.
-- [ ] T020 [US1] `Problem.lua` `Geo.Facts`: `opts.adapt` → `facts.incumbent = ns.CP.AdaptKeys()` (run time
+- [X] T020 [US1] `Problem.lua` `Geo.Facts`: `opts.adapt` → `facts.incumbent = ns.CP.AdaptKeys()` (run time
   call). `Custom.lua` `Geo.ListRoute`: `info.kept = out.kept`. `Roadbook.lua` `Geo.Recompute`: when
   `re and re.opts and re.opts.adapt and info.kept`, no `Geo.AdoptPlan`; `CP.Recompute` callback: `if info and
   info.kept then Print(L["No faster order found: the Roadbook stays as it is."]) CP.RefreshButton() return end`
   before `Print(L["Roadbook computed."])`.
-- [ ] T021 [US1] `Locales/frFR.lua` (keys alphabetical): `"Faster order found (%s saved): "` → `"Ordre plus rapide
+- [X] T021 [US1] `Locales/frFR.lua` (keys alphabetical): `"Faster order found (%s saved): "` → `"Ordre plus rapide
   trouvé (%s gagnées) : "`; `"Faster order found: "` → `"Ordre plus rapide trouvé : "`; `"No faster order found:
   the Roadbook stays as it is."` → `"Aucun ordre plus rapide : le Roadbook reste tel quel."`.
-- [ ] T022 [US1] `Roadbook.lua`: `CP.AdaptCheck(force)`: pos = `PlayerPos()`, `GeoReady()`; `a = CP.adapt` (facts, P
+- [X] T022 [US1] `Roadbook.lua`: `CP.AdaptCheck(force)`: pos = `PlayerPos()`, `GeoReady()`; `a = CP.adapt` (facts, P
   cached in it); without cache, `Geo.Facts(pos, {})` inside a coroutine run by `Geo.RunSliced` then
   `Plan.Prepare`; `Plan.Reposition(a.P, pos)`; `keys = CP.AdaptKeys()` (nil: stop); `ctx =
   RouteSolver.Context.New{ clock = function() return debugprofilestop() / 1000 end, pause = Geo.Yield, seed = 12345, maxTime =
@@ -150,7 +150,7 @@ nothing replaces the saved plan.
   (or `L["Faster order found: "]` when `saved == math.huge`)`, { adapt = true })`. `CP.Replan` is called from the
   `onDone` of `Geo.RunSliced` (after `State.co = nil`, so it is not refused). Gates and state of US2
   come at T028 and T029; here `force` is the only way in.
-- [ ] T023 Checkpoint: `tools/test.sh` green; commit `feat(roadbook): compute again when a faster order
+- [X] T023 Checkpoint: `tools/test.sh` green; commit `feat(roadbook): compute again when a faster order
   exists`.
 
 ---

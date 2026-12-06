@@ -10,7 +10,7 @@ local PlayerPos, Print = ns.PlayerPos, ns.Print
 local QDB, QGet, Refresh, Settings, Snapshot = ns.QDB, ns.QGet, ns.Refresh, ns.Settings, ns.Snapshot
 local KnownFlights = ns.KnownFlights
 local State, TravelSpeed, WatchOnly, IsWatched = ns.State, ns.TravelSpeed, ns.WatchOnly, ns.IsWatched
-local SetWatched = ns.SetWatched
+local SetWatched, FormatTime = ns.SetWatched, ns.FormatTime
 local MarkScanDirty, LogEntry, IsQuestComplete = ns.MarkScanDirty, ns.LogEntry, ns.IsQuestComplete
 local Guard, QuestPrereqs, RouteSolver = ns.Guard, ns.QuestPrereqs, ns.RouteSolver
 
@@ -244,7 +244,9 @@ function Geo.Recompute(cb, keepDone, re)
     State.computing = nil
     Guard(CP.RefreshButton) -- the Objective button can be clicked again
     Geo.SyncQuestLogButton() -- the list can change again
-    if route and #route >= 2 then
+    if info and info.kept then -- the saved order was not beaten (adaptive following): the plan stays
+      State.computePending = nil
+    elseif route and #route >= 2 then
       local old = keepDone and Geo.Frozen()
       if old then
         route = Geo.KeepDone(old, CP.StepDone, route, info, info)
@@ -483,6 +485,53 @@ K.ADAPT_MOVE = 10 -- seconds of travel the player must move to be searched again
 K.ADAPT_TIME = 1 -- seconds of one short search at most
 K.ADAPT_EVALS = 400 -- evaluations of one short search at most
 K.ADAPT_DEBOUNCE = 1 -- seconds waited after an arrival before the check
+K.ADAPT_SKIP = { travel = true, hearth = true, bind = true, fm = true } -- steps the solver adds: not placed steps
+
+-- The keys (Geo.StepKey) of the placed steps to come of the saved Roadbook, in order: the saved order the
+-- solver compares (spec 005). nil without a Roadbook, or when a step has no key (saved by 0.1.1).
+function CP.AdaptKeys()
+  local fz = Geo.Frozen()
+  if not fz then return nil end
+  local keys = {}
+  for i = 2, #fz.route do
+    local st = fz.route[i]
+    if not (CP.StepDone(st) or K.ADAPT_SKIP[st.kind]) then
+      local key = Geo.StepKey(st)
+      if not key then return nil end
+      keys[#keys + 1] = key
+    end
+  end
+  return keys
+end
+
+-- The short search of the adaptive check (spec 005), spread over frames: from the player's position the saved
+-- order against the best one found from it (Plan.Improve); a gain of K.ADAPT_GAIN seconds computes the Roadbook
+-- again, with the saved order as incumbent so that the new plan is never worse (Geo.Facts with opts.adapt).
+function CP.AdaptCheck()
+  local pos, keys = PlayerPos(), CP.AdaptKeys()
+  if not (pos and keys and GeoReady()) then return end
+  local Plan = RouteSolver.Plan
+  local a = CP.adapt or {}
+  Geo.RunSliced(coroutine.create(function()
+    if not a.P then
+      local facts = Geo.Facts(pos, {})
+      if not facts then return nil, "facts" end
+      a.facts, a.P = facts, Plan.Prepare(facts)
+    end
+    Plan.Reposition(a.P, Geo.CopyPoint(pos))
+    local ctx = RouteSolver.Context.New({ clock = function() return debugprofilestop() / 1000 end,
+      pause = Geo.Yield, seed = 12345, maxTime = K.ADAPT_TIME, maxEvals = K.ADAPT_EVALS })
+    return Plan.Improve(a.P, keys, ctx)
+  end), function(out)
+    if not (out and out.best < math.huge) then return end
+    if out.saved == math.huge then
+      CP.Replan(L["Faster order found: "], { adapt = true })
+    elseif out.saved - out.best >= K.ADAPT_GAIN then
+      CP.Replan(string.format(L["Faster order found (%s saved): "], FormatTime(out.saved - out.best)), { adapt = true })
+    end
+  end, function(message) Print(L["|cffff6060Roadbook computation error|r: "] .. tostring(message)) end)
+end
+
 
 -- Steps on the spot first: the plan models a walk as a straight line, so it can leave a city and come
 -- back later (or pass next to a step to do it much later). Steps of quest (never transports) that can be
@@ -918,6 +967,11 @@ function CP.Recompute(keep, re)
   Guard(CP.RefreshButton) -- the Objective button waits
   local was = CP.CurrentFocus()
   Geo.Recompute(function(route, err, info)
+    if info and info.kept then -- the saved order was not beaten (adaptive following): the plan stays
+      Print(L["No faster order found: the Roadbook stays as it is."])
+      CP.RefreshButton()
+      return
+    end
     if not route or #route < 2 then
       Print(err or L["The Roadbook is empty: no step to follow."])
       State.computePending = info and info.noPosition or nil -- computed again when the position is back

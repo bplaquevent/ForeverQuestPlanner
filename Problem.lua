@@ -278,6 +278,7 @@ function Geo.Facts(pos, opts)
   Pb.World(P, true)
   local facts = Pb.Facts(P, cp)
   facts.ban = opts.ban
+  if opts.adapt then facts.incumbent = ns.CP.AdaptKeys() end -- the saved order, kept unless beaten (spec 005)
   if opts.near then
     local byKey = {}
     for i, st in ipairs(facts.steps) do byKey[st.key] = i end
