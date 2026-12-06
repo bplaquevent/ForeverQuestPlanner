@@ -246,19 +246,19 @@ alone decide what can come first.
 
 ## Phase 6: Polish and cross-cutting
 
-- [ ] T038 [P] `tools/bench.lua`: option `--improve`: after `Plan.Run`, `P = Plan.Prepare(F)`, keys of the Result's
+- [X] T038 [P] `tools/bench.lua`: option `--improve`: after `Plan.Run`, `P = Plan.Prepare(F)`, keys of the Result's
   quest steps in order, `Plan.Reposition(P, <point of the last step>)`, `Plan.Improve` with
   `K.ADAPT_TIME`/`K.ADAPT_EVALS` limits and the processor clock: prints seconds, `saved`, `best`, gain, and the seconds of `Plan.Prepare` apart; header
   and usage updated. Run on `hunter-orgrimmar-20q` and write the figures in `research.md` R9 (SC-002 bench).
-- [ ] T039 [P] `README.md`: replace the "Steps on the spot first" bullet by "Adaptive following" (what the check
+- [X] T039 [P] `README.md`: replace the "Steps on the spot first" bullet by "Adaptive following" (what the check
   does, the 30 s gain, once per situation, paused by the pause of the tracking, no setting); `CLAUDE.md`: file
   table rows `Roadbook.lua` (`CP.AdaptCheck`, `AdaptKeys`, `AdaptReady`, `AdaptDue`, `AdaptStamp`, `AdaptSoon`;
   drop `CP.NearbyCheck`), `Custom.lua` (drop `Geo.ApplyNearFirst`, `Geo.StepsReachable`), `Problem.lua`
   (`opts.adapt`), `Solver/` (`Plan.Reposition`, `Plan.Improve`, `facts.incumbent`); `specs/003-roadbook-
   computation/spec.md` FR-041: add "Amended by spec 005 (adaptive following)".
-- [ ] T040 `tests/adaptive/coverage_spec.lua`: `describe("FR coverage of spec 005")`:
+- [X] T040 `tests/adaptive/coverage_spec.lua`: `describe("FR coverage of spec 005")`:
   `Coverage.Missing("specs/005-adaptive-following/spec.md", "tests/adaptive")` is `{}` (written last).
-- [ ] T041 `tools/test.sh` green; the four bench outputs equal the ones of T001 (SC-005); `git status` shows only the
+- [X] T041 `tools/test.sh` green; the four bench outputs equal the ones of T001 (SC-005); `git status` shows only the
   files of this feature (`.claude/settings.json` untouched); `tools/install.sh` for the in-game test.
 - [ ] T042 Report to the maintainer (in French): checks, bench figures of T038, the checks of SC-004 to do in
   game (quickstart), then on request `chore(release): 0.3.0` (`## Version` of `ForeverQuestPlanner.toc`), merge

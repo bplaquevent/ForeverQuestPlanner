@@ -3,7 +3,7 @@
 -- files of the .toc, the same as in the game) on them.
 --
 -- Usage: lua5.1 tools/bench.lua <file> [--char NAME] [--save NAME] [--steps] [--evals N] [--custom N] [--service]
---        [--facts]
+--        [--facts] [--improve]
 --   <file>       the SavedVariables file (WTF/Account/<ACCOUNT>/SavedVariables/ForeverQuestPlanner.lua)
 --                or a saved case (tools/cases/<name>.lua)
 --   --char NAME  character to use ("Name-Realm"; default: the most recent capture)
@@ -13,6 +13,9 @@
 --   --service    service shortcut test: a service step at the place of the last step, that must come first
 --   --steps      print every step of the Roadbook
 --   --facts      print what the facts hold and the speed measured in game, then stop
+--   --improve    adaptive check (spec 005): the Roadbook's order kept as the saved one, the player moved to the
+--                place of its last step, the time of the problem's preparation and of Plan.Improve (one check
+--                of the game, with its limits), the time left of the saved order and of the best one found
 
 local root = ((arg[0]:match("^(.*)/[^/]*$")) or ".") .. "/.."
 
@@ -36,6 +39,8 @@ while arg[i] do
     opts.steps = true
   elseif a == "--facts" then
     opts.facts = true
+  elseif a == "--improve" then
+    opts.improve = true
   elseif a == "--service" then
     opts.service = true
   elseif not file then
@@ -47,7 +52,7 @@ while arg[i] do
 end
 if not file then
   fail("usage: lua5.1 tools/bench.lua <file> [--char NAME] [--save NAME] [--steps] [--evals N] [--custom " ..
-    "N] [--service] [--facts]")
+    "N] [--service] [--facts] [--improve]")
 end
 
 -- The addon's files in pure Lua, the same as in the game: the solver (the Solver/ files of the .toc, run from
@@ -275,3 +280,25 @@ end
 print(string.format("  route total %s, %d XP, level %d; left out: %s; %d evaluations (%s), %.1f s",
   Time(out.total), out.xp, out.levelAtEnd, #codes > 0 and table.concat(codes, ", ") or "none",
   out.stats.evaluations, out.stats.stoppedBy, out.stats.elapsed))
+if opts.improve then
+  local keys = {}
+  for _, e in ipairs(out.route) do
+    local k = e.step.kind
+    if k ~= "travel" and k ~= "hearth" and k ~= "bind" and k ~= "fm" then keys[#keys + 1] = e.step.key end
+  end
+  local t0 = os.clock()
+  local prob = RS.Plan.Prepare(F)
+  local prepared = os.clock() - t0
+  RS.Plan.Reposition(prob, out.route[#out.route].point)
+  local check = RS.Context.New({ clock = os.clock, pause = function() end, seed = 12345, maxTime = 1,
+    maxEvals = 400 })
+  t0 = os.clock()
+  local res, why = RS.Plan.Improve(prob, keys, check)
+  local spent = os.clock() - t0
+  if not res then
+    print("  improve: " .. tostring(why))
+  else
+    print(string.format("  improve: prepared in %.3f s, check %.3f s (%d evaluations); saved order %s, best %s, "
+      .. "gain %s", prepared, spent, res.evaluations, Time(res.saved), Time(res.best), Time(res.saved - res.best)))
+  end
+end

@@ -29,6 +29,9 @@
   line per search with its elapsed time, read with `/fqp trace` (SC-002). The reading of the game's facts
   (`Geo.Facts`, spread over frames, after a step done or a change of list) is timed and recorded apart: the
   1 s of SC-002 is the search's, the 20 ms per frame applies to both.
+  Bench (`tools/bench.lua <case> --improve`, processor seconds, limits 1 s and 400 evaluations): `hunter-orgrimmar-20q`
+  prepare 0.018 s, check 0.225 s; `shaman-orgrimmar-20q` 0.022 s, 0.667 s; `hunter-tarides-12q` 0.017 s, 0.119 s;
+  `druid-zephras-5q` 0.013 s, 0.055 s: under 1 s everywhere. In game: to measure (T042, `/fqp trace`).
 
 ## Alternatives × principles
 

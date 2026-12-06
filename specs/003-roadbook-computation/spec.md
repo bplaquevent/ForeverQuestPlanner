@@ -369,6 +369,8 @@ the routes.
     turned off; turn-in and profession: always), and whose order rules allow them;
   - when one not seen before comes after a step outside the city, the Roadbook is computed again with
     those candidates before every step outside the city that has a position.
+  - *Amended by spec 005 (adaptive following): this rule is replaced by a check of the time left of the saved order
+    against the best order found from the player's position; its radius, level limit and capital rule are gone.*
 
 #### Teleports, binds, flight masters
 
