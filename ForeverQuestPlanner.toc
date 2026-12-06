@@ -25,6 +25,7 @@ Solver\Objectives.lua
 Solver\Order.lua
 Solver\Recall.lua
 Solver\Simulate.lua
+Solver\Search.lua
 Solver\Plan.lua
 Core.lua
 Migrations.lua

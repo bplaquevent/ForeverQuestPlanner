@@ -88,6 +88,15 @@ describe("Order.LeftOut", function()
   end)
 end)
 
+describe("Order.LeftOut: quests the search could not place", function()
+  it("leaves them out first with \"order\", their follow-ups after", function()
+    local quests = { [1] = q(), [2] = q({ prereq = { all = { 1 }, any = {} } }) }
+    local kept, leftOut = Order.LeftOut(facts(quests, takeAndTurnIn(1, 2)), { [1] = true })
+    assert.are.same({}, kept)
+    assert.are.same({ { id = 1, code = "order" }, { id = 2, code = "needs", args = { 1 } } }, leftOut)
+  end)
+end)
+
 describe("FR-009 exclusive quests", function()
   it("keeps the first in the list, whichever side tells the exclusion", function()
     local kept, leftOut = Order.LeftOut(facts({ [1] = q({ exclusive = { 2 } }), [2] = q() }, takeAndTurnIn(1, 2)))

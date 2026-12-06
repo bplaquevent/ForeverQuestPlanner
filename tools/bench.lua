@@ -415,6 +415,15 @@ local function Compare(route)
   print(string.format("  former order, new solver: total %s, %s, %d XP, level %d; %d steps not mapped, %d placed "
     .. "steps missing, %d quests left out", Time(res.total), broken,
     res.xpTotal, res.levelAtEnd, unmapped, missing, #NP.leftOut))
+  -- The new solver's own route (Plan.Run), 60 s of processor time at most (spec 003 FR-048).
+  local nctx = RS.Context.New({ clock = os.clock, pause = function() end, seed = 12345, maxTime = 60,
+    maxEvals = opts.evals and tonumber(opts.evals) or 40000 })
+  local out = RS.Plan.Run(P.facts, nctx)
+  local codes = {}
+  for _, l in ipairs(out.leftOut) do codes[#codes + 1] = tostring(l.id) .. " " .. l.code end
+  print(string.format("  new route:               total %s, %d XP, level %d; %d evaluations, %.1f s (%s); left out: %s",
+    Time(out.total), out.xp, out.levelAtEnd, out.stats.evaluations, out.stats.elapsed, out.stats.stoppedBy,
+    #codes > 0 and table.concat(codes, ", ") or "none"))
 end
 
 if opts.custom or (P.custom and P.custom.steps) then

@@ -287,37 +287,37 @@ maintainer's agreement.
 **Goal**: the shortest feasible route within 30 s. **Independent Test**: `search_spec.lua`,
 `quality_spec.lua`, `--compare` on the new cases.
 
-- [ ] T031 [P] [US8] Spec first `tests/solver/search_spec.lua`: describes of T032–T034 and
+- [X] T031 [P] [US8] Spec first `tests/solver/search_spec.lua`: describes of T032–T034 and
   `FR-024 nearby flight masters, the accepted exception`, `FR-026 every part checks the limit`; spec 003's
   FR-045, FR-047, FR-048 values for kept behaviour; US8 scenario 3 (50 min / 9 000 XP wins).
-- [ ] T032 [US8] `Solver/Search.lua` construction: `Search.New(P, ctx)` (from `NewSearch`),
+- [X] T032 [US8] `Solver/Search.lua` construction: `Search.New(P, ctx)` (from `NewSearch`),
   `Search.Try(X, route)` (from `S.SearchTry`, 10⁻⁶), `Search.QuickTravel(P, a, b)`,
   `Search.Noisy(v, ctx, noise)`, `Search.CheapestSlot(P, r, s, lo, hi, glued, ctx, noise)`,
   `Search.Construct(X, noise)` (from `S.BuildCustom`): a step goes to the cheapest slot allowed by
   `Order.Range` whose simulation is feasible, trying slots in cost order (research R4); a step with no
   feasible slot leaves its quest out with `order` (FR-010). Construction always completes (FR-026).
-- [ ] T033 [US8] `Solver/Search.lua` moves: `Search.MoveRelocate`, `Search.TryRemovals`,
+- [X] T033 [US8] `Solver/Search.lua` moves: `Search.MoveRelocate`, `Search.TryRemovals`,
   `Search.WithoutExtra`, `Search.MoveRemoveExtras`, `Search.UnknownFlightMasters`,
   `Search.FlightPathStep`, `Search.FlightDetours`, `Search.MoveFlightMasters`, `Search.MoveBinds`,
   `Search.Local(X)` (from the same names of `Solver.lua:1513-1742`; no spot move: the point is chosen
   at evaluation, FR-014); every loop checks `Context.Out` (FR-026).
-- [ ] T034 [US8] `Solver/Search.lua` rebuild and finish: `Search.RouteQuests`, `Search.Without(P,
+- [X] T034 [US8] `Solver/Search.lua` rebuild and finish: `Search.RouteQuests`, `Search.Without(P,
   route, drop)` (from `WithoutGroups` and `S.WithoutQuests`), `Search.Rebuild(X)` (from
   `S.DestroyAndRebuild`), `Search.NearbyFlightMasters(X)` (from `S.AddNearbyFlightMasters`, checking
   `Context.Out` before each insertion, FR-024, FR-026), `Search.Run(P, ctx)` (from `S.Optimize`, custom
   only: construct, local, rebuild rounds, nearby flight masters).
-- [ ] T035 [US1] `Solver/Plan.lua`: `Plan.Run(facts, ctx)` → Result of data-model.md (route, total,
+- [X] T035 [US1] `Solver/Plan.lua`: `Plan.Run(facts, ctx)` → Result of data-model.md (route, total,
   totals, `leftOut`, `warnings`, `stats`); `Plan.Travel`, `Plan.Legs`, `Plan.Network`, `Plan.QuestXP`,
   `Plan.LevelReach` (contracts/route-solver.md). Spec `plan_spec.lua`: their describes, US1 scenarios 1,
   3, 4 (same facts and evaluations, same route); `describe("FR-001 spec 003's rules kept")`: `Plan.Run`
   on spec 003's US1 scenario 1 (3 of 10 killed → kill 7, turn in) and US6 scenario 1 (same route
   twice); `describe("FR-003 one source")`: `Plan.Travel` equals the travel of the same leg in a
   `Plan.Run` route, `Plan.QuestXP` equals `XP.Quest`.
-- [ ] T036 [P] [US8] `tests/solver/quality_spec.lua`: `describe("SC-003 small lists are optimal")`:
+- [X] T036 [P] [US8] `tests/solver/quality_spec.lua`: `describe("SC-003 small lists are optimal")`:
   100 lists of 1 to 3 quests generated with a fixed seed (points on one continent, no network); the
   route of `Plan.Run` (40 000 evaluations) equals the least total of every order `Order.Valid` allows.
-- [ ] T037 [US8] Bench on the new cases: `tools/bench.lua tools/cases/<case>.lua --compare --evals 1500`
-  for each case of T012: no rule broken by the new route; total ≤ 1.02 × the former route's order
+- [X] T037 [US8] Bench on the new cases: `tools/bench.lua tools/cases/<case>.lua --compare --evals 16000`
+  (the budget of 30 s in game, research R11) for each case of T012 and T030: no rule broken by the new route; total ≤ 1.02 × the former route's order
   evaluated by the new solver (T029, SC-004). A miss goes back to the maintainer (tuning the values of `Search.New` or a
   plan change), never silently.
 

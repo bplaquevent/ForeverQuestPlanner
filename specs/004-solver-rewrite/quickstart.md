@@ -4,7 +4,7 @@
    004, `tools/check_solver.lua` (one describe per function, no local function, every line run).
 2. Capture (phase 2): `tools/install.sh`, in game build a list, `/fqp dump`, `/reload`; then
    `lua5.1 tools/bench.lua <SavedVariables> --char <name> --save <case>`.
-3. Compare (phases 3–8): `lua5.1 tools/bench.lua tools/cases/<case>.lua --compare --evals 1500 --steps`:
+3. Compare (phases 3–8): `lua5.1 tools/bench.lua tools/cases/<case>.lua --compare --evals 16000 --steps`:
    no mandatory rule broken by the new route; total ≤ 1.02 × the former route's order evaluated by the
    new solver (SC-004).
 4. Speed (phase 8): in game, a list of 20 quests: the Roadbook arrives within 30 s, the game playable;

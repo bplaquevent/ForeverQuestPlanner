@@ -4,6 +4,7 @@
 local _, ns = ...
 local RouteSolver = ns.RouteSolver
 local World, Network, Spots, Order = RouteSolver.World, RouteSolver.Network, RouteSolver.Spots, RouteSolver.Order
+local XP, Search = RouteSolver.XP, RouteSolver.Search
 
 local Plan = {}
 
@@ -25,14 +26,14 @@ end
 -- The problem prepared from the facts (data-model.md): world built, quests kept and left out (Order.LeftOut),
 -- the kept steps (copies, with their dungeon: Plan.Inside) placed with their dungeon visits (Order.Visits),
 -- the order rules (Order.Rules) with the facts' rules between kept steps, the places of each placed step
--- (Spots.Candidates), the start's network.
-function Plan.Prepare(facts)
+-- (Spots.Candidates), the start's network. forced: quests left out because the search found no place for them.
+function Plan.Prepare(facts, forced)
   local pl = facts.player
   local P = { facts = facts, world = facts.world, k = facts.settings, player = pl, speed = pl.speed,
     quests = facts.quests, xpTable = facts.xpTable, ban = facts.ban, start = { kind = "start", p = pl.pos } }
   P.W = World.Build(facts.world, P.k)
   local kept
-  kept, P.leftOut = Order.LeftOut(facts)
+  kept, P.leftOut = Order.LeftOut(facts, forced)
   local keep, index = {}, {}
   for _, id in ipairs(kept) do keep[id] = true end
   P.steps = {}
@@ -55,6 +56,64 @@ function Plan.Prepare(facts)
   P.known = Network.KnownStart(facts)
   P.net0 = Network.Build(P.W, P.known, P.speed)
   return P
+end
+
+-- The Result of data-model.md from the search X: each step of the route with its place, end, travel, time on
+-- the spot, wait, XP, level and boardings (Network.Legs); the totals; quests left out; warnings; stats.
+function Plan.Result(P, X, ctx)
+  local res, route = X.res, {}
+  for i = 2, #X.route do
+    local leg = res.leg[i]
+    route[#route + 1] = { step = X.route[i], point = res.point[i], endAt = res.endAt[i], travel = res.travel[i],
+      onSpot = res.onSpot[i], wait = res.wait[i], xp = res.xp[i], level = res.level[i],
+      legs = leg and Network.Legs(P.W, leg.net, leg.level, leg.from, leg.to) or {} }
+  end
+  local elapsed = ctx.clock() - ctx.t0
+  local stoppedBy = (ctx.evals >= ctx.maxEvals and "evaluations") or (elapsed >= ctx.maxTime and "time") or "done"
+  return { route = route, total = res.total, xp = res.xpTotal, questXP = res.questXP, mobXP = res.mobXP,
+    levelAtEnd = res.levelAtEnd, leftOut = P.leftOut, warnings = P.warnings,
+    stats = { evaluations = ctx.evals, elapsed = elapsed, stoppedBy = stoppedBy } }
+end
+
+-- The Roadbook of the facts (contracts/route-solver.md): the search, prepared again without the quests whose
+-- steps it could not place (left out with "order", FR-010), until every step has its place.
+function Plan.Run(facts, ctx)
+  local forced = {}
+  local P = Plan.Prepare(facts, forced)
+  local X = Search.Run(P, ctx)
+  while X.stuck do
+    for _, id in ipairs(X.stuck) do forced[id] = true end
+    P = Plan.Prepare(facts, forced)
+    X = Search.Run(P, ctx)
+  end
+  return Plan.Result(P, X, ctx)
+end
+
+-- The time of the way from a to b on the network at that level (W: World.Build), and its boardings
+-- (Network.Legs; none: a walk). The game's only travel time (spec 004 FR-003).
+function Plan.Travel(W, net, level, a, b)
+  return Network.Travel(W, net, level, a, b), Network.Legs(W, net, level, a, b)
+end
+
+-- The boardings of the leg a -> b.
+function Plan.Legs(W, net, level, a, b)
+  return Network.Legs(W, net, level, a, b)
+end
+
+-- The transport network of the known flight points ({ [node] = true }) at that speed, without the skipped
+-- transport ban.
+function Plan.Network(W, known, speed, ban)
+  return Network.Build(W, known, speed, ban)
+end
+
+-- A quest's XP at that level (quest: qLevel, baseXP).
+function Plan.QuestXP(quest, level, maxLevel)
+  return XP.Quest(quest.qLevel, quest.baseXP, level, maxLevel)
+end
+
+-- The highest level reached before each quest of the facts (XP.Reach).
+function Plan.LevelReach(facts)
+  return XP.Reach(facts)
 end
 
 RouteSolver.Plan = Plan

@@ -52,12 +52,16 @@ function Order.Out(S, id, code, args)
 end
 
 -- The quests kept and the ones left out before the search: { id, code, args } each (contracts/route-solver.md).
--- Exclusive quests: the first in the list kept (excluded, FR-009); then, until nothing changes, a required
+-- The quests forced ({ [id] = true }: their steps found no place in the search, FR-010) first (order); then
+-- exclusive quests: the first in the list kept (excluded, FR-009); then, until nothing changes, a required
 -- level not reached even with every other quest first (level, FR-006), a prerequisite left out (needs, FR-007).
-function Order.LeftOut(facts)
+function Order.LeftOut(facts, forced)
   local ids, kept = Order.ListOrder(facts), {}
   local S = { left = {}, leftOut = {} }
   local left = S.left
+  for _, id in ipairs(ids) do
+    if forced and forced[id] then Order.Out(S, id, "order") end
+  end
   for i, id in ipairs(ids) do
     local q = facts.quests[id]
     for j = 1, i - 1 do
