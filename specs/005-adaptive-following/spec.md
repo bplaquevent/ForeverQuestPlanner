@@ -11,6 +11,16 @@ route." Observed in game on 0.2.0: after a transport that took the player far fr
 another one, the Roadbook stayed as it was; the 150 yd radius of "steps on the spot first" (spec 003 FR-041) is
 small on the map; a turn-in of a completed quest passed nearby did not compute the Roadbook again.
 
+## Clarifications
+
+### Session 2026-12-06
+
+- Q: Should the player be able to set or turn off the adaptive following in the settings window? → A: No
+  setting: the threshold is fixed, and the player pauses the tracking to stop any computation.
+- Q: Must the new order keep the level limit of "steps on the spot first" (quest level at most the character's
+  + 2, − 2 for an elite quest)? → A: No: the solver alone chooses the order, as at the first computation.
+- Q: What gain triggers a new computation? → A: 30 s, fixed, without a share of the time left.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - The plan follows the player's real position (Priority: P1)
@@ -104,8 +114,7 @@ remains.
   pending, no computation is under way and the tracking is not paused, the Roadbook MUST compare, from the
   player's position, the time left of the saved order of the steps to come with the time of the best order found
   by a short search. Both times MUST come from the solver (spec 004 FR-003).
-- **FR-002**: When the best order saves at least the threshold, the larger of 60 s and 5 % of the time left of the
-  saved order, the Roadbook MUST be computed again from the player's position, the steps done staying (spec 003
+- **FR-002**: When the best order saves at least the threshold, 30 s, the Roadbook MUST be computed again from the player's position, the steps done staying (spec 003
   FR-050). The player MUST be told that a faster order was found and how much time it saves.
 - **FR-003**: The check MUST run every 3 s and at each arrival (end of a flight, hearthstone or teleport, change
   of zone by a transport), at most one at a time.
@@ -115,9 +124,11 @@ remains.
 - **FR-005**: The check MUST be spread over frames so that the game stays playable. Its elapsed time per
   check MUST be measured in game and recorded (SC-002).
 - **FR-006**: What can come first MUST follow the solver's order rules (a turn-in after its objectives, a pick-up
-  at its required level, glued steps together), never a rule of the check itself.
+  at its required level, glued steps together), never a rule of the check itself. The level limit of the objectives that "steps on the spot first" applied
+  (spec 003 FR-041) MUST NOT be kept: the new order is chosen by the solver alone, as at the first computation.
 - **FR-007**: The rule "steps on the spot first" of spec 003 FR-041 (150 yd, capital) MUST be replaced by this
   specification: its constants and checks are removed (spec 003 FR-041 is amended).
+  The settings window gets no new setting: the threshold of FR-002 is fixed.
 - **FR-008**: The replanning on arrival of a transport that does not reach its destination
   (`CP.CheckLanding`, `CP.Reroute`), the recomputations on changed ways back and on steps done ahead MUST be
   unchanged.
@@ -143,12 +154,14 @@ remains.
 - **SC-003**: A same situation (position, list, plan, ways back) triggers at most one computation.
 - **SC-004**: In game, the three observed situations (arrival by transport near another step, walking next to a
   completed turn-in, a capital with steps in another zone first) each compute the Roadbook again within 10 s.
-- **SC-005**: Every existing check and test passes; the routes of the saved test cases are unchanged.
+- **SC-005**: Every existing check and test passes, except the checks of spec 003 FR-041 (steps on the spot
+  first), which are replaced by the checks of this specification; the routes of the saved test cases are
+  unchanged.
 
 ## Assumptions
 
-- The threshold (60 s, 5 %) and the 3 s rhythm are first values, to be tuned in game; they are parameters, not
-  constants of the design.
+- The threshold (30 s) and the 3 s rhythm are first values, fixed in the code and tuned in game by a new
+  version; the player has no setting for them (pausing the tracking stops every computation).
 - The short search reuses the solver's evaluation and search (spec 004); the plan decides whether it needs a
   function of its own.
 - The turn-in observed in game (completed quest, no computation) is checked against this rule: if the cause is

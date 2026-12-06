@@ -32,6 +32,8 @@
 
 ## Notes
 
-- The threshold (60 s, 5 %), the 3 s rhythm and the 20 ms / 1 s cost limits are first values, listed as
+- The threshold (30 s), the 3 s rhythm and the 20 ms / 1 s cost limits are first values, listed as
   assumptions and tuned in game.
 - Amends spec 003 FR-041 (steps on the spot first): the plan must say how its checks are replaced.
+- Clarified 2026-12-06 (3 questions): no setting, no level limit on the new order, threshold of 30 s; all items
+  re-evaluated, still passing.
