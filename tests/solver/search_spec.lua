@@ -61,6 +61,12 @@ local function two()
     step("turnin", 2, 1100) })
 end
 
+-- The same two quests with keys, as the game's steps have (the saved order of spec 005 names them).
+local function keyed()
+  return prepare({ [1] = q(), [2] = q() }, { step("take", 1, 100, { key = "t1" }), step("turnin", 1, 200,
+    { key = "u1" }), step("take", 2, 1000, { key = "t2" }), step("turnin", 2, 1100, { key = "u2" }) })
+end
+
 -- Flight points A (x = 0, known) and B (x = 6000, unknown), its flight master.
 local flights = { nodes = { { id = 1, name = "A", p = pt(0), known = true }, { id = 2, name = "B", p = pt(6000) } },
   edges = { { 1, 2, 6000 }, { 2, 1, 6000 } }, fms = { { node = 2, name = "B", p = pt(6000) } } }
@@ -379,6 +385,19 @@ describe("Search.Run", function()
     assert.is_nil(X.stuck)
     assert.near(1100 * walk + 40, X.value, 1e-9)
     assert.are.equal(0, X.rebuilt)
+    assert.is_nil(X.kept)
+  end)
+  it("says the incumbent was kept when no route beats it (spec 005 FR-002)", function()
+    local P = keyed()
+    P.incumbent = { "t1", "u1", "t2", "u2" }
+    local X = Search.Run(P, ctx())
+    assert.is_true(X.kept)
+    assert.near(1100 * walk + 40, X.value, 1e-9)
+    P = keyed()
+    P.incumbent = { "t2", "u2", "t1", "u1" }
+    X = Search.Run(P, ctx())
+    assert.is_false(X.kept)
+    assert.near(1100 * walk + 40, X.value, 1e-9)
   end)
   it("gives the quests that found no place, and no route", function()
     local P = two()
@@ -397,5 +416,64 @@ describe("FR-026 every part checks the limit", function()
     assert.is_true(Search.Complete(P, X.core))
     assert.is_nil(kinds(X.core):find("fm"))
     assert.is_true(c.evals <= 3)
+  end)
+end)
+
+describe("Search.Order", function()
+  it("gives the route of the keyed placed steps in that order, start first", function()
+    local P = keyed()
+    local core = Search.Order(P, { "t2", "u2", "t1", "u1" })
+    assert.are.equal(P.start, core[1])
+    assert.are.same({ P.placed[3], P.placed[4], P.placed[1], P.placed[2] }, { core[2], core[3], core[4], core[5] })
+  end)
+  it("takes a dungeon visit by its key", function()
+    local inside = pt(150)
+    inside.instance = 7
+    local P = prepare({ [1] = q() }, { step("take", 1, 100, { key = "t1" }), step("obj", 1, 150, { key = "o1",
+      points = { inside } }), step("turnin", 1, 200, { key = "u1" }) })
+    local visit = P.placed[2]
+    assert.are.equal("dungeon", visit.kind)
+    assert.matches("^dungeon:7#", visit.key)
+    local core = Search.Order(P, { "t1", visit.key, "u1" })
+    assert.are.equal(visit, core[3])
+  end)
+  it("gives nil for a missing, unknown or repeated key, or another count", function()
+    local P = keyed()
+    assert.is_nil(Search.Order(P, { "t1", "u1", "t2" }))
+    assert.is_nil(Search.Order(P, { "t1", "u1", "t2", "x" }))
+    assert.is_nil(Search.Order(P, { "t1", "u1", "t2", "t2" }))
+    assert.is_nil(Search.Order(P, { "t1", "u1", "t2", "u2", "t1" }))
+  end)
+end)
+
+describe("Search.Incumbent", function()
+  it("makes the saved order the best route when it beats the search's, and notes its value", function()
+    local P = keyed()
+    P.incumbent = { "t1", "u1", "t2", "u2" }
+    local X = searching(P, route(P, 3, 4, 1, 2))
+    local before = X.value
+    assert.is_true(Search.Incumbent(X))
+    assert.near(1100 * walk + 40, X.value, 1e-9)
+    assert.are.equal(X.value, X.incumbentValue)
+    assert.is_true(X.value < before)
+  end)
+  it("notes the value of a saved order worse than the search's and leaves the route", function()
+    local P = keyed()
+    P.incumbent = { "t2", "u2", "t1", "u1" }
+    local X = searching(P, route(P, 1, 2, 3, 4))
+    local best = X.value
+    assert.is_true(Search.Incumbent(X))
+    assert.are.equal(best, X.value)
+    assert.is_true(X.incumbentValue > best)
+  end)
+  it("does nothing without incumbent, with keys that do not match, or an order breaking a rule", function()
+    local P = keyed()
+    local X = searching(P, route(P, 1, 2, 3, 4))
+    assert.is_false(Search.Incumbent(X))
+    P.incumbent = { "t1" }
+    assert.is_false(Search.Incumbent(X))
+    P.incumbent = { "u1", "t1", "t2", "u2" }
+    assert.is_false(Search.Incumbent(X))
+    assert.is_nil(X.incumbentValue)
   end)
 end)

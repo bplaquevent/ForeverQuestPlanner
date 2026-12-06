@@ -185,7 +185,8 @@ function Order.Visits(steps, quests)
       local key = tostring(d) .. "#" .. w
       local visit = visits[key]
       if not visit then
-        visit = { kind = "dungeon", instance = d, wave = w, points = st.points, members = {} }
+        visit = { kind = "dungeon", instance = d, wave = w, key = "dungeon:" .. key, points = st.points,
+          members = {} }
         placed[#placed + 1] = visit
         visit.ci = #placed
         visits[key] = visit

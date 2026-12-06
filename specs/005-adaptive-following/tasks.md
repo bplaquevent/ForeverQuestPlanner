@@ -38,12 +38,12 @@ written last (T040) so that every commit passes `tools/test.sh`.
 
 ## Phase 1: Setup
 
-- [ ] T001 Baseline: on branch `005-adaptive-following` `git status` shows only `.claude/settings.json`;
+- [X] T001 Baseline: on branch `005-adaptive-following` `git status` shows only `.claude/settings.json`;
   `tools/test.sh` green (375 tests). Save to the scratchpad `bench-before/<case>.txt` the output of
   `lua5.1 tools/bench.lua tools/cases/<case>.lua --custom 14 --evals 1500 --steps` for the four cases of
   `tools/cases/` (compared at T013 and T041, SC-005), and note `Migrations.Current("settings")`
   (compared at T032, FR-010).
-- [ ] T002 [P] `Roadbook.lua`: add the constants above, right before the `K.NEARBY_RADIUS` block (the old
+- [X] T002 [P] `Roadbook.lua`: add the constants above, right before the `K.NEARBY_RADIUS` block (the old
   constants stay until T035).
 
 ---
@@ -53,44 +53,44 @@ written last (T040) so that every commit passes `tools/test.sh`.
 **Purpose**: `Search.Order`, `Search.Incumbent`, `Plan.Reposition`, `Plan.Improve` and the incumbent of
 `Plan.Run` (contracts/adaptive-check.md, data-model.md: Incumbent, Improvement, Result.kept). Tests first.
 
-- [ ] T003 [P] `tests/solver/search_spec.lua`: `describe("Search.Order")`: for keys equal to the keys of
+- [X] T003 [P] `tests/solver/search_spec.lua`: `describe("Search.Order")`: for keys equal to the keys of
   `P.placed` (a dungeon visit by its own `key`) in any order, returns `{ P.start, <the steps in that order> }`;
   returns `nil` for a missing key, an unknown key, a repeated key, or a different count.
-- [ ] T004 [P] `tests/solver/search_spec.lua`: `describe("Search.Incumbent")`: with `P.incumbent` = a feasible
+- [X] T004 [P] `tests/solver/search_spec.lua`: `describe("Search.Incumbent")`: with `P.incumbent` = a feasible
   order better than the construction, `X.route` becomes it and `X.incumbentValue` is its value; worse than the
   construction: `X.incumbentValue` set, route unchanged; keys that do not match (`Search.Order` nil) or an
   infeasible order: `X.incumbentValue` nil. In `describe("Search.Run")`: `X.kept` is true when the incumbent
   (optimal, two groups) is not beaten, false when a strictly better route exists (`X.value < incumbentValue`),
   and nil without incumbent.
-- [ ] T005 [P] `tests/solver/plan_spec.lua`: `describe("Plan.Reposition")`: after `Plan.Reposition(P, pt(5000))`
+- [X] T005 [P] `tests/solver/plan_spec.lua`: `describe("Plan.Reposition")`: after `Plan.Reposition(P, pt(5000))`
   `P.player.pos` and `P.start.p` are `pt(5000)`; `P.facts.player.pos` and the original `P.player` table keep the
   old position; `P.W`, `P.net0`, `P.placed` are the same tables; `Simulate.Evaluate(P, route, ctx).travel[2]`
   is the walk from the new position.
-- [ ] T006 [P] `tests/solver/plan_spec.lua`: `describe("Plan.Improve")`: (a) two groups, A at x 0–300, B at x
+- [X] T006 [P] `tests/solver/plan_spec.lua`: `describe("Plan.Improve")`: (a) two groups, A at x 0–300, B at x
   6000–6500, saved keys B then A, player at x 100: `saved - best` = the walk saved (computed with the `walk`
   factor of the file) and the best order has A first; (b) saved order already best: `best == saved`; (c)
   `nil, "mismatch"` when `keys` lack a placed step; (d) saved order infeasible (a pick-up whose
   `reqLevel` is above the level, quest not in the log) and a feasible order exists: `saved == math.huge`,
   `best` finite; (e) `M.ctx(RS, { maxEvals = 3 })` returns anyway, `evaluations` between 1 and 50.
-- [ ] T007 [P] `tests/solver/plan_spec.lua`: in `describe("Plan.Prepare")` `P.incumbent` is
+- [X] T007 [P] `tests/solver/plan_spec.lua`: in `describe("Plan.Prepare")` `P.incumbent` is
   `facts.incumbent`; in `describe("Plan.Run")` `Result.kept` is true for an optimal incumbent, false for a
   worse one (total ≤ the incumbent's), nil without incumbent, and the Result without incumbent is identical to
   the one of the same facts before the change (same total and route with seed 12345).
-- [ ] T008 `Solver/Search.lua`: `Search.Order(P, keys)`: map each key to the step of `P.placed` with that
+- [X] T008 `Solver/Search.lua`: `Search.Order(P, keys)`: map each key to the step of `P.placed` with that
   `key`; returns the core `{ P.start, ... }` or `nil` (conditions of T003).
-- [ ] T009 `Solver/Search.lua`: `Search.Incumbent(X)`: when `X.P.incumbent`, `Search.Order`, then
+- [X] T009 `Solver/Search.lua`: `Search.Incumbent(X)`: when `X.P.incumbent`, `Search.Order`, then
   `Search.Complete` and `Order.Valid`; evaluate with `Simulate.Run`, set `X.incumbentValue` (finite values
   only), `Search.Try(X, core)`. `Search.Run`: call it right after `X.value = Simulate.Value(X.res)`; at the end
   `X.kept = X.incumbentValue ~= nil and X.value >= X.incumbentValue - 1e-6` (nil without incumbent).
-- [ ] T010 `Solver/Plan.lua`: `Plan.Prepare` sets `P.incumbent = facts.incumbent`; `Plan.Result` adds
+- [X] T010 `Solver/Plan.lua`: `Plan.Prepare` sets `P.incumbent = facts.incumbent`; `Plan.Result` adds
   `kept = X.kept`.
-- [ ] T011 `Solver/Plan.lua`: `Plan.Reposition(P, pos)`: `P.player` replaced by a shallow copy with `pos`,
+- [X] T011 `Solver/Plan.lua`: `Plan.Reposition(P, pos)`: `P.player` replaced by a shallow copy with `pos`,
   `P.start = { kind = "start", p = pos }`; nothing else. Returns P.
-- [ ] T012 `Solver/Plan.lua`: `Plan.Improve(P, keys, ctx)`: `core = Search.Order(P, keys)` (nil → `nil,
+- [X] T012 `Solver/Plan.lua`: `Plan.Improve(P, keys, ctx)`: `core = Search.Order(P, keys)` (nil → `nil,
   "mismatch"`); `X = Search.New(P, ctx)`; `X.core = core`; `X.res, X.route = Simulate.Run(P, core, ctx)`;
   `X.value = Simulate.Value(X.res)`; `saved = X.value`; `Search.Local(X)`; returns `{ saved = saved,
   best = X.value, evaluations = ctx.evals }`.
-- [ ] T013 Checkpoint: `tools/test.sh` green (solver coverage 100 % by `tools/check_solver.lua`); the four bench
+- [X] T013 Checkpoint: `tools/test.sh` green (solver coverage 100 % by `tools/check_solver.lua`); the four bench
   outputs equal the ones of T001 (`diff`); commit `feat(solver): short search from the saved order`.
 
 ---

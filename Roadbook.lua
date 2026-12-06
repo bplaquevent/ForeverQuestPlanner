@@ -476,6 +476,14 @@ function CP.AheadCheck()
   return true
 end
 
+-- Adaptive following (spec 005): the saved order is compared with a better one from the player's position.
+K.ADAPT_GAIN = 30 -- seconds a faster order must save to compute the Roadbook again
+K.ADAPT_TICK = 3 -- seconds between two checks
+K.ADAPT_MOVE = 10 -- seconds of travel the player must move to be searched again
+K.ADAPT_TIME = 1 -- seconds of one short search at most
+K.ADAPT_EVALS = 400 -- evaluations of one short search at most
+K.ADAPT_DEBOUNCE = 1 -- seconds waited after an arrival before the check
+
 -- Steps on the spot first: the plan models a walk as a straight line, so it can leave a city and come
 -- back later (or pass next to a step to do it much later). Steps of quest (never transports) that can be
 -- done now are brought first when, from the player's position: in a city, they are in that city (before
