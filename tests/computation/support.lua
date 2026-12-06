@@ -16,59 +16,59 @@ function M.constants()
   return constants
 end
 
--- A fresh solver, loaded alone (no game).
+-- A fresh solver, loaded alone (no game): ns.RouteSolver (tests/solver/support.lua).
 function M.solver()
-  local n = {}
-  assert(loadfile("Solver.lua"))("ForeverQuestPlanner", n)
-  return n.Solver
+  return dofile("tests/solver/support.lua").solver()
 end
 
 function M.pt(x, y, c) return { c = c or 0, x = x, y = y or 0 } end
 
-function M.step(kind, x, extra)
-  local s = { kind = kind, p = M.pt(x), work = 0 }
+-- A step of the facts: kind, quest, its place at x; extra merged.
+function M.step(kind, quest, x, extra)
+  local s = { kind = kind, quest = quest, points = { M.pt(x) } }
   for k, v in pairs(extra or {}) do s[k] = v end
   return s
 end
 
-function M.start() return M.step("start", 0) end
-
--- A level 30 character at x = 0 walking 7 yards a second. extra.player is merged into the player; the
--- other keys replace. The world must be complete here: S.World keeps it in P.W.
-function M.problem(S, extra)
-  local xpNeeded = {}
-  for level = 1, 59 do xpNeeded[level] = 100000 end
-  local P = { quests = {}, tasks = {}, world = {}, k = M.constants(),
-    player = { level = 30, xp = 0, maxLevel = 60, speed = 7, pos = M.pt(0), xpNeeded = xpNeeded } }
-  for k, v in pairs(extra or {}) do
-    if k == "player" then
-      for pk, pv in pairs(v) do P.player[pk] = pv end
-    else
-      P[k] = v
-    end
-  end
-  P.net0 = S.Network(S.World(P), S.KnownStart(P), P.player.speed)
-  return P
+-- A quest of the facts: level 30, 100 XP, to pick up, no prerequisite; extra merged.
+function M.quest(extra)
+  local q = { qLevel = 30, baseXP = 100, inLog = false, prereq = { all = {}, any = {} } }
+  for k, v in pairs(extra or {}) do q[k] = v end
+  return q
 end
 
--- A list: steps in order (ci = index).
-function M.list(steps, pred, first)
-  for ci, s in ipairs(steps) do s.ci = ci end
-  return { steps = steps, pred = pred or {}, tasks = {}, first = first }
+-- Facts of data-model.md (tests/solver/support.lua M.facts): a level 30 character at x = 0 walking 7 yards a
+-- second; extra merged.
+function M.facts(extra)
+  local facts = dofile("tests/solver/support.lua").facts(extra)
+  facts.player.pos = M.pt(0)
+  if extra and extra.player and extra.player.pos then facts.player.pos = extra.player.pos end
+  return facts
 end
 
--- A search context as S.Optimize makes it (seed 12345), its score the real one of the core.
-function M.search(S, P, core, extra)
-  local seed = 12345
-  local function rand(n)
-    seed = (seed * 16807) % 2147483647
-    return seed % n + 1
-  end
-  local X = { P = P, W = S.World(P), core = core, evals = 0, maxEvals = 1000, goal = "custom",
-    valid = S.ValidCustom, custom = true, rand = rand, opts = {}, t0 = 0, maxTime = math.huge }
-  for k, v in pairs(extra or {}) do X[k] = v end
-  X.res, X.route = S.Simulate(P, core, "custom")
-  X.score = S.Objective(P, X.res, "custom")
+-- The facts prepared for the search (Plan.Prepare).
+function M.problem(RS, extra)
+  return RS.Plan.Prepare(M.facts(extra))
+end
+
+-- A context (seed 12345) with a clock standing still; extra replaces its options.
+function M.ctx(RS, extra)
+  return dofile("tests/solver/support.lua").ctx(RS, extra)
+end
+
+-- The route of the placed steps of P in this order of their indices.
+function M.route(P, ...)
+  local r = { P.start }
+  for _, ci in ipairs({ ... }) do r[#r + 1] = P.placed[ci] end
+  return r
+end
+
+-- A search (Search.New) whose best route is core.
+function M.search(RS, P, core, extra)
+  local X = RS.Search.New(P, M.ctx(RS, extra))
+  X.core = core
+  X.res, X.route = RS.Simulate.Run(P, core, X.ctx)
+  X.value = RS.Simulate.Value(X.res)
   return X
 end
 
@@ -80,9 +80,13 @@ function M.count(route, kind)
   return n
 end
 
-function M.titles(core)
+-- The kinds of a route's steps (a Result's route or a route of the search, its start left out).
+function M.kinds(route)
   local out = {}
-  for i = 2, #core do out[#out + 1] = core[i].title or core[i].kind end
+  for i, e in ipairs(route) do
+    local st = e.step or e
+    if not (i == 1 and st.kind == "start") then out[#out + 1] = st.kind end
+  end
   return table.concat(out, " ")
 end
 
@@ -149,18 +153,18 @@ end
 
 -- The game's solver world (Geo.World / Geo.Net) made from a hand-made world.
 function M.useWorld(ns, world, speed)
-  local S = ns.Solver
-  local P = { k = M.constants(), world = world or {}, player = { speed = speed or 7 } }
-  local W = S.World(P)
+  local RS = ns.RouteSolver
+  local W = RS.World.Build(world or {}, M.constants())
+  local known = RS.Network.KnownStart({ world = world or {} })
   ns.Geo.World = function() return W end
-  ns.Geo.Net = function(sp) return S.Network(W, S.KnownStart(P), sp or speed or 7) end
+  ns.Geo.Net = function(sp, kn) return RS.Plan.Network(W, kn or known, sp or speed or 7) end
   return W
 end
 
 -- A session following the Roadbook, its timers run by tick(), with the quest rows (data), the
 -- prerequisites and the position given by the test.
 function M.follow()
-  local data, prereqs, pos = {}, {}, M.pt(0)
+  local data, pos = {}, M.pt(0)
   local posKnown, geoReady = true, true
   local hooks = M.before("Geo.lua", function(ns)
     ns.QGet = function(_, id, key) return data[id] and data[id][key] end
@@ -168,7 +172,6 @@ function M.follow()
   end)
   M.before("Roadbook.lua", function(ns)
     ns.PlayerPos = function() if posKnown then return pos end end
-    ns.AllPrereqs = function(id) return prereqs[id] or {} end
     ns.GeoReady = function() return geoReady end
     ns.Snapshot = function() end
   end, hooks)
@@ -193,7 +196,7 @@ function M.follow()
   Geo.ZoneIdAt = function() return nil end
   CP.StepLine = function() return "" end
   CP.RefreshButton = function() end
-  return { env = env, ns = ns, Geo = Geo, CP = CP, State = ns.State, log = log, data = data, prereqs = prereqs,
+  return { env = env, ns = ns, Geo = Geo, CP = CP, State = ns.State, log = log, data = data,
     pos = pos,
     setPosKnown = function(v) posKnown = v end,
     setGeoReady = function(v) geoReady = v end,
@@ -204,9 +207,10 @@ function M.follow()
     end }
 end
 
--- A game step of a quest.
+-- A game step of a quest, its key kind:id.
 function M.gameStep(kind, id, x, extra)
-  local s = { kind = kind, p = M.pt(x), task = { id = id, title = "q" .. tostring(id) }, work = 1 }
+  local s = { kind = kind, p = M.pt(x), task = { id = id, title = "q" .. tostring(id) }, work = 1,
+    key = kind .. ":" .. tostring(id) }
   for k, v in pairs(extra or {}) do s[k] = v end
   return s
 end

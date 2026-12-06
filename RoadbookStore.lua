@@ -17,7 +17,7 @@ function Geo.SerializeMembers(members)
     local t = m.task or {}
     out[#out + 1] = { kind = m.kind, id = t.id, title = t.title, level = t.level, xp = m.xp,
       objName = m.r and m.r.tg and m.r.tg.name, objKind = m.r and m.r.tg and m.r.tg.kind, count = m.r and m.r.count,
-      objSource = m.r and m.r.tg and m.r.tg.sourceItem }
+      objSource = m.r and m.r.tg and m.r.tg.sourceItem, key = m.key, afterSource = m.afterSource }
   end
   return out
 end
@@ -26,7 +26,8 @@ function Geo.DeserializeMembers(list)
   if not list then return nil end
   local out = {}
   for _, m in ipairs(list) do
-    out[#out + 1] = { kind = m.kind, xp = m.xp, task = { id = m.id, title = m.title, level = m.level },
+    out[#out + 1] = { kind = m.kind, xp = m.xp, key = m.key, afterSource = m.afterSource,
+      task = { id = m.id, title = m.title, level = m.level },
       r = m.objName and { tg = { name = m.objName, kind = m.objKind, sourceItem = m.objSource }, count = m.count }
         or nil }
   end
@@ -35,9 +36,9 @@ end
 
 -- Fields of a step and of its task saved as they are; the others are written out below.
 local STEP_FIELDS = { "kind", "at", "xp", "work", "gain", "spots", "escort", "glue", "via", "bindDest", "search",
-  "done", "afterSource", "skill", "npc", "nopin", "laterFM" }
+  "done", "afterSource", "skill", "npc", "nopin", "laterFM", "key", "atPickUp" }
 local TASK_FIELDS = { "id", "title", "level", "xp", "starter", "reqLevel", "tags", "npc", "mode", "from", "dest",
-  "kind", "dungeon", "warn", "levelWarn", "orderWarn", "spell", "service", "npcId" }
+  "kind", "dungeon", "warn", "orderWarn", "spell", "service", "npcId" }
 
 local function CopyFields(from, fields, into)
   for _, k in ipairs(fields) do into[k] = from[k] end

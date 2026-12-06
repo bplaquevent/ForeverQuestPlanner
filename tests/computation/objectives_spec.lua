@@ -242,63 +242,77 @@ describe("FR-017 escort by text", function()
   end)
 end)
 
-describe("FR-018 objectives ordered at preparation [OQ-016]", function()
-  local function stops(kind, targets, escort)
-    local _, ns, log = M.session()
-    log.fire("ADDON_LOADED", "ForeverQuestPlanner")
-    ns.Geo.StartPlaces = function() return nil end
-    ns.Geo.BestSpot = function() return nil end
-    ns.Geo.IsEscort = function() return escort == true end
-    local remaining = {}
-    for i, tg in ipairs(targets) do remaining[i] = { tg = tg, count = 1 } end
-    return ns.MakeStops({ id = 1, kind = kind, xp = 0, remaining = remaining,
-      targets = { start = { pt(0) }, finish = { pt(9000) } } }, pt(0), 30)
+-- The fact steps of quest 1 (Geo.QuestFacts) and the solver's order rules between them (Order.Rules).
+local function questRules(kind, targets, extra)
+  local _, ns, log = M.session()
+  log.fire("ADDON_LOADED", "ForeverQuestPlanner")
+  ns.Geo.StartPlaces = function() return nil end
+  ns.Geo.IsEscort = function() return extra and extra.escort == true end
+  ns.Geo.SkillTrainers = function() return extra and extra.trainers or {} end
+  local remaining = {}
+  for i, tg in ipairs(targets) do remaining[i] = { tg = tg, count = 1 } end
+  local task = { id = 1, kind = kind, xp = 0, remaining = remaining, skillNeed = extra and extra.skillNeed,
+    targets = { start = { pt(0) }, finish = { pt(9000) } } }
+  for _, tg in ipairs(targets) do task.targets[#task.targets + 1] = tg end
+  local steps = ns.Geo.QuestFacts(task, pt(0))
+  local RS = ns.RouteSolver
+  local P = RS.Plan.Prepare(M.facts({ quests = { [1] = M.quest({ inLog = kind ~= "take" }) }, steps = steps }))
+  local R = RS.Order.Rules(P)
+  local function before(a, b)
+    for _, x in ipairs(R.pred[b] or {}) do
+      if x == a then return true end
+    end
+    return false
   end
-  local function xs(list, from, to)
-    local out = {}
-    for i = from, to do out[#out + 1] = list[i].p.x end
-    return out
-  end
-  local function kill(...) return { kind = "kill", points = { ... } } end
-  it("goes from the nearest objective to the nearest", function()
-    assert.are.same({ 100, 200, 300 }, xs(stops("do", { kill(pt(300)), kill(pt(100)), kill(pt(200)) }), 1, 3))
-    assert.are.same({ 100, -100 }, xs(stops("do", { kill(pt(100)), kill(pt(-100)) }), 1, 2))
-    assert.are.same({ 100, 150 }, xs(stops("do", { kill(pt(100)), kill(pt(1000), pt(150)) }), 1, 2))
+  return P.placed, before, R
+end
+
+local function kill(...) return { kind = "kill", points = { ... } } end
+
+describe("FR-018 objectives ordered by the search [004 FR-014][004 FR-015]", function()
+  it("leaves the objectives free between the pick-up and the turn-in", function()
+    local st, before = questRules("take", { kill(pt(300)), kill(pt(100)), kill(pt(200)) })
+    assert.are.same({ "take", "obj", "obj", "obj", "turnin" }, { st[1].kind, st[2].kind, st[3].kind, st[4].kind,
+      st[5].kind })
+    for o = 2, 4 do
+      assert.is_true(before(1, o) and before(o, 5))
+      for o2 = 2, 4 do assert.is_false(before(o, o2)) end
+    end
   end)
   it("gets the source item before the objectives using it", function()
-    local s = stops("do", { { kind = "talk", points = { pt(10) }, needsSource = true },
+    local st, before = questRules("do", { { kind = "talk", points = { pt(10) }, needsSource = true },
       { kind = "item", points = { pt(500) }, sourceItem = 8 } })
-    assert.are.same({ "item", "talk" }, { s[1].r.tg.kind, s[2].r.tg.kind })
-    assert.is_true(s[2].afterSource)
+    assert.are.same({ true, 8 }, { st[1].objective.needsSource, st[2].objective.sourceItem })
+    assert.is_true(before(2, 1))
   end)
   it("starts an escort right after its pick-up", function()
-    local s = stops("take", { kill(pt(10)), { kind = "explore", points = { pt(1000) } } }, true)
-    assert.are.equal("explore", s[2].r.tg.kind)
+    local st, _, R = questRules("take", { kill(pt(10)), { kind = "explore", points = { pt(1000) } } },
+      { escort = true })
+    assert.are.same({ "obj", true }, { st[3].kind, st[3].escort })
+    assert.is_truthy(R.glue[3])
+    assert.is_nil(R.glue[2])
   end)
 end)
 
-describe("FR-019 raise the profession [OQ-024]", function()
+describe("FR-019 raise the profession [004 FR-022]", function()
   -- also tests/test_skill_need.lua: the database's level against the log's (OQ-024)
-  local function stops(trainer)
-    local _, ns, log = M.session()
-    log.fire("ADDON_LOADED", "ForeverQuestPlanner")
-    ns.Geo.BestSpot = function() return nil end
-    ns.Geo.IsEscort = function() return false end
-    ns.Geo.NearestSkillTrainer = function() return trainer end
-    return ns.MakeStops({ id = 1, kind = "do", xp = 0, skillNeed = { skill = 1, need = 50, have = 20 },
-      remaining = { { tg = { kind = "kill", points = { pt(100) } }, count = 1 } },
-      targets = { start = { pt(0) }, finish = { pt(9000) } } }, pt(0), 30)
-  end
-  it("goes to the nearest trainer before the turn-in", function()
-    local s = stops({ p = pt(900) })
-    assert.are.same({ "obj", "skill", "turnin" }, { s[1].kind, s[2].kind, s[3].kind })
-    assert.are.equal(900, s[2].p.x)
+  local need = { skill = 1, need = 50, have = 20 }
+  local trainers = { { p = pt(900) }, { p = pt(-900) } }
+  it("raises a profession given by the database before the pick-up, at a trainer", function()
+    local st, before = questRules("take", { kill(pt(100)) }, { skillNeed = need, trainers = trainers })
+    local skill = st[3]
+    assert.are.same({ "skill", true, 2 }, { skill.kind, skill.atPickUp, #skill.points })
+    assert.is_true(before(3, 1))
+    assert.is_false(before(1, 3))
   end)
-  it("stays at the previous step's point without a trainer", function()
-    local s = stops(nil)
-    assert.are.equal(100, s[2].p.x)
-    assert.are_not.equal(s[1].p, s[2].p)
-    assert.is_true(s[2].nopin)
+  it("raises a profession read in the log before the turn-in", function()
+    local st, before = questRules("do", { kill(pt(100)) }, { skillNeed = need, trainers = trainers })
+    assert.are.same({ "skill", false }, { st[2].kind, st[2].atPickUp })
+    assert.is_true(before(2, 3))
+  end)
+  it("has no point without a known trainer", function()
+    local st = questRules("do", { kill(pt(100)) }, { skillNeed = need })
+    assert.are.same({ "skill", 0 }, { st[2].kind, #st[2].points })
   end)
   it("asks nothing while the professions are not known", function()
     local _, ns, _, fake = M.gameData({ ["QuestData.lua"] = function(n)

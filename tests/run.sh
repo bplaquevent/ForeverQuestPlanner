@@ -1,8 +1,8 @@
 #!/bin/sh
 # Tests of the addon with the game faked (tests/harness.lua), no game needed. Each tests/test_*.lua
 # runs alone. The specs (tests/**/*_spec.lua, busted: the new solver and the tools) follow, with the
-# coverage of the new solver. The former solver has its own test bench: tools/bench.lua (see
-# tools/bench_compare.sh). Runs in the test image: tools/test.sh.
+# coverage of the solver (Solver/). The solver's test bench: tools/bench.lua (see tools/bench_compare.sh).
+# Runs in the test image: tools/test.sh.
 cd "$(dirname "$0")/.." || exit 1
 if [ ! -f /usr/bin/busted ]; then
   echo "busted is missing: run tools/test.sh (the test image)"

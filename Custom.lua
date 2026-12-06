@@ -4,7 +4,8 @@
 local _, ns = ...
 local AreaName, DBXP, Geo, GiverText, IsCompleted = ns.AreaName, ns.DBXP, ns.Geo, ns.GiverText, ns.IsCompleted
 local IsInLog, K = ns.IsInLog, ns.K
-local L, MakeStops, PlayerPos, Print, QDB, QGet = ns.L, ns.MakeStops, ns.PlayerPos, ns.Print, ns.QDB, ns.QGet
+local L, PlayerPos, Print, QDB, QGet = ns.L, ns.PlayerPos, ns.Print, ns.QDB, ns.QGet
+local RouteSolver = ns.RouteSolver
 local QuestTargets = ns.QuestTargets
 local RemainingTargets, Settings, QuestPrereqs, Color = ns.RemainingTargets, ns.Settings, ns.QuestPrereqs, ns.Color
 local PlayerFaction, QuestDoubts, State, PlayerBits = ns.PlayerFaction, ns.QuestDoubts, ns.State, ns.PlayerBits
@@ -15,7 +16,6 @@ local QuestCategory, QuestMeta = ns.QuestCategory, ns.QuestMeta
 local KindTitle, QuestKind, SetKinds = ns.KindTitle, ns.QuestKind, ns.SetKinds
 
 K.DUNGEON_TIME = 60       -- minutes spent inside a dungeon (setting)
-K.DUNGEON_WAVE_DEPTH = 20 -- safety: dungeon visits following one another
 K.MAX_PREREQ_DEPTH = 15   -- safety: prerequisite chain added with a quest
 K.DUNGEON_ICON = "|TInterface\\Icons\\INV_Misc_Key_03:14:14|t"
 
@@ -402,11 +402,17 @@ function Geo.ChainLevelCheck(ids)
       if IsCompleted(p) then met = true
       elseif set[p] and p ~= q then anyPres[#anyPres + 1] = p end
     end
-    quests[#quests + 1] = { id = q, row = QDB.xp[q], reqLevel = QGet(QDB.Quest, q, "requiredLevel") or 0,
-      pres = pres, anyPres = not met and #anyPres > 0 and anyPres or nil, inLog = IsInLog(q) }
+    local row = QDB.xp and QDB.xp[q]
+    quests[q] = { qLevel = row and row[1], baseXP = row and row[2], reqLevel = QGet(QDB.Quest, q, "requiredLevel") or 0,
+      prereq = { all = pres, any = not met and anyPres or {} }, inLog = IsInLog(q) }
   end
-  return ns.Solver.LevelReach({ level = UnitLevel("player"), xp = UnitXP("player"), xpNeeded = Geo.XPNeededTable(),
-    maxLevel = Geo.MaxLevel() }, quests)
+  local reach = RouteSolver.Plan.LevelReach({ player = { level = UnitLevel("player"), xp = UnitXP("player"),
+    xpMax = UnitXPMax("player"), maxLevel = Geo.MaxLevel() }, xpTable = Geo.XPNeededTable(), quests = quests })
+  for _, q in ipairs(order) do
+    local need = quests[q].reqLevel
+    if not quests[q].inLog and need > reach[q] then return { id = q, need = need, reach = reach[q] } end
+  end
+  return nil
 end
 
 -- Adds a quest and all its follow-ups, unless the levels they require cannot be reached with the
@@ -473,7 +479,7 @@ end
 -- Planning: fastest route to do every quest of the list
 ---------------------------------------------------------------------------
 -- Task of the list: pick-up (if not in the log yet), remaining objectives, turn-in.
-function Geo.CustomTask(e, pos, plevel, logById)
+function Geo.CustomTask(e, plevel, logById)
   local q = logById[e.id]
   local t = QuestTargets(e.id)
   if #t.finish == 0 then return nil, L["turn-in NPC not located"] end
@@ -507,10 +513,8 @@ function Geo.CustomTask(e, pos, plevel, logById)
   local need = Geo.SkillNeed(e.id, q)
   if need then
     if q and q.complete then return nil, Geo.SkillNeedText(need) end
-    task.skillNeed = need -- a step "raise the skill" comes before the turn-in (MakeStops)
+    task.skillNeed = need -- a step "raise the skill" comes before the turn-in (Geo.QuestFacts)
   end
-  task.stops = MakeStops(task, pos, plevel)
-  if not task.stops then return nil, L["not located"] end
   return task
 end
 
@@ -521,8 +525,8 @@ function Geo.FlightMasterStep(fm)
       fm = true } }
 end
 
--- Kinds an instance visit shows, from its quests (steps); a dungeon when none has one.
-local function VisitKinds(steps)
+-- Title of a dungeon visit: the kinds its quests (steps) show, a dungeon when none has one, and its place.
+function Geo.VisitTitle(steps, instance)
   local quests = {}
   for _, st in ipairs(steps) do
     if st.task and st.task.id then
@@ -531,139 +535,13 @@ local function VisitKinds(steps)
     end
   end
   local kinds = SetKinds(quests)
-  return #kinds > 0 and kinds or { "dungeon" }
+  return KindTitle(#kinds > 0 and kinds or { "dungeon" }, instance)
 end
 
--- Dungeon steps: every step of the list inside the same dungeon is done during one visit (a step at
--- the entrance). A quest whose dungeon part needs another quest done (and turned in outside) first
--- goes to a later visit ("wave").
-function Geo.GroupDungeons(tasks)
-  -- Visit of dungeon d needed by a task: one more than a prerequisite that goes inside d and is
-  -- turned in outside it (its turn-in comes between both visits).
-  local function wave(task, d, depth)
-    task.waves = task.waves or {}
-    if task.waves[d] then return task.waves[d] end
-    local w = 0
-    if depth < K.DUNGEON_WAVE_DEPTH then
-      for _, a in ipairs(task.pres) do
-        local wa = wave(a, d, depth + 1)
-        local inside = false
-        for _, s in ipairs(a.stops) do if s.p and s.p.instance == d then inside = true end end
-        local f = a.stops[#a.stops]
-        if inside and not (f and f.p and f.p.instance == d) then wa = wa + 1 end
-        if wa > w then w = wa end
-      end
-    end
-    task.waves[d] = w
-    return w
-  end
-  local dungeons, byKey = {}, {}
-  for _, task in ipairs(tasks) do
-    local order, seen = {}, {}
-    for _, s in ipairs(task.stops) do
-      local d = s.p and s.p.instance
-      if d then
-        local key = d .. "#" .. wave(task, d, 0)
-        local D = byKey[key]
-        if not D then
-          D = { kind = "dungeon", p = s.p, work = K.DUNGEON_TIME * 60, xp = 0,
-            task = { dungeon = d, members = {}, xp = 0, stops = {} } }
-          D.task.stops[1] = D
-          byKey[key] = D
-          dungeons[#dungeons + 1] = D
-        end
-        table.insert(D.task.members, s)
-        D.xp = D.xp + (s.xp or 0)
-        s.inside = D
-        if not seen[D] then
-          seen[D] = true
-          order[#order + 1] = D
-        end
-      else
-        if s.glue and order[#order] and order[#order].kind == "dungeon" then s.glue = nil end
-        order[#order + 1] = s
-      end
-    end
-    task.order = order
-  end
-  for _, D in ipairs(dungeons) do
-    D.task.title = KindTitle(VisitKinds(D.task.members), D.task.dungeon)
-  end
-  return dungeons
-end
-
--- What the solver reads of a step's objective to know whether it keeps its place among the quest's
--- objectives (S.FreeObjective).
-function Geo.StepObjective(st)
-  local tg = st.r and st.r.tg
-  return tg and { kind = tg.kind, fixed = st.afterSource or nil } or nil
-end
-
--- Order rules of a quest's objectives (outside dungeons): talking, events, places, escorts keep their
--- place among them; the others in any order (Solver.Ranks). before(a, b): a comes before b.
-local function ObjectiveOrder(task, before)
-  local objs = {}
-  for _, s in ipairs(task.stops) do
-    if s.kind == "obj" and not s.inside then
-      objs[#objs + 1] = { kind = s.kind, escort = s.escort, obj = Geo.StepObjective(s), ci = s } -- ci: its key in pred
-    end
-  end
-  local pred = {}
-  ns.Solver.RankPreds(objs, pred)
-  for _, o in ipairs(objs) do
-    for _, a in ipairs(pred[o.ci] or {}) do before(a, o.ci) end
-  end
-end
-
--- Order constraints: pick-up before the rest of the quest, turn-in after, objectives kept at their place
--- (ObjectiveOrder); prerequisite turned in before the pick-up of its follow-up.
-function Geo.CustomConstraints(tasks)
-  local pred, succ = {}, {}
-  local function before(a, b)
-    if not a or not b or a == b then return end
-    pred[b] = pred[b] or {}
-    table.insert(pred[b], a)
-    succ[a] = succ[a] or {}
-    table.insert(succ[a], b)
-  end
-  for _, task in ipairs(tasks) do
-    -- Pick-up: one step, or one per place where the quest giver may stand (all before the rest).
-    local takes, isTake = {}, {}
-    if task.kind == "take" then
-      for _, s in ipairs(task.stops) do
-        local c = s.kind == "take" and (s.inside or s)
-        if c and not isTake[c] then
-          isTake[c] = true
-          takes[#takes + 1] = c
-        end
-      end
-    end
-    local turnin = task.stops[#task.stops]
-    task.takesC = takes
-    task.firstC = takes[1]
-    task.lastC = turnin.inside or turnin
-    for _, x in ipairs(task.order) do
-      if not isTake[x] then
-        for _, c in ipairs(takes) do before(c, x) end
-      end
-      if not isTake[task.lastC] then before(x, task.lastC) end -- (pick-up and turn-in in one dungeon visit: none)
-    end
-    ObjectiveOrder(task, before)
-  end
-  for _, b in ipairs(tasks) do
-    for _, c in ipairs(b.takesC) do
-      for _, a in ipairs(b.pres) do before(a.lastC, c) end
-    end
-  end
-  return pred, succ
-end
-
--- Identity of a quest step (game step of the plan or of the saved route): kind, quest (or dungeon), target;
--- one of the places where a quest giver may stand (search): that place.
+-- Identity of a step of the plan or of the saved route (Geo.MakeStepKey); nil for a step saved by 0.1.1, which
+-- matches no request until the Roadbook is computed again.
 function Geo.StepKey(st)
-  local t = st.task or {}
-  local place = st.search and st.p and st.p.x and string.format("@%.0f,%.0f", st.p.x, st.p.y) or ""
-  return st.kind .. ":" .. tostring(t.id or t.dungeon) .. ":" .. tostring(st.r and st.r.tg and st.r.tg.name) .. place
+  return st.key
 end
 
 -- Keeps in chosen (a set of steps) the ones that can be done with the other chosen ones alone: every
@@ -684,77 +562,103 @@ function Geo.StepsReachable(chosen, pred, links)
   end
 end
 
--- Steps on the spot first (CP.NearbyCheck): near = { keys = StepKey of the steps wanted first, city = uiMapID
--- of the city the player is in, or nil }. The steps wanted that can be done without any other step
--- (their order rules reach only wanted steps; a glued chain whole) become order rules of every other
--- step (outside the city if any): they come first. The pending service stays first.
-function Geo.ApplyNearFirst(tasks, steps, pred, near, svc)
-  local chosen, link = {}, {}
-  for _, s in ipairs(steps) do
-    if s ~= svc and near.keys[Geo.StepKey(s)] then chosen[s] = true end
+-- Steps on the spot first (CP.NearbyCheck, spec 003 FR-041): near = { keys = Geo.StepKey of the steps wanted
+-- first, city = uiMapID of the city the player is in, or nil }; P: the facts prepared (Plan.Prepare), whose
+-- order rules (P.rules) are the only ones. The placed steps wanted (a visit: one of its members) that can be
+-- done with the other wanted ones alone (Geo.StepsReachable; a glued chain whole) come before every other step
+-- (outside the city if any) but the pending service. Returns those rules as { key before, key after } pairs.
+function Geo.ApplyNearFirst(P, near)
+  local R, placed = P.rules, P.placed
+  local chosen, pred, links = {}, {}, {}
+  local function keys(s)
+    local out = {}
+    for _, m in ipairs(s.members or { s }) do out[#out + 1] = m.key end
+    return out
   end
-  for _, task in ipairs(tasks) do
-    for k = 2, #task.order do
-      local s = task.order[k]
-      if s.glue then
-        local a = task.order[k - 1]
-        link[s] = link[s] or {}
-        link[a] = link[a] or {}
-        table.insert(link[s], a)
-        table.insert(link[a], s)
+  for _, s in ipairs(placed) do
+    for _, k in ipairs(keys(s)) do
+      if near.keys[k] and s.kind ~= "service" then chosen[s] = true end
+    end
+    pred[s] = {}
+    for _, c in ipairs(R.pred[s.ci] or {}) do table.insert(pred[s], placed[c]) end
+  end
+  for ci, takes in pairs(R.glue) do
+    for _, t in ipairs(takes) do
+      local a, b = placed[ci], placed[t]
+      links[a], links[b] = links[a] or {}, links[b] or {}
+      table.insert(links[a], b)
+      table.insert(links[b], a)
+    end
+  end
+  Geo.StepsReachable(chosen, pred, links)
+  local first, rules = {}, {}
+  for _, s in ipairs(placed) do
+    if chosen[s] then first[#first + 1] = s end
+  end
+  for _, t in ipairs(placed) do
+    local p = t.points and t.points[1]
+    if not chosen[t] and t.kind ~= "service" and p and not (near.city and Geo.ZoneIdAt(p) == near.city) then
+      for _, s in ipairs(first) do
+        for _, a in ipairs(keys(s)) do
+          for _, b in ipairs(keys(t)) do rules[#rules + 1] = { a, b } end
+        end
       end
     end
   end
-  Geo.StepsReachable(chosen, pred, link)
-  local first = {}
-  for _, s in ipairs(steps) do if chosen[s] then first[#first + 1] = s end end
-  if #first == 0 then return 0 end
-  for _, t in ipairs(steps) do
-    if not chosen[t] and t ~= svc and t.p and (not near.city or Geo.ZoneIdAt(t.p) ~= near.city) then
-      pred[t] = pred[t] or {}
-      for _, s in ipairs(first) do table.insert(pred[t], s) end
-    end
-  end
-  return #first
+  return rules
 end
 
--- Fastest route doing every quest of the list (solver): dungeon visits, order rules (pick-up first,
--- turn-in last, prerequisites before), required levels (a quest picked up below it gets a warning,
--- an order rule that cannot be kept too), teleports, binds and flight paths activated on the way.
--- On failure: nil, error, and { noPosition = true } when the position is unknown.
+-- Fastest route doing every quest of the list (solver, spec 004): order rules, required levels, dungeon
+-- visits, teleports, binds and flight paths activated on the way; the quests it cannot plan left out with
+-- their reason. On failure: nil, error, and { noPosition = true } when the position is unknown.
 function Geo.PlanCustom(opts)
   local pos = PlayerPos()
   if not pos then
     return nil, L["Unknown position (in an instance or map unavailable)."], { noPosition = true }
   end
-  local cp, err, unplanned = Geo.CustomPlanSteps(pos, UnitLevel("player"), opts and opts.near)
+  local facts, err, unplanned, cp = Geo.Facts(pos, opts)
   State.customUnplanned = cp and cp.unplanned or unplanned or {}
-  if not cp then return nil, err end
-  local P = Geo.Problem(pos, cp)
-  P.ban = opts and opts.ban
-  local opt = Geo.Solve(P)
-  local route, info = Geo.ListRoute(P, opt)
-  info.skipped, info.unplanned = #cp.unplanned, cp.unplanned
+  if not facts then return nil, err end
+  local route, info = Geo.ListRoute(facts, Geo.Solve(facts), cp)
   return route, nil, info
 end
 
--- Game route of a solver result with a list: warnings (quest picked up below its required level,
--- order rule of the list not kept), dungeon visits and flight paths activated counted.
-function Geo.ListRoute(P, opt)
-  for _, v in ipairs(opt.res.violations) do
-    local s = v.kind == "level" and opt.route[v.i].src
-    if s and s.task then s.task.levelWarn = true end
+-- Why the solver left a quest out (Result leftOut: { id, code, args }, contracts/route-solver.md).
+function Geo.LeftOutText(l, facts)
+  local a = l.args or {}
+  local function title(id)
+    local q = facts.quests[id]
+    return q and q.title or ("#" .. tostring(id))
   end
-  for _, s in ipairs(P.custom and P.custom.steps or {}) do
-    if s.relaxed and s.src and s.src.task then s.src.task.orderWarn = true end
+  if l.code == "level" then return string.format(L["level %d required to pick up (at most %d reached)"], a[1], a[2]) end
+  if l.code == "needs" then return string.format(L["needs %s"], title(a[1])) end
+  if l.code == "excluded" then return string.format(L["excluded by %s"], title(a[1])) end
+  return L["order rules cannot be met"]
+end
+
+-- Game route of the solver's Result `out` for the list cp (Geo.CustomPlanSteps): the quests left out added to
+-- the ones not planned, with their reason; a quest whose order rule was dropped warned (orderWarn); dungeon
+-- visits and flight paths activated counted.
+function Geo.ListRoute(facts, out, cp)
+  local tasks, unplanned = {}, {}
+  for _, task in ipairs(cp.tasks) do tasks[task.id] = task end
+  for _, u in ipairs(cp.unplanned or {}) do unplanned[#unplanned + 1] = u end
+  for _, l in ipairs(out.leftOut) do
+    unplanned[#unplanned + 1] = { id = l.id, title = tasks[l.id] and tasks[l.id].title,
+      reason = Geo.LeftOutText(l, facts) }
   end
-  local route, info = Geo.FromSolver(P, opt.route, opt.res)
+  for _, w in ipairs(out.warnings) do
+    if w.code == "order" and tasks[w.id] then tasks[w.id].orderWarn = true end
+  end
+  State.customUnplanned = unplanned
+  local route, info = Geo.FromSolver(facts, out, tasks)
   local discovered, dungeons = 0, 0
   for _, st in ipairs(route) do
     if st.kind == "fm" then discovered = discovered + 1 end
     if st.kind == "dungeon" then dungeons = dungeons + 1 end
   end
   info.custom, info.dungeons, info.discovered = true, dungeons, discovered
+  info.skipped, info.unplanned = #unplanned, unplanned
   Geo.TraceService(route)
   return route, info
 end

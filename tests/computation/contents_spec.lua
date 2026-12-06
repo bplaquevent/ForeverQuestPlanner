@@ -13,9 +13,8 @@ local function steps()
   local _, ns, log = M.session()
   log.fire("ADDON_LOADED", "ForeverQuestPlanner")
   ns.Geo.StartPlaces = function() return nil end
-  ns.Geo.BestSpot = function() return nil end
   ns.Geo.IsEscort = function() return false end
-  ns.Geo.NearestSkillTrainer = function() return nil end
+  ns.Geo.SkillTrainers = function() return {} end
   return ns
 end
 
@@ -29,7 +28,6 @@ end
 -- The game's steps of the list, made by CustomPlanSteps from these tasks (CustomTask stubbed).
 local function plan(tasks, hooks)
   local _, ns = M.session(M.before("Problem.lua", function(n)
-    n.AllPrereqs = function() return {} end
     n.LogById = function() return {} end
   end, hooks))
   local Geo = ns.Geo
@@ -48,7 +46,7 @@ local function plan(tasks, hooks)
       end
     end
   end
-  return Geo.CustomPlanSteps(pt(0), 30)
+  return Geo.CustomPlanSteps(30)
 end
 
 describe("FR-005 the actions left, each once", function()
@@ -56,13 +54,14 @@ describe("FR-005 the actions left, each once", function()
     local ns = steps()
     local wolf = { kind = "kill", name = "Wolf", points = { pt(100) }, defaultCount = 6 }
     local remaining = ns.RemainingTargets({ objectives = { { text = "Wolf: 3/10", have = 3, need = 10 } } }, { wolf })
-    local stops = ns.MakeStops(task("do", remaining), pt(0), 30)
+    local QF = ns.Geo.QuestFacts
+    local stops = QF(task("do", remaining), pt(0))
     assert.are.equal("obj turnin", kindsOf(stops))
-    assert.are.equal(7, stops[1].r.count)
-    assert.are.equal("take obj turnin", kindsOf(ns.MakeStops(task("take", remaining), pt(0), 30)))
-    assert.are.equal("take obj skill turnin", kindsOf(ns.MakeStops(task("take", remaining,
-      { skillNeed = { skill = 1, need = 50, have = 20 } }), pt(0), 30)))
-    assert.are.equal("turnin", kindsOf(ns.MakeStops(task("turnin", remaining), pt(0), 30)))
+    assert.are.equal(7, stops[1].objective.count)
+    assert.are.equal("take obj turnin", kindsOf(QF(task("take", remaining), pt(0))))
+    assert.are.equal("take obj skill turnin", kindsOf(QF(task("take", remaining,
+      { skillNeed = { skill = 1, need = 50, have = 20 } }), pt(0))))
+    assert.are.equal("turnin", kindsOf(QF(task("turnin", remaining), pt(0))))
   end)
 end)
 
@@ -101,13 +100,12 @@ describe("FR-006 pick-up places [OQ-022]", function()
     assert.is_nil(Geo.StartPlaces(3, pt(0)))
   end)
   it("makes one pick-up step per place, before the objectives", function()
-    local ns, Geo = setup()
-    Geo.BestSpot = function() return nil end
+    local _, Geo = setup()
     Geo.IsEscort = function() return false end
-    local stops = ns.MakeStops(task("take", { { tg = { kind = "kill", points = { pt(3000) } }, count = 1 } }),
-      pt(1000, 100), 30)
+    local stops = Geo.QuestFacts(task("take", { { tg = { kind = "kill", points = { pt(3000) } }, count = 1 } }),
+      pt(1000, 100))
     assert.are.equal(7, #stops)
-    assert.are.equal(5, stops[1].search.n)
+    assert.are.same({ 1, 5, 1000 }, { stops[1].place, stops[1].places, stops[1].points[1].x })
     assert.are.equal("obj", stops[6].kind)
     assert.are.equal("turnin", stops[7].kind)
   end)
@@ -132,11 +130,11 @@ describe("FR-007 givers located, item pick-up, turn-in nearest [OQ-011]", functi
     assert.are.same({ 100 }, xs(3, { { 40 }, {}, { 8 } }))
     assert.are.same({}, xs(4, { {}, {}, { 7 } }))
   end)
-  it("turns in at the turn-in point nearest the last step", function()
-    local ns = steps()
-    local stops = ns.MakeStops(task("do", { { tg = { kind = "kill", points = { pt(4900) } }, count = 1 } },
-      { targets = { start = { pt(0) }, finish = { pt(0), pt(5000) } } }), pt(0), 30)
-    assert.are.equal(5000, stops[#stops].p.x)
+  it("turns in at the turn-in point reached soonest from the step before [004 FR-014]", function()
+    local RS = M.solver()
+    local P = M.problem(RS, { quests = { [1] = M.quest({ inLog = true }) },
+      steps = { M.step("turnin", 1, 0, { points = { pt(0), pt(5000) } }) } })
+    assert.are.equal(5000, RS.Objectives.Choose(P, P.net0, 30, pt(4900), P.placed[1]).p.x)
   end)
 end)
 
@@ -166,7 +164,7 @@ describe("FR-008 reasons and warnings", function()
     located(Geo, 4, { start = {} })
     located(Geo, 5)
     local function why(id, logById)
-      local _, reason = Geo.CustomTask({ id = id, title = "q" }, pt(0), 30, logById or {})
+      local _, reason = Geo.CustomTask({ id = id, title = "q" }, 30, logById or {})
       return reason
     end
     assert.are.equal(L["turn-in NPC not located"], why(1))
@@ -183,11 +181,11 @@ describe("FR-008 reasons and warnings", function()
     local L = ns.L
     local t = located(Geo, 1)
     t[1] = { kind = "kill", name = "Wolf", points = { pt(50) }, defaultCount = 6 }
-    local task1 = Geo.CustomTask({ id = 1, title = "q" }, pt(0), 30, { [1] = { objectives = {
+    local task1 = Geo.CustomTask({ id = 1, title = "q" }, 30, { [1] = { objectives = {
       { text = "Wolf: 0/5", have = 0, need = 5 }, { text = "Thing: 0/5", have = 0, need = 5 } } } })
     assert.are.equal(L["an objective is not located"], task1.warn)
     located(Geo, 2, { missing = 1 })
-    assert.are.equal(L["an objective is not located"], Geo.CustomTask({ id = 2, title = "q" }, pt(0), 30, {}).warn)
+    assert.are.equal(L["an objective is not located"], Geo.CustomTask({ id = 2, title = "q" }, 30, {}).warn)
   end)
   it("reports an internal error as the reason", function()
     local cp, _, unplanned = plan({ { id = 1, title = "Q", fail = "boom" } })
@@ -196,33 +194,39 @@ describe("FR-008 reasons and warnings", function()
   end)
 end)
 
-describe("FR-009 one visit per dungeon, waves", function()
+describe("FR-009 one visit per dungeon, waves [004 FR-010]", function()
+  local function inside(x)
+    local p = pt(x)
+    p.instance = "G"
+    return p
+  end
+  -- Quest id: picked up at 0, an objective inside the dungeon at insideX, turned in at 200.
   local function quest(id, insideX)
-    local A = { id = id, pres = {}, stops = {
-      { kind = "take", p = pt(0) },
-      { kind = "obj", p = { c = 0, x = insideX, y = 0, instance = "G" } },
-      { kind = "turnin", p = pt(200) } } }
-    for _, s in ipairs(A.stops) do s.task = A end
-    return A
+    return { M.step("take", id, 0), M.step("obj", id, 0, { points = { inside(insideX) }, instance = "G",
+      objective = { kind = "talk", count = 1 } }), M.step("turnin", id, 200) }
+  end
+  local function visits(quests, list)
+    local RS = M.solver()
+    local placed = RS.Order.Visits(list, quests)
+    local out = {}
+    for _, st in ipairs(placed) do
+      if st.kind == "dungeon" then out[#out + 1] = st end
+    end
+    return out, placed
   end
   it("does every step of a dungeon in one visit", function()
-    local _, ns = M.session()
-    local A, B = quest(1, 100), quest(2, 150)
-    local visits = ns.Geo.GroupDungeons({ A, B })
-    assert.are.equal(1, #visits)
-    local D = visits[1]
-    assert.are.equal(A.stops[2].p, D.p)
-    assert.are.equal(3600, D.work)
-    assert.are.equal(3, #A.order)
-    assert.are.equal(A.stops[1], A.order[1])
-    assert.are.equal(D, A.order[2])
-    assert.are.equal(A.stops[3], A.order[3])
+    local list = quest(1, 100)
+    for _, st in ipairs(quest(2, 150)) do list[#list + 1] = st end
+    local D, placed = visits({ [1] = M.quest(), [2] = M.quest() }, list)
+    assert.are.equal(1, #D)
+    assert.are.same({ 2, 100, 5 }, { #D[1].members, D[1].points[1].x, #placed })
+    assert.are.equal(list[2].at, list[5].at)
   end)
   it("visits again for a quest that needs another turned in outside first", function()
-    local _, ns = M.session()
-    local A, B = quest(1, 100), quest(2, 150)
-    B.pres = { A }
-    assert.are.equal(2, #ns.Geo.GroupDungeons({ A, B }))
+    local list = quest(1, 100)
+    for _, st in ipairs(quest(2, 150)) do list[#list + 1] = st end
+    local D = visits({ [1] = M.quest(), [2] = M.quest({ prereq = { all = { 1 }, any = {} } }) }, list)
+    assert.are.equal(2, #D)
   end)
 end)
 
@@ -235,29 +239,24 @@ describe("FR-010 service shortcut [OQ-009]", function()
     local s = ns.Geo.ServiceStep()
     assert.are.same({ "service", 60 }, { s.kind, s.work })
   end)
+  -- A service at x and a pick-up at 5, the rules given; the Result's kinds and total.
+  local function run(x, rules, world)
+    local RS = M.solver()
+    local out = RS.Plan.Run(M.facts({ world = world, quests = { [1] = M.quest() },
+      steps = { { kind = "service", points = { pt(x) }, key = "service" }, M.step("take", 1, x + 100) },
+      rules = rules }), M.ctx(RS, { maxEvals = 200 }))
+    return M.kinds(out.route), out.total
+  end
   it("comes first through the rules of the list", function()
-    local S = M.solver()
-    local function run(pred)
-      local list = { M.step("service", 1000, { work = 60 }), M.step("take", 5) }
-      local P = M.problem(S, { custom = M.list(list, pred, 1) })
-      return S.Optimize(P, "custom", { maxEvals = 200 })
-    end
-    local out = run({ [2] = { 1 } })
-    assert.are.equal("service take", M.titles(out.route))
-    -- the service is first through the rules the game adds (Geo.CustomPlanSteps), not by itself
-    assert.are.equal("take service", M.titles(run({}).route))
-    local only = S.Optimize(M.problem(S, { custom = M.list({ M.step("service", 1000, { work = 60 }) }, {}, 1) }),
-      "custom", { maxEvals = 200 })
-    assert.near(1000 * 1.35 / 7 + 60, only.res.time, 1e-3)
+    assert.are.equal("service take", (run(1000, { { 1, 2 } })))
+    -- the service is first through the rules the game adds (Geo.Facts), not by itself
+    assert.are.equal("take service", (run(-95, {})))
   end)
   it("may come after a teleport (OQ-009)", function()
-    local S = M.solver()
-    local list = { M.step("service", 6000, { work = 60 }), M.step("take", 6100) }
-    local P = M.problem(S, { world = { recall = { { key = "hearth", bind = true, cast = 30, cd = 3600, ready = 0 } },
-      bind = pt(5900) }, custom = M.list(list, { [2] = { 1 } }, 1) })
-    local out = S.Optimize(P, "custom", { maxEvals = 200 })
-    assert.are.equal("hearth service take", M.titles(out.route))
-    assert.near(128.571, out.res.time, 1e-3)
+    local kinds, total = run(6000, { { 1, 2 } }, { recall = { { key = "hearth", bind = true, cast = 30, cd = 3600,
+      ready = 0 } }, bind = pt(5900) })
+    assert.are.equal("hearth service take", kinds)
+    assert.near(30 + 100 * 1.35 / 7 + 60 + 100 * 1.35 / 7 + 10, total, 1e-3)
   end)
   it("goes to the service NPC reached soonest", function()
     local env, ns, log = M.session()

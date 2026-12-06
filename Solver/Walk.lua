@@ -50,16 +50,17 @@ function Walk.Pieces(W, a, b)
 end
 
 -- The highest zone minimum level of a piece, read at its start and at 25, 50, 75 and 100 % of it (spec 004
--- FR-011); nil when no zone there has a level. Kept in the piece.
+-- FR-011), and that zone; nil when no zone there has a level. Kept in the piece.
 function Walk.Worst(W, piece)
-  if piece.worst ~= nil then return piece.worst or nil end
-  local p, q, worst = piece.a, piece.b, nil
+  if piece.worst ~= nil then return piece.worst or nil, piece.worstZone end
+  local p, q, worst, zone = piece.a, piece.b, nil, nil
   for _, f in ipairs({ 0, 0.25, 0.5, 0.75, 1 }) do
-    local z = W.zones[World.ZoneId(W, { c = p.c, x = p.x + (q.x - p.x) * f, y = p.y + (q.y - p.y) * f }) or 0]
-    if z and z.min and (not worst or z.min > worst) then worst = z.min end
+    local id = World.ZoneId(W, { c = p.c, x = p.x + (q.x - p.x) * f, y = p.y + (q.y - p.y) * f })
+    local z = W.zones[id or 0]
+    if z and z.min and (not worst or z.min > worst) then worst, zone = z.min, id end
   end
-  piece.worst = worst or false
-  return worst
+  piece.worst, piece.worstZone = worst or false, zone
+  return worst, zone
 end
 
 -- A piece is dangerous at `level` when a zone it crosses has its minimum level above level + DANGER_MARGIN.

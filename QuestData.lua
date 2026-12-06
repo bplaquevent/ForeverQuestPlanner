@@ -172,11 +172,12 @@ local function QuestAllowed(id, classBit, raceBit)
   return not m or AllowedForPlayer(m, classBit, raceBit)
 end
 
--- Estimated XP at the current level (formula used by Questie, without temporary bonuses).
+-- Estimated XP at that level (the solver's rules, Forever's fractions included; no temporary bonus).
 local function DBXP(id, plevel)
   local row = QDB.xp[id]
   if not row then return nil end
-  return ns.Solver.QuestXP(row[1], row[2], plevel, GetMaxPlayerLevel and GetMaxPlayerLevel() or nil)
+  return ns.RouteSolver.Plan.QuestXP({ qLevel = row[1], baseXP = row[2] }, plevel,
+    GetMaxPlayerLevel and GetMaxPlayerLevel() or nil)
 end
 
 local function NextQuests(m)

@@ -14,7 +14,6 @@ Locales\frFR.lua
 Data\Passes.lua
 Data\Supplements.lua
 Data\GameData.lua
-Solver.lua
 Solver\RouteSolver.lua
 Solver\XP.lua
 Solver\World.lua

@@ -340,42 +340,65 @@ maintainer's agreement.
 
 **Goal**: one solver in the game. **Independent Test**: quickstart step 5.
 
-- [ ] T039 [US9] `Route.lua`: `Geo.Solve(facts)` runs `RouteSolver.Plan.Run` with
-  `Context.New{ clock = debugprofilestop() / 1000, pause = Geo.Yield, seed = 12345, maxTime =
-  K.PLAN_TIME, maxEvals = 40000 }`; `Geo.FromSolver` reads the Result (`endAt` → `at`, `xp`, `level`,
-  `legs`, added steps); `Geo.LegSteps` uses `Plan.Legs`; `Geo.Boardings` deleted.
-- [ ] T040 [US9] `Custom.lua`: `Geo.PlanCustom` builds `Geo.Facts`; `Geo.ListRoute` turns `leftOut`
+- [X] T039 [US9] `Route.lua`: `Geo.Solve(facts)` runs `RouteSolver.Plan.Run` with
+  `Context.New{ clock = function() return debugprofilestop() / 1000 end, pause = Geo.Yield, seed = 12345,
+  maxTime = K.PLAN_TIME, maxEvals = 40000 }`; `Geo.FromSolver` reads the Result (`endAt` → `at`, `xp`,
+  `level`, `legs`, added steps); `Geo.LegSteps` uses `Plan.Legs`; `Geo.Boardings` deleted. The game's steps
+  are built from the Result only, by `Geo.GameStep(entry, tasks)` (`tasks`: the tasks of `Geo.CustomTask`
+  by quest id, without steps): `at` from `endAt`, `work` from `onSpot`, `xp`, `p` from the point chosen;
+  `r` the task's remaining target of the objective index, `search` from the place index, `spot.n` from the
+  hunting spot chosen; a dungeon visit gives the `dungeon` step with its members built the same way; a
+  teleport `Geo.RecallStep`, a bind the bind step, a flight master `Geo.FlightMasterStep` (the facts'
+  `world.fms` entries carry `id`). Test `tests/test_roadbook_solve.lua`: a Result of each kind of step
+  gives the game step that `Geo.SerializeStep` saves.
+- [X] T040 [US9] `Custom.lua`: `Geo.PlanCustom` builds `Geo.Facts`; `Geo.ListRoute` turns `leftOut`
   codes into the texts of contracts/route-solver.md (`L[...]`) in `unplanned`, `order` warnings into
   `orderWarn`; `levelWarn` no longer set; `Geo.GroupDungeons`, `Geo.CustomConstraints`, the local
   `ObjectiveOrder` deleted (now `Order`); the chain check uses `Plan.LevelReach`. `Locales/Locales.lua`
   and `Locales/frFR.lua`: the four new texts ("niveau %d requis pour la prendre (au plus %d atteint)",
   "nécessite %s", "exclue par %s", "règles d'ordre impossibles à respecter").
-- [ ] T041 [US9] `Planner.lua`: `MakeStops`, `Geo.ObjectiveXP`, `Geo.BestSpot`, `Geo.Spots`,
+  Steps on the spot first (spec 003 FR-041), one source of order rules: `Geo.ApplyNearFirst(P, near)`
+  works on the placed steps of `Plan.Prepare(facts)` and their rules `P.rules` (pred, glue), keeps
+  `Geo.StepsReachable`, and returns the facts' rules `{ i, j }` (a visit: its members' fact indices);
+  `Pb.NearRules` deleted. `Roadbook.lua` `CP.RouteRules(route, todo)` builds facts from the steps to come
+  (kind, quest, objective kind and source item, `afterSource`, escort, glue, points with their instance,
+  prerequisites of `AllPrereqs` kept to these quests) and returns the pred and glue of
+  `Order.Visits` / `Order.Rules` over the route's steps. Test `tests/test_near_first.lua`
+  `describe("one source of order rules")`: on the same quests, `CP.RouteRules` gives the rules of
+  `Plan.Prepare`.
+  A step's identity, one for the facts, the saved Roadbook and the following: `Geo.MakeStepKey(kind, id,
+  tg, place)` = kind, quest, the target's reference (`QuestTargets` gives each target `ref`: the type and
+  QuestieDB id of its NPC, object or item; the trigger of an explored area), and for a place where the
+  quest giver may stand, that point; fact steps carry it in `key`, `Geo.GameStep` sets `st.key` (saved,
+  `STEP_FIELDS`); `Geo.StepKey(st)` returns `st.key`; `Geo.FactKey` deleted.
+- [X] T041 [US9] `Planner.lua`: `MakeStops`, `Geo.ObjectiveXP`, `Geo.BestSpot`, `Geo.Spots`,
   `Geo.SpotFactor`, the `Geo.MobXP` alias, `UnitTime` and `Geo.KillsPerItem` / `Geo.MobTime`
   (`Geo.lua`) deleted; `Geo.CustomTask` no longer calls `MakeStops`.
-- [ ] T042 [US9] `Problem.lua`: `Geo.Problem`, `Pb.Spots`, `Pb.Step`, `Pb.Custom`, `Pb.Capture`,
+- [X] T042 [US9] `Problem.lua`: `Geo.Problem`, `Pb.Spots`, `Pb.Step`, `Pb.Custom`, `Pb.Capture`,
   `Pb.Run`, `Pb.Baselines` deleted; `Geo.World` / `Geo.Net` use `RouteSolver.World.Build` /
   `Plan.Network`; `Geo.BenchDump` saves the facts only.
-- [ ] T043 [P] [US9] `Services.lua` `Geo.NearestService` → `Plan.Travel`; `QuestData.lua` `DBXP` →
+- [X] T043 [P] [US9] `Services.lua` `Geo.NearestService` → `Plan.Travel`; `QuestData.lua` `DBXP` →
   `Plan.QuestXP`; `Geo.lua` `Dist` → `RouteSolver.World.Dist`, `Geo.WalkWay` → `RouteSolver.Walk.Way`,
   `RouteText` → `Network.Route` / `Walk.Cost` (FR-003).
-- [ ] T044 [US9] Delete `Solver.lua` (and its `.toc` line) and `tests/test_solver.lua`; `tools/bench.lua`
+- [X] T044 [US9] Delete `Solver.lua` (and its `.toc` line) and `tests/test_solver.lua`; `tools/bench.lua`
   runs the new solver only (`--compare` removed); `tools/bench_compare.sh` unchanged (compares with a
   revision). `grep -n "ns.Solver\b\|Solver\.[A-Z]" *.lua UI/*.lua tools/*.lua` gives nothing (FR-027,
   SC-007). `tests/solver/switch_spec.lua` `describe("FR-027 one solver")`: no `Solver.lua` line in the
   `.toc`, no `ns.Solver` in the `.toc`'s files (read as text).
-- [ ] T045 [US9] `Migrations.lua` settings step 1 (version 1 → 2): removes `levelWarn` from the tasks
+- [X] T045 [US9] `Migrations.lua` settings step 1 (version 1 → 2): removes `levelWarn` from the tasks
   of every character's saved Roadbook; its test in `tests/test_migrations.lua` (FR-029, research R8).
   `switch_spec.lua` `describe("FR-029 saved Roadbooks of 0.1.1 kept")`: a 0.1.1 saved Roadbook with
   `levelWarn` migrated by `Migrations.Run("settings", …)`: same steps, no `levelWarn`.
-  `RoadbookStore.lua` `TASK_FIELDS` without `levelWarn`; `RoadbookPanel.lua:98` warning removed.
-- [ ] T046 [US9] Repoint spec 003's checks (`tests/computation/`) at the new solver with the mapping of
+  `RoadbookStore.lua` `TASK_FIELDS` without `levelWarn`; `RoadbookPanel.lua:98` warning removed. A step
+  saved by 0.1.1 has no `key` (the migration has no game data to rebuild it): it matches no request of
+  steps on the spot first until the Roadbook is computed again; the test checks it is kept.
+- [X] T046 [US9] Repoint spec 003's checks (`tests/computation/`) at the new solver with the mapping of
   the appendix: `support.lua` `M.solver()` returns `ns.RouteSolver`, `M.problem` builds facts and
   `Plan.Prepare`; they then check FR-001 (the kept rules). Call sites changed only (SC-002); expected
   values changed only for the describes of spec 003's requirements changed by Decisions (FR-018,
   FR-019, FR-022, FR-029, FR-032, FR-034–FR-038, FR-040, FR-045–FR-049), their labels `[OQ-0xx]` /
   `[KD-00x]` replaced by `[004 FR-0xx]`.
-- [ ] T047 [US9] `CLAUDE.md`: the file table's `Solver.lua` row replaced by a `Solver/` row (modules of
+- [X] T047 [US9] `CLAUDE.md`: the file table's `Solver.lua` row replaced by a `Solver/` row (modules of
   plan.md); `Planner.lua`, `Problem.lua`, `Custom.lua`, `Route.lua` rows without the deleted functions.
   `README.md`: a quest below its required level is no longer planned (with the reason), rested XP shown.
 - [ ] T048 [US9] Maintainer, in game (quickstart step 5): a character with a list and Roadbook saved by

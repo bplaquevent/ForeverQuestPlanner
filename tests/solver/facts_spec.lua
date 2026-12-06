@@ -77,7 +77,7 @@ describe("Geo.QuestFacts", function()
     assert.are.equal(1, steps[2].quest)
     assert.are.equal(100, steps[2].points[1].x)
     assert.are.equal(1, steps[2].target)
-    assert.are.equal(ns.Geo.FactKey("obj", 1, 1), steps[2].key)
+    assert.are.equal("obj:1:npc:24", steps[2].key)
     assert.are.equal("kill", steps[2].objective.kind)
     assert.are.equal(6, steps[2].objective.count)
   end)
@@ -149,8 +149,8 @@ describe("Geo.Facts", function()
     fake.quest[2].finishedBy = { { 52 } }
     fake.npc[52] = { spawns = at(90) }
     local Geo = ns.Geo
-    listFacts(ns, { 1, 2 })
-    local F = Geo.Facts(pt(0), { near = { keys = { [Geo.StepKey({ kind = "take", task = { id = 2 } })] = true } } })
+    local key = listFacts(ns, { 1, 2 }).steps[3].key
+    local F = Geo.Facts(pt(0), { near = { keys = { [key] = true } } })
     assert.are.equal("take turnin take turnin", kinds(F.steps))
     local before = {}
     for _, r in ipairs(F.rules) do
@@ -270,7 +270,7 @@ describe("FR-025 the solver writes no saved data", function()
 end)
 
 describe("FR-028 the capture holds the facts", function()
-  it("saves the facts of the list beside the former problem", function()
+  it("saves the facts of the list, and nothing of the former problem", function()
     local saved
     local _, ns, _, fake = game(nil, { SaveCapture = function(P) saved = P end,
       PlayerPos = function() return pt(0) end })
@@ -286,7 +286,7 @@ describe("FR-028 the capture holds the facts", function()
     Geo.BenchDump()
     assert.is_table(saved.facts)
     assert.are.equal("take turnin", kinds(saved.facts.steps))
-    assert.are.equal(saved.world, saved.facts.world)
+    assert.is_nil(saved.world)
     assert.are.equal(#Geo.Facts(pt(0)).steps, #saved.facts.steps)
     assert.is_nil(saved.measure)
   end)

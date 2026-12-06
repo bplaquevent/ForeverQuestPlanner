@@ -12,7 +12,7 @@ local KnownFlights = ns.KnownFlights
 local State, TravelSpeed, WatchOnly, IsWatched = ns.State, ns.TravelSpeed, ns.WatchOnly, ns.IsWatched
 local SetWatched = ns.SetWatched
 local MarkScanDirty, LogEntry, IsQuestComplete = ns.MarkScanDirty, ns.LogEntry, ns.IsQuestComplete
-local Guard, AllPrereqs = ns.Guard, ns.AllPrereqs
+local Guard, QuestPrereqs, RouteSolver = ns.Guard, ns.QuestPrereqs, ns.RouteSolver
 
 ---------------------------------------------------------------------------
 -- Roadbook checkpoints: focus on the next step from a floating button
@@ -467,7 +467,7 @@ function CP.AheadCheck()
     if not first then
       if not done then first = i end
     elseif done and not st.done and K.AHEAD_KINDS[st.kind] and not st.search and st.task and st.task.id
-      and not CP.aheadSeen[Geo.StepKey(st)] then
+      and Geo.StepKey(st) and not CP.aheadSeen[Geo.StepKey(st)] then
       ahead[#ahead + 1] = st
     end
   end
@@ -500,51 +500,63 @@ function CP.StepLevelOk(st, plevel)
   return not (t.id and t.level) or t.level <= Geo.MaxQuestLevel(t.id, plevel, nil, "")
 end
 
--- Order rules of the steps to come of the saved route (indexes todo), as the plan has them
--- (Geo.CustomConstraints): { [step] = steps before it }, and the glued steps ({ [step] = steps }).
+-- Order rules of the steps to come of the saved route (indexes todo), the solver's own (Order.Visits /
+-- Order.Rules, the only definition): facts built from those steps (kind, quest, objective, escort, glue, the
+-- dungeon of a visit's members, prerequisites kept to these quests). Returns { [step] = steps before it } and
+-- the glued steps ({ [step] = steps }), over the route's steps (a member of a visit: the visit's step).
 function CP.RouteRules(route, todo)
-  local tasks, byId, links = {}, {}, {}
-  local function add(id, kind, container)
+  local steps, owner, quests = {}, {}, {}
+  local function add(m, container)
+    local id = m.task and m.task.id
     if not id then return end
-    local task = byId[id]
-    if not task then
-      task = { id = id, kind = "do", stops = {}, order = {}, pres = {} }
-      byId[id] = task
-      tasks[#tasks + 1] = task
-    end
-    if kind == "take" then task.kind = "take" end
-    local stop = container.kind == "dungeon" and { kind = kind, inside = container } or container
-    task.stops[#task.stops + 1] = stop
-    if kind == "turnin" then task.turnin = stop end
-    if task.order[#task.order] ~= container then task.order[#task.order + 1] = container end
+    local tg = m.r and m.r.tg
+    local fs = { kind = m.kind, quest = id, points = { m.p }, escort = m.escort, glue = m.glue, atPickUp = m.atPickUp,
+      instance = container.kind == "dungeon" and container.task.dungeon or nil,
+      objective = tg and { kind = tg.kind, sourceItem = tg.sourceItem, needsSource = m.afterSource } or nil }
+    steps[#steps + 1], owner[fs] = fs, container
+    quests[id] = quests[id] or { prereq = { all = {}, any = {} } }
   end
-  local waiting = {}
   for _, i in ipairs(todo) do
     local st = route[i]
-    waiting[st] = true
-    if st.kind == "dungeon" then
-      for _, m in ipairs(st.task.members or {}) do add(m.task and m.task.id, m.kind, st) end
-    else
-      add(st.task.id, st.kind, st)
+    for _, m in ipairs(st.kind == "dungeon" and st.task.members or { st }) do add(m, st) end
+  end
+  for id, q in pairs(quests) do
+    local all, any = QuestPrereqs(id)
+    for _, p in ipairs(all or {}) do
+      if quests[p] and p ~= id then q.prereq.all[#q.prereq.all + 1] = p end
+    end
+    for _, p in ipairs(any or {}) do
+      if quests[p] and p ~= id then q.prereq.any[#q.prereq.any + 1] = p end
     end
   end
-  for _, i in ipairs(todo) do
-    local st, prev = route[i], route[i - 1]
-    if st.glue and waiting[prev] then
-      links[st] = links[st] or {}
-      links[prev] = links[prev] or {}
-      table.insert(links[st], prev)
-      table.insert(links[prev], st)
+  local Order = RouteSolver.Order
+  local P = { steps = steps, quests = quests }
+  P.placed = Order.Visits(steps, quests)
+  local R = Order.Rules(P)
+  local function step(ci)
+    local x = P.placed[ci]
+    return owner[x.members and x.members[1] or x]
+  end
+  local pred, links = {}, {}
+  for ci, list in pairs(R.pred) do
+    local b = step(ci)
+    for _, c in ipairs(list) do
+      local a = step(c)
+      if a ~= b then
+        pred[b] = pred[b] or {}
+        table.insert(pred[b], a)
+      end
     end
   end
-  for _, task in ipairs(tasks) do
-    -- (the turn-in last, as Geo.CustomConstraints expects it)
-    if task.turnin and task.stops[#task.stops] ~= task.turnin then task.stops[#task.stops + 1] = task.turnin end
-    for _, p in ipairs(AllPrereqs(task.id)) do
-      if byId[p] and byId[p] ~= task then task.pres[#task.pres + 1] = byId[p] end
+  for ci, takes in pairs(R.glue) do
+    for _, t in ipairs(takes) do
+      local a, b = step(ci), step(t)
+      links[a], links[b] = links[a] or {}, links[b] or {}
+      table.insert(links[a], b)
+      table.insert(links[b], a)
     end
   end
-  return (Geo.CustomConstraints(tasks)), links
+  return pred, links
 end
 
 function CP.NearbyCheck()
@@ -578,8 +590,11 @@ function CP.NearbyCheck()
   for _, i in ipairs(todo) do
     local st = route[i]
     local k = Geo.StepKey(st)
-    if C[st] then
-      keys[k], now[k] = true, true
+    if C[st] and k then -- (a step saved by 0.1.1 has no key: never asked first)
+      for _, m in ipairs(st.kind == "dungeon" and st.task.members or { st }) do
+        if m.key then keys[m.key] = true end
+      end
+      now[k] = true
       if other and not first and not CP.nearSeen[k] then first = st end
     elseif not other and (not city or Geo.ZoneIdAt(st.p) ~= city) then
       other = st
@@ -591,7 +606,7 @@ function CP.NearbyCheck()
   if not first then return end
   local msg = (city and L["Steps in this city first: "] or L["Step nearby first: "]) .. CP.StepLine(first) .. ". "
   if CP.Replan(msg, { near = { keys = keys, city = city } }) then
-    for k in pairs(keys) do CP.nearSeen[k] = true end
+    for k in pairs(now) do CP.nearSeen[k] = true end
   end
 end
 

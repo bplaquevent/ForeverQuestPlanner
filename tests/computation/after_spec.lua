@@ -3,27 +3,25 @@
 local M = dofile("tests/computation/support.lua")
 local pt = M.pt
 
-describe("FR-049 XP and total shown [OQ-006]", function()
-  it("shows each step's XP without the rested bonus, the total time, the boardings on the way", function()
+describe("FR-049 XP and total shown [004 FR-023]", function()
+  it("shows each step's XP (rested included), the total time, the boardings on the way", function()
     local _, ns = M.session()
     local Geo = ns.Geo
     Geo.KnownNodes = function() return {}, 0 end
-    Geo.AddTransportStops = function(_, route, _, levels)
-      table.insert(route, 3, { kind = "travel", p = pt(150), task = { title = "boat" } })
-      table.insert(levels, 3, levels[2])
-      return route, levels
-    end
-    local obj = { kind = "obj", p = pt(100), task = { id = 1, title = "q1" } }
-    local turnin = { kind = "turnin", p = pt(200), task = { id = 1, title = "q1" } }
-    local P = { player = { pos = pt(0), level = 30, speed = 7 }, world = { recall = {} } }
-    local res = { rawXP = { 0, 120, 450 }, stepXP = { 0, 240, 450 }, at = { 0, 100, 200 }, time = 200,
-      levels = { 30, 30, 30 }, legs = {}, xp = 570, mobXP = 120 }
-    local route, info = Geo.FromSolver(P, { M.start(), { src = obj }, { src = turnin } }, res)
-    assert.are.equal(120, obj.xp)
-    assert.are.equal(450, turnin.xp)
-    assert.are.equal(200, info.total)
-    assert.are.equal("travel", route[3].kind)
-    assert.are.equal(100, route[3].at)
+    local tg = { kind = "kill", name = "wolf", ref = "npc:5" }
+    local task = { id = 1, title = "q1", xp = 450, targets = { tg }, remaining = { { tg = tg, count = 4 } } }
+    local facts = M.facts({ world = { recall = {} } })
+    local out = { total = 200, xp = 570, mobXP = 120, route = {
+      { step = M.step("obj", 1, 100, { target = 1, key = "obj:1:npc:5" }), point = pt(100), endAt = 100,
+        onSpot = 40, xp = 120, level = 30, legs = {} },
+      { step = M.step("turnin", 1, 200), point = pt(200), endAt = 200, onSpot = 10, xp = 450, level = 30,
+        legs = { { mode = "boat", from = pt(150), to = pt(190), fromName = "A", toName = "B" } } } } }
+    local route, info = Geo.FromSolver(facts, out, { [1] = task })
+    assert.are.same({ "start", "obj", "travel", "turnin" }, { route[1].kind, route[2].kind, route[3].kind,
+      route[4].kind })
+    assert.are.same({ 120, 4, "obj:1:npc:5", 40 }, { route[2].xp, route[2].r.count, route[2].key, route[2].work })
+    assert.are.same({ 450, 200, 100 }, { route[4].xp, info.total, route[3].at })
+    assert.is_true(#task.stops == 2 and task.stops[1] == route[2] and task.stops[2] == route[4])
   end)
 end)
 

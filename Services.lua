@@ -217,7 +217,7 @@ function Geo.NearestService(kind, pos)
   local W, net = Geo.World(), Geo.Net(TravelSpeed())
   local best
   for _, e in ipairs(cands) do
-    local t = ns.Solver.Travel(W, net, plevel, pos, e.p)
+    local t = ns.RouteSolver.Plan.Travel(W, net, plevel, pos, e.p)
     if t and t < math.huge and (not best or t < best.time) then
       best = { id = e.id, name = e.name, p = e.p, time = t }
     end

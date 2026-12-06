@@ -240,7 +240,7 @@ end
 
 -- The step activating a flight master (near: added by the final pass).
 function Search.FlightPathStep(fm, near)
-  return { kind = "fm", node = fm.node, points = { fm.p }, near = near, title = fm.name }
+  return { kind = "fm", node = fm.node, points = { fm.p }, near = near, title = fm.name, fm = fm }
 end
 
 -- Whether flight masters may be added (the setting, spec 003 FR-045).

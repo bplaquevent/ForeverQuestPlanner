@@ -3,7 +3,7 @@
 
 local _, ns = ...
 local AreaName, Dist, Geo, K, L, Print = ns.AreaName, ns.Dist, ns.Geo, ns.K, ns.L, ns.Print
-local Settings, LearnedData, LearnedChar, Solver = ns.Settings, ns.LearnedData, ns.LearnedChar, ns.Solver
+local Settings, LearnedData, LearnedChar, RouteSolver = ns.Settings, ns.LearnedData, ns.LearnedChar, ns.RouteSolver
 local TaxiCount, WorldPos = ns.TaxiCount, ns.WorldPos
 local State = ns.State
 
@@ -58,67 +58,23 @@ function Geo.MapPoint(w)
   return { c = w.c, x = w.x, y = w.y, ui = ui, mx = mx * 100, my = my * 100, zoneName = zoneName }
 end
 
--- Boardings of a route: { hub, mode ("flight", "zeppelin", "boat", "airship"), dest }.
-function Geo.Boardings(choice, net)
-  local out = {}
-  local hubs, cur = net.hubs, choice.i
-  local run
-  while cur ~= choice.j do
-    local nx = choice.nxt[cur][choice.j]
-    local mode = choice.via[cur][nx]
-    if mode == "flight" then
-      if not run then
-        run = { hub = hubs[cur], mode = "flight" }
-        out[#out + 1] = run
-      end
-      run.dest = hubs[nx]
-    else
-      run = nil
-      if Geo.IsShip(mode) then
-        out[#out + 1] = { hub = hubs[cur], mode = mode, dest = hubs[nx] }
-      end
-    end
-    cur = nx
-  end
-  return out
-end
-
--- "Take the flight / zeppelin / boat" step of a boarding (Geo.Boardings), planned at time `at`.
+-- "Take the flight / zeppelin / boat" step of a boarding b (Plan.Legs: mode, from, to, fromName, toName),
+-- planned at time `at`.
 function Geo.TravelStep(b, at)
   local what = (b.mode == "flight" and L["Take the flight"]) or (L["Take the "] .. (K.MODE_NAME[b.mode] or b.mode))
-  return { kind = "travel", p = Geo.MapPoint(b.hub.p), work = 0, at = at,
-    task = { title = what .. L[": "] .. (b.hub.name or "?") .. " -> " .. (b.dest and b.dest.name or "?"),
-      mode = b.mode, from = b.hub.name, dest = b.dest and b.dest.name, destP = b.dest and b.dest.p,
-      xp = 0, travel = true } }
+  return { kind = "travel", p = Geo.MapPoint(b.from), work = 0, at = at,
+    task = { title = what .. L[": "] .. (b.fromName or "?") .. " -> " .. (b.toName or "?"),
+      mode = b.mode, from = b.fromName, dest = b.toName, destP = b.to, xp = 0, travel = true } }
 end
 
 -- Boarding steps of the transports taken from a to b on the network `net` of the world W: the way the
--- travel model costs (Solver.Route).
+-- travel model costs (Plan.Legs).
 function Geo.LegSteps(W, a, b, net, plevel, at)
   local out = {}
-  local _, choice = Solver.Route(W, a, b, net, plevel)
-  if choice then
-    for _, boarding in ipairs(Geo.Boardings(choice, net)) do out[#out + 1] = Geo.TravelStep(boarding, at) end
+  for _, boarding in ipairs(RouteSolver.Plan.Legs(W, net, plevel, a, b)) do
+    out[#out + 1] = Geo.TravelStep(boarding, at)
   end
   return out
-end
-
--- Adds a step at the boarding point of each transport used by the route: legs[k] = the solver's leg
--- arriving at route[k] (Solver.Evaluate). Returns the route and the level after each of its steps.
-function Geo.AddTransportStops(W, route, legs, levels)
-  local out, outLevels = { route[1] }, { levels[1] }
-  for k = 2, #route do
-    local cur, leg = route[k], legs[k]
-    if leg and cur.kind ~= "hearth" and not cur.glue then -- escort: on foot, with the NPC
-      for _, st in ipairs(Geo.LegSteps(W, leg.from, leg.to, leg.net, leg.level)) do
-        out[#out + 1] = st
-        outLevels[#out] = outLevels[#out - 1]
-      end
-    end
-    out[#out + 1] = cur
-    outLevels[#out] = levels[k]
-  end
-  return out, outLevels
 end
 
 -- Network usable on the leg arriving at route[i]: the known flight paths, plus the ones activated by
@@ -403,55 +359,113 @@ end
 -- seconds of computation for a Roadbook, at most (solver budget, shown in the waiting messages)
 K.PLAN_TIME = 30
 
--- Runs the solver (Solver.lua) on a problem (Geo.Problem), inside the computation coroutine.
-function Geo.Solve(P)
-  Solver.yield = Geo.Yield
-  Solver.clock = debugprofilestop and function() return debugprofilestop() / 1000 end or nil
-  return Solver.Optimize(P, "custom", { maxTime = K.PLAN_TIME })
+-- Runs the solver on the facts (Geo.Facts), inside the computation coroutine: the Result of
+-- RouteSolver.Plan.Run (contracts/route-solver.md).
+function Geo.Solve(facts)
+  local ctx = RouteSolver.Context.New({ clock = function() return debugprofilestop() / 1000 end, pause = Geo.Yield,
+    seed = 12345, maxTime = K.PLAN_TIME, maxEvals = 40000 })
+  return RouteSolver.Plan.Run(facts, ctx)
 end
 
--- Game route from a solver route `sroute` and its evaluation `res`: the game steps of the quests (src),
--- with the XP of the level they are done at, the teleports, binds and flight paths activated the
--- solver chose, then the boarding steps (flights, boats, zeppelins). Returns the route and its info.
-function Geo.FromSolver(P, sroute, res)
-  local pl = P.player
-  local srcByKey = {}
-  for _, s in ipairs(P.world.recall) do srcByKey[tostring(s.key)] = s end
-  local route = { { kind = "start", p = pl.posSrc or pl.pos, work = 0 } }
-  local legs, levels = {}, { res.levels[1] } -- the solver's, at the same places as the game steps
-  for i = 2, #sroute do
-    local s = sroute[i]
-    local st = s.src
-    if st then
-      if st.kind == "obj" or st.kind == "turnin" then st.xp = res.rawXP[i] end
-      if s.alt and s.alt.spot then -- another hunting spot chosen by the solver
-        st.p, st.spot, st.work = s.alt.spot.p, s.alt.spot, s.work
+-- The game step of a quest step s of the facts (a member of a dungeon visit too) done at the point p;
+-- tasks: the tasks of the list by quest id (Geo.CustomTask). The service shortcut: its step.
+function Geo.QuestStep(s, tasks, p)
+  if s.kind == "service" then
+    local sv = Geo.ServiceStep() or { kind = "service", work = 0, task = { title = s.title, service = s.service,
+      xp = 0 } }
+    sv.p = p
+    return sv
+  end
+  local task = tasks[s.quest]
+  local st = { kind = s.kind, task = task, p = p, key = s.key, escort = s.escort, glue = s.glue }
+  if s.place then st.search = { i = s.place, n = s.places } end
+  if s.kind == "obj" then
+    for _, r in ipairs(task.remaining or {}) do
+      if Geo.TargetIndex(task.targets, r.tg) == s.target then st.r = r end
+    end
+    st.afterSource = s.objective and s.objective.needsSource or nil
+    if s.cands and s.cands[1] and s.cands[1].spot then -- hunting spots (Spots.Candidates): the one chosen
+      st.spots = #s.cands
+      for _, c in ipairs(s.cands) do
+        if c.p == p then st.spot = c.spot end
       end
-    elseif s.kind == "hearth" and srcByKey[tostring(s.via)] then
-      st = Geo.RecallStep(srcByKey[tostring(s.via)], s.p, s.gain)
-    elseif s.kind == "bind" then
-      st = { kind = "bind", p = s.p, bindP = s.p, work = s.work, task = { title = L["Bind your hearthstone: "]
-        .. (AreaName(s.p.area) or "?"), npc = s.inn and s.inn.name, xp = 0, bind = true } }
-    elseif s.kind == "fm" and s.fm then
-      st = Geo.FlightMasterStep(s.fm)
-      st.laterFM = s.near or nil -- activated for later trips, not for a gain of this route
     end
+  elseif s.kind == "skill" then
+    st.skill, st.atPickUp = { skill = s.skill, need = s.need, have = s.have }, s.atPickUp or nil
+    for _, e in ipairs(Geo.SkillTrainers(s.skill)) do
+      if p and Dist(e.p, p) == 0 then st.npc = e.name end
+    end
+    st.nopin = not st.npc or nil
+  elseif s.kind == "turnin" then
+    st.xp = task.xp
+  end
+  return st
+end
+
+-- The game step of a step of the solver's Result (entry: step, point, endAt, onSpot, xp; facts: Geo.Facts);
+-- built from the Result only (spec 004 FR-003): a quest step (Geo.QuestStep), a dungeon visit with its
+-- members, a teleport, a bind, a flight path activated.
+function Geo.GameStep(entry, tasks, facts)
+  local s, p = entry.step, entry.point or entry.step.p
+  local st
+  if s.kind == "dungeon" then
+    local members = {}
+    for i, m in ipairs(s.members) do members[i] = Geo.QuestStep(m, tasks, m.points[1]) end
+    st = { kind = "dungeon", p = p, key = "dungeon:" .. tostring(s.instance) .. "#" .. tostring(s.wave),
+      task = { dungeon = s.instance, members = members, xp = entry.xp, title = Geo.VisitTitle(members, s.instance) } }
+    for _, m in ipairs(members) do m.inside = st end
+  elseif s.kind == "hearth" then
+    for _, src in ipairs(facts.world.recall or {}) do
+      if tostring(src.key) == tostring(s.via) then st = Geo.RecallStep(src, s.p, s.gain) end
+    end
+  elseif s.kind == "bind" then
+    st = { kind = "bind", p = p, bindP = p, task = { title = L["Bind your hearthstone: "] .. (AreaName(p.area) or "?"),
+      npc = s.inn and s.inn.name, xp = 0, bind = true } }
+  elseif s.kind == "fm" then
+    st = Geo.FlightMasterStep(s.fm)
+    st.laterFM = s.near or nil -- activated for later trips, not for a gain of this route
+  else
+    st = Geo.QuestStep(s, tasks, p)
+  end
+  if not st then return nil end
+  st.at, st.work = entry.endAt, entry.onSpot or 0
+  if s.kind == "obj" or s.kind == "turnin" or s.kind == "dungeon" then st.xp = entry.xp end
+  return st
+end
+
+-- Game route of the solver's Result `out` for the facts: the game steps (Geo.GameStep), a boarding step before
+-- a step for each transport its leg takes (none before a teleport or an escort), each task's steps in
+-- task.stops. Returns the route and its info.
+function Geo.FromSolver(facts, out, tasks)
+  local pl = facts.player
+  local route, levels = { { kind = "start", p = pl.pos, work = 0, at = 0 } }, { pl.level }
+  for _, e in ipairs(out.route) do
+    local st = Geo.GameStep(e, tasks, facts)
     if st then
-      st.at = res.at[i]
+      if e.step.kind ~= "hearth" and not e.step.glue then
+        for _, b in ipairs(e.legs or {}) do
+          route[#route + 1] = Geo.TravelStep(b, route[#route].at or 0) -- on the way
+          levels[#route] = levels[#route - 1]
+        end
+      end
       route[#route + 1] = st
-      legs[#route], levels[#route] = res.legs[i], res.levels[i]
+      levels[#route] = e.level
     end
   end
-  local okT, withT, withLevels = pcall(Geo.AddTransportStops, P.W, route, legs, levels)
-  if not okT then Print(L["Transport steps error: "] .. tostring(withT)) end
-  if okT then route, levels = withT, withLevels end
-  for i = 2, #route do route[i].at = route[i].at or route[i - 1].at or 0 end -- boardings: on the way
   local ids, count = {}, 0
-  for _, st in ipairs(route) do
-    local id = st.task and st.task.id
-    if id and not ids[id] then ids[id], count = true, count + 1 end
+  for _, task in pairs(tasks) do task.stops = {} end
+  for i = 2, #route do
+    local st = route[i]
+    if st.kind == "dungeon" then st.task.stops = { st } end
+    for _, m in ipairs(st.kind == "dungeon" and st.task.members or { st }) do
+      local id = m.task and m.task.id
+      if id then
+        table.insert(m.task.stops, m)
+        if not ids[id] then ids[id], count = true, count + 1 end
+      end
+    end
   end
-  local info = { total = res.time, xp = res.xp, mobXP = res.mobXP, levels = levels, speed = pl.speed,
+  local info = { total = out.total, xp = out.xp, mobXP = out.mobXP, levels = levels, speed = pl.speed,
     plevel = pl.level, taxi = TaxiCount(), count = count }
   return route, info
 end

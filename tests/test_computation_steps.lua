@@ -38,7 +38,7 @@ Geo.CustomTask = function(e)
   if broken then error("quest data broke") end
   return { id = e.id, stops = {}, order = {} }
 end
-local function plan() return Geo.CustomPlanSteps({}, 10) end
+local function plan() return Geo.CustomPlanSteps(10) end
 
 local pauses, ok, cp = compute(plan)
 check("quest read with pauses: planned", ok and cp and #cp.tasks == 1 and #cp.unplanned == 0)
