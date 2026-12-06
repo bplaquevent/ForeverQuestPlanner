@@ -164,21 +164,21 @@ and ways back stay.
 
 ### Tests for US2 (write first)
 
-- [ ] T024 [US2] `tests/adaptive/triggers_spec.lua`: `describe("FR-003 every 3 s and at each arrival")`:
+- [X] T024 [US2] `tests/adaptive/triggers_spec.lua`: `describe("FR-003 every 3 s and at each arrival")`:
   `Events.lua` creates a ticker of `K.ADAPT_TICK` calling `CP.AdaptCheck` (log of `C_Timer.NewTicker`);
   `CP.OnGameEvent("FQP_TAXI_LANDED")`, `("FQP_HEARTH_ARRIVED")`, `("ZONE_CHANGED_NEW_AREA")` fired three times
   in a row schedule one `CP.AdaptCheck(true)` after `K.ADAPT_DEBOUNCE` s; a second `CP.AdaptCheck` while the first one's
   coroutine is `State.co` returns at once (one at a time).
-- [ ] T025 [P] [US2] `tests/adaptive/state_spec.lua`: `describe("FR-004 a search per situation")`: not due when
+- [X] T025 [P] [US2] `tests/adaptive/state_spec.lua`: `describe("FR-004 a search per situation")`: not due when
   the position moved by less than `K.ADAPT_MOVE` × speed and list token, plan table, level and ways back
   (`Geo.RecallChanged`) are as stamped; due when moved by that distance, or `State.customToken`, the plan table,
   `UnitLevel`, the keys to come (a step marked done by `Geo.MarkDone`, the plan table unchanged) or the ways back
-  changed, the cached facts and P being rebuilt for all but the ways back; not due again after a check that kept or found no gain; not due right
+  changed, the cached facts and P being rebuilt (they hold the ways back too); not due again after a check that kept or found no gain; not due right
   after `Geo.AdoptPlan` at the same place (stamp), due after moving.
-- [ ] T026 [P] [US2] `tests/adaptive/gates_spec.lua`: `describe("FR-001 gates")`: no `Geo.Facts`, no
+- [X] T026 [P] [US2] `tests/adaptive/gates_spec.lua`: `describe("FR-001 gates")`: no `Geo.Facts`, no
   `Plan.Improve` call when `CP.Busy()`, `CP.flying`, combat, dead, `Geo.ServicePending()`, `State.computing`,
   `State.co`, `Geo.Paused()`, not `Geo.Tracking()`, no `Geo.Frozen()`, `PlayerPos()` nil, `GeoReady()` false.
-- [ ] T027 [P] [US2] `tests/adaptive/cost_spec.lua`: `describe("FR-005 spread over frames, measured")`: the
+- [X] T027 [P] [US2] `tests/adaptive/cost_spec.lua`: `describe("FR-005 spread over frames, measured")`: the
   check runs through `Geo.RunSliced`, its context has `pause == Geo.Yield`, `maxTime == K.ADAPT_TIME`,
   `maxEvals == K.ADAPT_EVALS`; two checks at different positions call `Geo.Facts` once (cache); each search
   writes one `Geo.Trace("adapt", …)` line holding the elapsed time of the search, the time of the facts
@@ -187,19 +187,19 @@ and ways back stay.
 
 ### Implementation for US2
 
-- [ ] T028 [US2] `Roadbook.lua`: `CP.AdaptReady()` (gates of T026, true when all pass), `CP.AdaptStamp(facts, P)`
+- [X] T028 [US2] `Roadbook.lua`: `CP.AdaptReady()` (gates of T026, true when all pass), `CP.AdaptStamp(facts, P)`
   (sets `CP.adapt = { pos, level, token = State.customToken, plan = Geo.Frozen(), keys = table.concat(
   CP.AdaptKeys() or {}, ","), recall = Geo.RecallState(), facts, P }`), `CP.AdaptDue(pos)` (conditions of T025;
   `speed` = `TravelSpeed()`, imported from `ns.TravelSpeed` of `Geo.lua`).
-- [ ] T029 [US2] `Roadbook.lua`: `CP.AdaptCheck(force)` calls `CP.AdaptReady()` and (not `force` or no stamp)
+- [X] T029 [US2] `Roadbook.lua`: `CP.AdaptCheck(force)` calls `CP.AdaptReady()` and (not `force` or no stamp)
   `CP.AdaptDue(pos)`; stamps after each search (kept, no gain, mismatch or replan) so the same situation is
   not searched twice; `Geo.AdoptPlan` calls `CP.AdaptStamp()` without facts (cache rebuilt at the next due
   check); the trace line of T027.
-- [ ] T030 [US2] `Roadbook.lua`: `CP.AdaptSoon()`: one `C_Timer.After(K.ADAPT_DEBOUNCE)` calling
+- [X] T030 [US2] `Roadbook.lua`: `CP.AdaptSoon()`: one `C_Timer.After(K.ADAPT_DEBOUNCE)` calling
   `CP.AdaptCheck(true)` (token: only the last schedule runs); called at the top of `CP.OnGameEvent` for
   `FQP_TAXI_LANDED`, `FQP_HEARTH_ARRIVED`, `ZONE_CHANGED_NEW_AREA` (before any early return). `Events.lua`:
   `C_Timer.NewTicker(K.ADAPT_TICK, function() Guard(CP.AdaptCheck) end)` next to the old ticker.
-- [ ] T031 Checkpoint: `tools/test.sh` green; commit `feat(roadbook): checks at a calm pace, once per
+- [X] T031 Checkpoint: `tools/test.sh` green; commit `feat(roadbook): checks at a calm pace, once per
   situation`.
 
 ---

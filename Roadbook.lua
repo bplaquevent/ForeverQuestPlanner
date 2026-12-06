@@ -181,6 +181,7 @@ end
 -- A new or adapted plan becomes the Roadbook: saved, then redrawn on the map if it is there.
 function Geo.AdoptPlan(route, info)
   Geo.Freeze(route, info)
+  CP.AdaptStamp() -- a search of the adaptive check here would find nothing new (spec 005)
   Geo.MapSync()
 end
 
@@ -504,34 +505,85 @@ function CP.AdaptKeys()
   return keys
 end
 
--- The short search of the adaptive check (spec 005), spread over frames: from the player's position the saved
--- order against the best one found from it (Plan.Improve); a gain of K.ADAPT_GAIN seconds computes the Roadbook
--- again, with the saved order as incumbent so that the new plan is never worse (Geo.Facts with opts.adapt).
-function CP.AdaptCheck()
-  local pos, keys = PlayerPos(), CP.AdaptKeys()
-  if not (pos and keys and GeoReady()) then return end
-  local Plan = RouteSolver.Plan
-  local a = CP.adapt or {}
+-- The check can run: a Roadbook followed, not paused, and nothing that must not be changed now: busy (flying,
+-- fighting, dead), a service pending, a question asked, a computation under way or running over frames.
+function CP.AdaptReady()
+  if not (Geo.Frozen() and Geo.Tracking() and PlayerPos() and GeoReady()) then return false end
+  return not (Geo.Paused() or CP.Busy() or Geo.ServicePending() or CP.autoPending or State.computing or State.co)
+end
+
+-- The state of the last search (spec 005 FR-004), not saved, with its facts and problem when known: the list,
+-- the saved plan and its steps to come, the level, the ways back and the position.
+function CP.AdaptStamp(facts, P, pos)
+  pos = pos or PlayerPos()
+  CP.adapt = { pos = pos and Geo.CopyPoint(pos), level = UnitLevel("player"), token = State.customToken,
+    plan = Geo.Frozen(), keys = table.concat(CP.AdaptKeys() or {}, ","), recall = Geo.RecallState(),
+    facts = facts, P = P }
+end
+
+-- Why a new search is due: "changed" (list, saved plan, steps to come, level or ways back: what was read from
+-- the game is read again), "moved" (K.ADAPT_MOVE seconds of travel since the last search), or nil.
+function CP.AdaptDue(pos)
+  local a = CP.adapt
+  if not a then return "changed" end
+  if a.token ~= State.customToken or a.plan ~= Geo.Frozen() or a.level ~= UnitLevel("player")
+    or a.keys ~= table.concat(CP.AdaptKeys() or {}, ",") or Geo.RecallChanged(a.recall) then
+    return "changed"
+  end
+  local d = a.pos and Dist(a.pos, pos)
+  if not d or d >= K.ADAPT_MOVE * TravelSpeed() then return "moved" end
+  return nil
+end
+
+-- The adaptive check (spec 005), spread over frames: from the player's position the saved order against the
+-- best one found from it (Plan.Improve); a gain of K.ADAPT_GAIN seconds computes the Roadbook again, with the
+-- saved order as incumbent so that the new plan is never worse (Geo.Facts with opts.adapt). force: an arrival,
+-- searched even where the last search was.
+function CP.AdaptCheck(force)
+  if not CP.AdaptReady() then return end
+  local pos = PlayerPos()
+  local why, keys = CP.AdaptDue(pos), CP.AdaptKeys()
+  if not (keys and (why or force)) then return end
+  local a = why == "changed" and {} or CP.adapt
+  local Plan, t0, factsMs = RouteSolver.Plan, debugprofilestop(), nil
   Geo.RunSliced(coroutine.create(function()
     if not a.P then
       local facts = Geo.Facts(pos, {})
-      if not facts then return nil, "facts" end
+      if not facts then return nil, "no facts" end
       a.facts, a.P = facts, Plan.Prepare(facts)
+      factsMs = debugprofilestop() - t0
     end
     Plan.Reposition(a.P, Geo.CopyPoint(pos))
     local ctx = RouteSolver.Context.New({ clock = function() return debugprofilestop() / 1000 end,
       pause = Geo.Yield, seed = 12345, maxTime = K.ADAPT_TIME, maxEvals = K.ADAPT_EVALS })
     return Plan.Improve(a.P, keys, ctx)
-  end), function(out)
+  end), function(out, err)
+    CP.AdaptStamp(a.facts, a.P, pos)
+    local gain = out and out.saved - out.best
+    Geo.Trace("adapt", string.format("%s: %d ms%s, gain %s", why or "arrival", debugprofilestop() - t0,
+      factsMs and string.format(" (facts %d ms)", factsMs) or "", gain and string.format("%.0f s", gain) or err))
     if not (out and out.best < math.huge) then return end
     if out.saved == math.huge then
       CP.Replan(L["Faster order found: "], { adapt = true })
-    elseif out.saved - out.best >= K.ADAPT_GAIN then
-      CP.Replan(string.format(L["Faster order found (%s saved): "], FormatTime(out.saved - out.best)), { adapt = true })
+    elseif gain >= K.ADAPT_GAIN then
+      CP.Replan(string.format(L["Faster order found (%s saved): "], FormatTime(gain)), { adapt = true })
     end
-  end, function(message) Print(L["|cffff6060Roadbook computation error|r: "] .. tostring(message)) end)
+  end, function(message)
+    CP.AdaptStamp(a.facts, a.P, pos) -- told once, not again every 3 s
+    Print(L["|cffff6060Roadbook computation error|r: "] .. tostring(message))
+  end)
 end
 
+-- An arrival (end of a flight, hearthstone or teleport, change of zone by a transport): one check shortly
+-- after, the last arrival's alone when several come together.
+K.ADAPT_EVENTS = { FQP_TAXI_LANDED = true, FQP_HEARTH_ARRIVED = true, ZONE_CHANGED_NEW_AREA = true }
+function CP.AdaptSoon()
+  CP.adaptSoon = (CP.adaptSoon or 0) + 1
+  local token = CP.adaptSoon
+  C_Timer.After(K.ADAPT_DEBOUNCE, function()
+    if CP.adaptSoon == token then Guard(CP.AdaptCheck, true) end
+  end)
+end
 
 -- Steps on the spot first: the plan models a walk as a straight line, so it can leave a city and come
 -- back later (or pass next to a step to do it much later). Steps of quest (never transports) that can be
@@ -1421,6 +1473,7 @@ function STEP_EVENTS.obj(s, event, a1, a2)
 end
 
 function CP.OnGameEvent(event, a1, a2)
+  if K.ADAPT_EVENTS[event] then CP.AdaptSoon() end -- adaptive following (spec 005)
   if event == "QUEST_ACCEPTED" then -- picked up again before the answer: back in the list
     local back1, back2 = CP.PutBack(a1), CP.PutBack(a2)
     if back1 or back2 then CP.WhenIdle(Geo.CustomChanged) end
