@@ -146,7 +146,7 @@ The Roadbook solver (`Solver/`) is plain Lua: it also runs outside the game, on 
    the game reaches about 16000 in its 30 s).
 3. `--custom <N>` keeps the first N quests of the list; `--service` adds a service shortcut that must come first;
    `--facts` prints what the capture holds and the speed measured in game.
-4. `--save <name>` keeps the capture as a test case in `tools/cases/`; `tools/cases/synthetic.lua` is a small one.
+4. `--save <name>` keeps the capture as a test case in `tools/cases/`.
 
 ## Tests
 

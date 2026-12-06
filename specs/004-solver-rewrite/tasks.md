@@ -411,10 +411,10 @@ maintainer's agreement.
 
 ## Phase 12: Polish & Cross-Cutting Concerns
 
-- [ ] T049 `tests/solver/coverage_spec.lua`: `describe("FR coverage of spec 004")`, asserting
+- [X] T049 `tests/solver/coverage_spec.lua`: `describe("FR coverage of spec 004")`, asserting
   `Coverage.Missing("specs/004-solver-rewrite/spec.md", "tests/solver")` is `{}`; then `tools/test.sh`
   green: both coverage checks (specs 003 and 004), `tools/check_solver.lua` static and coverage.
-- [ ] T050 `tools/bench_compare.sh` (against `main`): every run has a result and the service first;
+- [X] T050 `tools/bench_compare.sh` (against `main`): every run has a result and the service first;
   the differences, expected from the new solver, are listed in the report of T052.
 - [ ] T051 `git status` shows only the files of this feature; `docs/solver/` untracked.
 - [ ] T052 Report to the maintainer (in French): checks, cases compared, the routes per second in game;
