@@ -472,7 +472,8 @@ function Geo.NodeName(id)
 end
 
 -- Flight nodes learned by the character: OpenMap's list (it records them at every flight master),
--- by name, turned into node numbers. Returns the set and its size.
+-- by name, turned into node numbers, plus the nodes of the character's class (known from the start).
+-- Returns the set and the number of nodes learned at a flight map.
 function Geo.KnownNodes()
   local learned = OM.LearnedFlights()
   local n = 0
@@ -485,11 +486,17 @@ function Geo.KnownNodes()
     local id = byName[name]
     if id and not set[id] and Geo.NodeUsable(id) then set[id], count = true, count + 1 end
   end
+  -- A node OpenMap's data gives to one class (the druids' flight of Nighthaven) is offered by a dialogue,
+  -- never by a flight map: it is known to its class from the start (spec 006 FR-001), not counted as learned.
+  for id, node in pairs(OM.FlightNodes()) do
+    if node.class and not set[id] and Geo.NodeUsable(id) then set[id] = true end
+  end
   -- Without the game's taxi names yet (Geo.TaxiNames), the nodes are read again next time.
   if Geo.taxiNames then Geo.knownCache = { learned = learned, n = n, set = set, count = count } end
   return set, count
 end
 
+-- Number of flight nodes learned at a flight map (the nodes known from the start are not counted).
 local function TaxiCount()
   local _, count = Geo.KnownNodes()
   return count
