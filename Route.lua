@@ -391,7 +391,8 @@ function Geo.QuestStep(s, tasks, p)
       end
     end
   elseif s.kind == "skill" then
-    st.skill, st.atPickUp = { skill = s.skill, need = s.need, have = s.have }, s.atPickUp or nil
+    st.skill = { skill = s.skill, need = s.need, have = s.have, name = s.name }
+    st.atPickUp = s.atPickUp or nil
     for _, e in ipairs(Geo.SkillTrainers(s.skill)) do
       if p and Dist(e.p, p) == 0 then st.npc = e.name end
     end

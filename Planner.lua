@@ -364,7 +364,7 @@ function Geo.QuestFacts(task, pos)
     local points = {}
     for _, e in ipairs(Geo.SkillTrainers(need.skill)) do points[#points + 1] = Geo.CopyPoint(e.p) end
     add("skill", points, Geo.MakeStepKey("skill", id), { skill = need.skill, need = need.need, have = need.have,
-      atPickUp = task.kind == "take" })
+      name = need.name, atPickUp = task.kind == "take" })
   end
   -- An escort without a known destination (no objective) ends at the turn-in NPC.
   local escortEnd = task.kind == "take" and escortQuest and objectives == 0 or nil

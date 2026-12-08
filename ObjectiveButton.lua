@@ -117,7 +117,7 @@ function CP.StepSummary(s)
   elseif s.kind == "skill" then
     local sk = s.skill
     return "|TInterface\\Icons\\INV_Misc_Book_11:14:14|t " .. string.format(L["Raise the %s skill to level %d"],
-      sk.name, sk.need),
+      sk.name or (L["profession"] .. " " .. sk.skill), sk.need),
       parts(s.npc and (L["Train with "] .. s.npc) or L["trainer not located"], s.npc and place or nil,
         string.format(L["skill %d/%d"], sk.have, sk.need), task.title)
   elseif s.kind == "service" then

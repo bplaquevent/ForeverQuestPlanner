@@ -1289,6 +1289,23 @@ function STEP_EVENTS.fm(s, event)
   if event == "TAXIMAP_OPENED" and (CP.StepDone(s) or CP.AtStep(s)) then CP.AutoUpdate(L["Flight master activated"]) end
 end
 
+-- A flight map opened: the activation steps of other flight masters whose flight point is now learned are
+-- done (spec 006 FR-005); the followed step keeps its own rule (STEP_EVENTS.fm).
+function CP.FlightPathsLearned()
+  local fz, followed, any = Geo.Frozen(), CP.CurrentFocus(), false
+  for i = 2, fz and #fz.route or 0 do
+    local st = fz.route[i]
+    if st.kind == "fm" and not st.done and st ~= followed and CP.StepDone(st) then
+      Geo.MarkDone(st)
+      any = true
+    end
+  end
+  if any then
+    CP.RefreshButton()
+    Refresh()
+  end
+end
+
 function STEP_EVENTS.skill(s, event)
   if event == "SKILL_LINES_CHANGED" and CP.StepDone(s) then CP.AutoUpdate(L["Skill level reached"]) end
 end
@@ -1375,6 +1392,8 @@ function CP.OnGameEvent(event, a1, a2)
   if event == "QUEST_LOG_UPDATE" or event == "QUEST_ACCEPTED" or event == "QUEST_TURNED_IN" then
     Guard(CP.ScheduleRecallCheck, 3) -- steps done ahead (CP.AheadCheck)
   end
+  -- Next frame: OpenMap's own handler of the event has recorded the learned flight point by then.
+  if event == "TAXIMAP_OPENED" then C_Timer.After(0, function() Guard(CP.FlightPathsLearned) end) end
   local s = CP.CurrentFocus()
   if not s then return end
   if event == "FQP_TAXI_TAKEOFF" then CP.flying, CP.flightStep = true, nil end

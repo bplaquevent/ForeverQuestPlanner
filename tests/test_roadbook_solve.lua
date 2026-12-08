@@ -31,8 +31,8 @@ local out = { total = 900, xp = 570, mobXP = 120, route = {
   entry({ kind = "take", quest = 1, key = "take:1@100,0", place = 2, places = 2, points = { pt(100) } }, 100, 50),
   entry({ kind = "obj", quest = 1, key = "obj:1:npc:5", target = 1, objective = { kind = "kill", count = 4 },
     cands = { { p = spot.p, spot = spot } } }, 200, 200, { onSpot = 120, xp = 120, point = spot.p }),
-  entry({ kind = "skill", quest = 1, key = "skill:1", skill = 186, need = 50, have = 20, points = { pt(700) } },
-    700, 400, { onSpot = 600 }),
+  entry({ kind = "skill", quest = 1, key = "skill:1", skill = 186, need = 50, have = 20, name = "Herbalism",
+    points = { pt(700) } }, 700, 400, { onSpot = 600 }),
   entry({ kind = "hearth", via = "hearth", p = pt(0), gain = 300, bindDest = true }, 0, 430, { onSpot = 0 }),
   entry({ kind = "bind", inn = { name = "Inn" }, points = { pt(10) } }, 10, 450, { onSpot = 20 }),
   entry({ kind = "fm", node = 3, fm = { id = 77, node = 3, name = "Gryphon master", p = pt(20) }, near = true,
@@ -58,7 +58,8 @@ check("pick-up: its place, key, end time and time on the spot", take.key == "tak
   and take.search.n == 2 and take.p.x == 100 and take.at == 50 and take.work == 10 and take.first)
 check("objective: its target, count, spot, XP", obj.key == "obj:1:npc:5" and obj.objName == "Wolf"
   and obj.count == 4 and obj.spotN == 12 and obj.spots == 1 and obj.xp == 120 and obj.work == 120)
-check("profession: at its trainer, need and have", skill.skill.need == 50 and skill.skill.have == 20
+check("profession: at its trainer, need, have and name", skill.skill.need == 50 and skill.skill.have == 20
+  and skill.skill.name == "Herbalism"
   and skill.npc == "Trainer" and skill.p.x == 700 and not skill.nopin)
 check("teleport: its source and arrival", recall.via == "hearth" and recall.p.x == 0 and recall.at == 430)
 check("bind: at the inn", bind.kind == "bind" and bind.p.x == 10 and bind.task.npc == "Inn" and bind.work == 20)
