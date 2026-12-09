@@ -120,25 +120,6 @@ do
   check("quest out of the list: forgotten", #Geo.StartPlaces(7, t.pos) == 3)
 end
 
--- 3. steps on the spot first: the place nearby alone, not every place of the quest giver
-do
-  local t = session()
-  local RS = t.ns.RouteSolver
-  local function take(id, x, key, extra)
-    local st = { kind = "take", quest = id, points = { { c = 0, x = x, y = 0 } }, key = key }
-    for k, v in pairs(extra or {}) do st[k] = v end
-    return st
-  end
-  local q = { qLevel = 30, baseXP = 100, inLog = false, prereq = { all = {}, any = {} } }
-  local P = RS.Plan.Prepare(dofile("tests/solver/support.lua").facts({ quests = { [7] = q, [8] = q },
-    steps = { take(8, 3000, "other"), take(7, 50, "near", { place = 1, places = 2 }),
-      take(7, 5000, "far", { place = 2, places = 2 }) } }))
-  local rules = {}
-  for _, r in ipairs(t.Geo.ApplyNearFirst(P, { keys = { near = true } })) do rules[#rules + 1] = r[1] .. ">" .. r[2] end
-  table.sort(rules)
-  check("one place first: " .. table.concat(rules, " "), table.concat(rules, " ") == "near>far near>other")
-end
-
 -- 4. the alternative prerequisite already in the list is the one kept
 do
   local t = session()
@@ -146,32 +127,6 @@ do
   t.ns.Settings().custom = { list = { { id = 12 } } }
   local pre = t.Geo.MissingPrereqs(10)
   check("the alternative in the list", #pre == 1 and pre[1] == 12)
-end
-
--- 5. steps on the spot first: only steps the order rules of the plan allow
-do
-  local function nearby(prereqs, ...)
-    local t = session()
-    local CP, Geo = t.CP, t.Geo
-    for id, p in pairs(prereqs) do t.data[id] = { group = p } end
-    local route = freeze(Geo, ...)
-    local asked = 0
-    Geo.Tracking = function() return true end
-    Geo.ServicePending = function() return nil end
-    CP.StepDone = function() return false end
-    CP.Busy = function() return false end
-    CP.Replan = function(_, opts) asked = asked + 1 return true, opts end
-    CP.NearbyCheck()
-    return asked, route
-  end
-  local asked = nearby({ [2] = { 1 } }, step("turnin", 1, 3000), step("take", 2, 20))
-  check("follow-up before its prerequisite is turned in: nothing computed", asked == 0)
-  asked = nearby({}, step("turnin", 1, 3000), step("take", 2, 20))
-  check("a step possible now: computed", asked == 1)
-  local dungeon = { kind = "dungeon", p = { c = 0, x = 3000, y = 0 }, work = 1,
-    task = { title = "d", members = { { kind = "obj", task = { id = 3 } } } } }
-  asked = nearby({}, step("take", 9, 3000), dungeon, step("turnin", 3, 20))
-  check("turn-in before an objective in an instance: nothing computed", asked == 0)
 end
 
 -- 6. after a reload, steps share a task only when it was the same

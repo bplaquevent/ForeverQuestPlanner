@@ -10,9 +10,9 @@ local PlayerPos, Print = ns.PlayerPos, ns.Print
 local QDB, QGet, Refresh, Settings, Snapshot = ns.QDB, ns.QGet, ns.Refresh, ns.Settings, ns.Snapshot
 local KnownFlights = ns.KnownFlights
 local State, TravelSpeed, WatchOnly, IsWatched = ns.State, ns.TravelSpeed, ns.WatchOnly, ns.IsWatched
-local SetWatched = ns.SetWatched
+local SetWatched, FormatTime = ns.SetWatched, ns.FormatTime
 local MarkScanDirty, LogEntry, IsQuestComplete = ns.MarkScanDirty, ns.LogEntry, ns.IsQuestComplete
-local Guard, QuestPrereqs, RouteSolver = ns.Guard, ns.QuestPrereqs, ns.RouteSolver
+local Guard, RouteSolver = ns.Guard, ns.RouteSolver
 
 ---------------------------------------------------------------------------
 -- Roadbook checkpoints: focus on the next step from a floating button
@@ -181,6 +181,7 @@ end
 -- A new or adapted plan becomes the Roadbook: saved, then redrawn on the map if it is there.
 function Geo.AdoptPlan(route, info)
   Geo.Freeze(route, info)
+  CP.AdaptStamp() -- a search of the adaptive check here would find nothing new (spec 005)
   Geo.MapSync()
 end
 
@@ -244,7 +245,9 @@ function Geo.Recompute(cb, keepDone, re)
     State.computing = nil
     Guard(CP.RefreshButton) -- the Objective button can be clicked again
     Geo.SyncQuestLogButton() -- the list can change again
-    if route and #route >= 2 then
+    if info and info.kept then -- the saved order was not beaten (adaptive following): the plan stays
+      State.computePending = nil
+    elseif route and #route >= 2 then
       local old = keepDone and Geo.Frozen()
       if old then
         route = Geo.KeepDone(old, CP.StepDone, route, info, info)
@@ -476,138 +479,110 @@ function CP.AheadCheck()
   return true
 end
 
--- Steps on the spot first: the plan models a walk as a straight line, so it can leave a city and come
--- back later (or pass next to a step to do it much later). Steps of quest (never transports) that can be
--- done now are brought first when, from the player's position: in a city, they are in that city (before
--- any step outside it), anywhere else, they are within K.NEARBY_RADIUS. The Roadbook is then adapted
--- with them first (Geo.ApplyNearFirst). Only steps already in the Roadbook; nothing is added.
-K.NEARBY_RADIUS = 150 -- yards: about one minute of detour at most
-K.NEARBY_KINDS = { take = 1, skill = 2, obj = 2, turnin = 3, dungeon = 2 } -- quest steps, in order of a quest
-CP.nearSeen = {} -- StepKey of the steps already brought first (forgotten once they are no longer on the spot)
+-- Adaptive following (spec 005): the saved order is compared with a better one from the player's position.
+K.ADAPT_GAIN = 30 -- seconds a faster order must save to compute the Roadbook again
+K.ADAPT_TICK = 3 -- seconds between two checks
+K.ADAPT_MOVE = 10 -- seconds of travel the player must move to be searched again
+K.ADAPT_TIME = 1 -- seconds of one short search at most
+K.ADAPT_EVALS = 400 -- evaluations of one short search at most
+K.ADAPT_DEBOUNCE = 1 -- seconds waited after an arrival before the check
+K.ADAPT_SKIP = { travel = true, hearth = true, bind = true, fm = true } -- steps the solver adds: not placed steps
 
--- The step can be done at the player's level: pick-up with the level required, objective or dungeon with
--- a quest not too high (Geo.MaxQuestLevel); turn-in and skill: always.
-function CP.StepLevelOk(st, plevel)
-  local t = st.task or {}
-  if st.kind == "turnin" or st.kind == "skill" then return true end
-  if st.kind == "take" then return (t.id and QGet(QDB.Quest, t.id, "requiredLevel") or 0) <= plevel end
-  if st.kind == "dungeon" then
-    for _, m in ipairs(t.members or {}) do
-      if not CP.StepLevelOk(m, plevel) then return false end
-    end
-    return true
-  end
-  return not (t.id and t.level) or t.level <= Geo.MaxQuestLevel(t.id, plevel, nil, "")
-end
-
--- Order rules of the steps to come of the saved route (indexes todo), the solver's own (Order.Visits /
--- Order.Rules, the only definition): facts built from those steps (kind, quest, objective, escort, glue, the
--- dungeon of a visit's members, prerequisites kept to these quests). Returns { [step] = steps before it } and
--- the glued steps ({ [step] = steps }), over the route's steps (a member of a visit: the visit's step).
-function CP.RouteRules(route, todo)
-  local steps, owner, quests = {}, {}, {}
-  local function add(m, container)
-    local id = m.task and m.task.id
-    if not id then return end
-    local tg = m.r and m.r.tg
-    local fs = { kind = m.kind, quest = id, points = { m.p }, escort = m.escort, glue = m.glue, atPickUp = m.atPickUp,
-      instance = container.kind == "dungeon" and container.task.dungeon or nil,
-      objective = tg and { kind = tg.kind, sourceItem = tg.sourceItem, needsSource = m.afterSource } or nil }
-    steps[#steps + 1], owner[fs] = fs, container
-    quests[id] = quests[id] or { prereq = { all = {}, any = {} } }
-  end
-  for _, i in ipairs(todo) do
-    local st = route[i]
-    for _, m in ipairs(st.kind == "dungeon" and st.task.members or { st }) do add(m, st) end
-  end
-  for id, q in pairs(quests) do
-    local all, any = QuestPrereqs(id)
-    for _, p in ipairs(all or {}) do
-      if quests[p] and p ~= id then q.prereq.all[#q.prereq.all + 1] = p end
-    end
-    for _, p in ipairs(any or {}) do
-      if quests[p] and p ~= id then q.prereq.any[#q.prereq.any + 1] = p end
-    end
-  end
-  local Order = RouteSolver.Order
-  local P = { steps = steps, quests = quests }
-  P.placed = Order.Visits(steps, quests)
-  local R = Order.Rules(P)
-  local function step(ci)
-    local x = P.placed[ci]
-    return owner[x.members and x.members[1] or x]
-  end
-  local pred, links = {}, {}
-  for ci, list in pairs(R.pred) do
-    local b = step(ci)
-    for _, c in ipairs(list) do
-      local a = step(c)
-      if a ~= b then
-        pred[b] = pred[b] or {}
-        table.insert(pred[b], a)
-      end
-    end
-  end
-  for ci, takes in pairs(R.glue) do
-    for _, t in ipairs(takes) do
-      local a, b = step(ci), step(t)
-      links[a], links[b] = links[a] or {}, links[b] or {}
-      table.insert(links[a], b)
-      table.insert(links[b], a)
-    end
-  end
-  return pred, links
-end
-
-function CP.NearbyCheck()
+-- The keys (Geo.StepKey) of the placed steps to come of the saved Roadbook, in order: the saved order the
+-- solver compares (spec 005). nil without a Roadbook, or when a step has no key (saved by 0.1.1).
+function CP.AdaptKeys()
   local fz = Geo.Frozen()
-  if not fz or not Geo.Tracking() or State.computing or CP.autoPending or Geo.ServicePending() then return end
-  if CP.Busy() then return end
+  if not fz then return nil end
+  local keys = {}
+  for i = 2, #fz.route do
+    local st = fz.route[i]
+    if not (CP.StepDone(st) or K.ADAPT_SKIP[st.kind]) then
+      local key = Geo.StepKey(st)
+      if not key then return nil end
+      keys[#keys + 1] = key
+    end
+  end
+  return keys
+end
+
+-- The check can run: a Roadbook followed, not paused, and nothing that must not be changed now: busy (flying,
+-- fighting, dead), a service pending, a question asked, a computation under way or running over frames.
+function CP.AdaptReady()
+  if not (Geo.Frozen() and Geo.Tracking() and PlayerPos() and GeoReady()) then return false end
+  return not (Geo.Paused() or CP.Busy() or Geo.ServicePending() or CP.autoPending or State.computing or State.co)
+end
+
+-- The state of the last search (spec 005 FR-004), not saved, with its facts and problem when known: the list,
+-- the saved plan and its steps to come, the level, the ways back and the position.
+function CP.AdaptStamp(facts, P, pos)
+  pos = pos or PlayerPos()
+  CP.adapt = { pos = pos and Geo.CopyPoint(pos), level = UnitLevel("player"), token = State.customToken,
+    plan = Geo.Frozen(), keys = table.concat(CP.AdaptKeys() or {}, ","), recall = Geo.RecallState(),
+    facts = facts, P = P }
+end
+
+-- Why a new search is due: "changed" (list, saved plan, steps to come, level or ways back: what was read from
+-- the game is read again), "moved" (K.ADAPT_MOVE seconds of travel since the last search), or nil.
+function CP.AdaptDue(pos)
+  local a = CP.adapt
+  if not a then return "changed" end
+  if a.token ~= State.customToken or a.plan ~= Geo.Frozen() or a.level ~= UnitLevel("player")
+    or a.keys ~= table.concat(CP.AdaptKeys() or {}, ",") or Geo.RecallChanged(a.recall) then
+    return "changed"
+  end
+  local d = a.pos and Dist(a.pos, pos)
+  if not d or d >= K.ADAPT_MOVE * TravelSpeed() then return "moved" end
+  return nil
+end
+
+-- The adaptive check (spec 005), spread over frames: from the player's position the saved order against the
+-- best one found from it (Plan.Improve); a gain of K.ADAPT_GAIN seconds computes the Roadbook again, with the
+-- saved order as incumbent so that the new plan is never worse (Geo.Facts with opts.adapt). force: an arrival,
+-- searched even where the last search was.
+function CP.AdaptCheck(force)
+  if not CP.AdaptReady() then return end
   local pos = PlayerPos()
-  if not pos then return end
-  local plevel = UnitLevel("player")
-  local zone = Geo.ZoneIdAt(pos)
-  local city = zone and ns.CITY_MAPS[zone] and zone or nil
-  local route = fz.route
-  -- Candidates: quest steps not done, on the spot and possible at this level.
-  local C, todo = {}, {}
-  for i = 2, #route do
-    local st = route[i]
-    if K.NEARBY_KINDS[st.kind] and st.task and st.p and st.p.c and not CP.StepDone(st) then
-      todo[#todo + 1] = i
-      local near
-      if city then near = Geo.ZoneIdAt(st.p) == city
-      else near = st.p.c == pos.c and (Dist(st.p, pos) or math.huge) < K.NEARBY_RADIUS end
-      if near and CP.StepLevelOk(st, plevel) then C[st] = true end
+  local why, keys = CP.AdaptDue(pos), CP.AdaptKeys()
+  if not (keys and (why or force)) then return end
+  local a = why == "changed" and {} or CP.adapt
+  local Plan, t0, factsMs = RouteSolver.Plan, debugprofilestop(), nil
+  Geo.RunSliced(coroutine.create(function()
+    if not a.P then
+      local facts = Geo.Facts(pos, {})
+      if not facts then return nil, "no facts" end
+      a.facts, a.P = facts, Plan.Prepare(facts)
+      factsMs = debugprofilestop() - t0
     end
-  end
-  -- Possible now: by the order rules of the plan (Geo.StepsReachable), the same ones Geo.ApplyNearFirst
-  -- keeps to.
-  local pred, links = CP.RouteRules(route, todo)
-  Geo.StepsReachable(C, pred, links)
-  -- Violation: a step not wanted first (outside the city, if in one) comes before a wanted one.
-  local keys, now, first, other = {}, {}, nil, nil
-  for _, i in ipairs(todo) do
-    local st = route[i]
-    local k = Geo.StepKey(st)
-    if C[st] and k then -- (a step saved by 0.1.1 has no key: never asked first)
-      for _, m in ipairs(st.kind == "dungeon" and st.task.members or { st }) do
-        if m.key then keys[m.key] = true end
-      end
-      now[k] = true
-      if other and not first and not CP.nearSeen[k] then first = st end
-    elseif not other and (not city or Geo.ZoneIdAt(st.p) ~= city) then
-      other = st
+    Plan.Reposition(a.P, Geo.CopyPoint(pos))
+    local ctx = RouteSolver.Context.New({ clock = function() return debugprofilestop() / 1000 end,
+      pause = Geo.Yield, seed = 12345, maxTime = K.ADAPT_TIME, maxEvals = K.ADAPT_EVALS })
+    return Plan.Improve(a.P, keys, ctx)
+  end), function(out, err)
+    CP.AdaptStamp(a.facts, a.P, pos)
+    local gain = out and out.saved - out.best
+    Geo.Trace("adapt", string.format("%s: %d ms%s, gain %s", why or "arrival", debugprofilestop() - t0,
+      factsMs and string.format(" (facts %d ms)", factsMs) or "", gain and string.format("%.0f s", gain) or err))
+    if not (out and out.best < math.huge) then return end
+    if out.saved == math.huge then
+      CP.Replan(L["Faster order found: "], { adapt = true })
+    elseif gain >= K.ADAPT_GAIN then
+      CP.Replan(string.format(L["Faster order found (%s saved): "], FormatTime(gain)), { adapt = true })
     end
-  end
-  for k in pairs(CP.nearSeen) do
-    if not now[k] then CP.nearSeen[k] = nil end -- no longer on the spot
-  end
-  if not first then return end
-  local msg = (city and L["Steps in this city first: "] or L["Step nearby first: "]) .. CP.StepLine(first) .. ". "
-  if CP.Replan(msg, { near = { keys = keys, city = city } }) then
-    for k in pairs(now) do CP.nearSeen[k] = true end
-  end
+  end, function(message)
+    CP.AdaptStamp(a.facts, a.P, pos) -- told once, not again every 3 s
+    Print(L["|cffff6060Roadbook computation error|r: "] .. tostring(message))
+  end)
+end
+
+-- An arrival (end of a flight, hearthstone or teleport, change of zone by a transport): one check shortly
+-- after, the last arrival's alone when several come together.
+K.ADAPT_EVENTS = { FQP_TAXI_LANDED = true, FQP_HEARTH_ARRIVED = true, ZONE_CHANGED_NEW_AREA = true }
+function CP.AdaptSoon()
+  CP.adaptSoon = (CP.adaptSoon or 0) + 1
+  local token = CP.adaptSoon
+  C_Timer.After(K.ADAPT_DEBOUNCE, function()
+    if CP.adaptSoon == token then Guard(CP.AdaptCheck, true) end
+  end)
 end
 
 -- Quest gone from the log (QUEST_REMOVED, a moment later): turned in, the focused step moves on (if
@@ -910,6 +885,11 @@ function CP.Recompute(keep, re)
   Guard(CP.RefreshButton) -- the Objective button waits
   local was = CP.CurrentFocus()
   Geo.Recompute(function(route, err, info)
+    if info and info.kept then -- the saved order was not beaten (adaptive following): the plan stays
+      Print(L["No faster order found: the Roadbook stays as it is."])
+      CP.RefreshButton()
+      return
+    end
     if not route or #route < 2 then
       Print(err or L["The Roadbook is empty: no step to follow."])
       State.computePending = info and info.noPosition or nil -- computed again when the position is back
@@ -1376,6 +1356,7 @@ function STEP_EVENTS.obj(s, event, a1, a2)
 end
 
 function CP.OnGameEvent(event, a1, a2)
+  if K.ADAPT_EVENTS[event] then CP.AdaptSoon() end -- adaptive following (spec 005)
   if event == "QUEST_ACCEPTED" then -- picked up again before the answer: back in the list
     local back1, back2 = CP.PutBack(a1), CP.PutBack(a2)
     if back1 or back2 then CP.WhenIdle(Geo.CustomChanged) end

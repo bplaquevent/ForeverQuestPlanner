@@ -4,7 +4,7 @@
 local _, ns = ...
 local RouteSolver = ns.RouteSolver
 local World, Network, Spots, Order = RouteSolver.World, RouteSolver.Network, RouteSolver.Spots, RouteSolver.Order
-local XP, Search = RouteSolver.XP, RouteSolver.Search
+local XP, Search, Simulate = RouteSolver.XP, RouteSolver.Search, RouteSolver.Simulate
 
 local Plan = {}
 
@@ -30,7 +30,8 @@ end
 function Plan.Prepare(facts, forced)
   local pl = facts.player
   local P = { facts = facts, world = facts.world, k = facts.settings, player = pl, speed = pl.speed,
-    quests = facts.quests, xpTable = facts.xpTable, ban = facts.ban, start = { kind = "start", p = pl.pos } }
+    quests = facts.quests, xpTable = facts.xpTable, ban = facts.ban, start = { kind = "start", p = pl.pos },
+    incumbent = facts.incumbent }
   P.W = World.Build(facts.world, P.k)
   local kept
   kept, P.leftOut = Order.LeftOut(facts, forced)
@@ -71,8 +72,32 @@ function Plan.Result(P, X, ctx)
   local elapsed = ctx.clock() - ctx.t0
   local stoppedBy = (ctx.evals >= ctx.maxEvals and "evaluations") or (elapsed >= ctx.maxTime and "time") or "done"
   return { route = route, total = res.total, xp = res.xpTotal, questXP = res.questXP, mobXP = res.mobXP,
-    levelAtEnd = res.levelAtEnd, leftOut = P.leftOut, warnings = P.warnings,
+    levelAtEnd = res.levelAtEnd, leftOut = P.leftOut, warnings = P.warnings, kept = X.kept,
     stats = { evaluations = ctx.evals, elapsed = elapsed, stoppedBy = stoppedBy } }
+end
+
+-- The problem P moved to the position pos (spec 005): the player's copy and the start, nothing else.
+function Plan.Reposition(P, pos)
+  local player = {}
+  for k, v in pairs(P.player) do player[k] = v end
+  player.pos = pos
+  P.player, P.start = player, { kind = "start", p = pos }
+  return P
+end
+
+-- The time left of the saved order (keys of its placed steps) and of the best order found from it within
+-- ctx's limits, from P's position (spec 005): { saved, best, evaluations } (math.huge: no feasible order),
+-- or nil, "mismatch" when the keys are not the placed steps of P.
+function Plan.Improve(P, keys, ctx)
+  local core = Search.Order(P, keys)
+  if not core then return nil, "mismatch" end
+  local X = Search.New(P, ctx)
+  X.core = core
+  X.res, X.route = Simulate.Run(P, core, ctx)
+  X.value = Simulate.Value(X.res)
+  local saved = X.value
+  Search.Local(X)
+  return { saved = saved, best = X.value, evaluations = ctx.evals }
 end
 
 -- The Roadbook of the facts (contracts/route-solver.md): the search, prepared again without the quests whose

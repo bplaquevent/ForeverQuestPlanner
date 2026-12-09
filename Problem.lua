@@ -264,8 +264,8 @@ function Pb.Facts(P, cp)
   return facts
 end
 
--- The facts of the Roadbook list in game (live world). opts: near (steps on the spot first, Geo.ApplyNearFirst
--- on the solver's order rules), ban (a skipped transport). Returns the facts, nil, nil and the list (Geo.
+-- The facts of the Roadbook list in game (live world). opts: ban (a skipped transport), adapt (the saved order
+-- as incumbent, spec 005). Returns the facts, nil, nil and the list (Geo.
 -- CustomPlanSteps); nil, error, unplanned when no quest of the list can be planned. The "Not here" marks
 -- covering every place of a quest are erased here (Geo.StartPlaces), before the solver (spec 004 FR-025).
 function Geo.Facts(pos, opts)
@@ -278,13 +278,7 @@ function Geo.Facts(pos, opts)
   Pb.World(P, true)
   local facts = Pb.Facts(P, cp)
   facts.ban = opts.ban
-  if opts.near then
-    local byKey = {}
-    for i, st in ipairs(facts.steps) do byKey[st.key] = i end
-    for _, r in ipairs(Geo.ApplyNearFirst(RouteSolver.Plan.Prepare(facts), opts.near)) do
-      facts.rules[#facts.rules + 1] = { byKey[r[1]], byKey[r[2]] }
-    end
-  end
+  if opts.adapt then facts.incumbent = ns.CP.AdaptKeys() end -- the saved order, kept unless beaten (spec 005)
   return facts, nil, nil, cp
 end
 

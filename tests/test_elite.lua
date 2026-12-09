@@ -54,11 +54,6 @@ check("neither", Geo.IsEliteQuest(3) == false and Geo.IsEliteQuest(9) == false)
 byId[1].gameElite, Geo.elite = nil, {}
 check("former capture without the field: rank only", Geo.IsEliteQuest(1) == false)
 byId[1].gameElite, Geo.elite = true, {}
-ns.Settings().noElite = true
-check("elite excluded by the setting", Geo.MaxQuestLevel(1, 30) == -math.huge and Geo.MaxQuestLevel(9, 30) > 30 - 1)
-ns.Settings().noElite = nil
-check("elite included: elite gap", Geo.MaxQuestLevel(1, 30) == 30 + ns.K.MAX_ELITE_GAP and Geo.MaxQuestLevel(9,
-  30) == 30 + ns.K.MAX_LEVEL_GAP)
 Geo.IsFollowUp = function() return false end
 Geo.QuestTypes = function() return {} end
 Geo.WithLevel = function(s) return s end

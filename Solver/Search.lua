@@ -50,6 +50,37 @@ function Search.Try(X, route)
   return false
 end
 
+-- The route of the placed steps whose keys are these, in that order, start first (spec 005: the saved order
+-- of the Roadbook); nil when a key is missing, unknown or repeated, or the count differs.
+function Search.Order(P, keys)
+  local byKey = {}
+  for _, st in ipairs(P.placed) do
+    if st.key then byKey[st.key] = st end
+  end
+  if #keys ~= #P.placed then return nil end
+  local core, seen = { P.start }, {}
+  for _, key in ipairs(keys) do
+    local st = byKey[key]
+    if not st or seen[key] then return nil end
+    seen[key] = true
+    core[#core + 1] = st
+  end
+  return core
+end
+
+-- The saved order of P.incumbent (spec 005), when its keys match and it meets the rules, becomes the best
+-- route if it beats the search's; X.incumbentValue is its time (nil when infeasible). false when it does not
+-- exist or cannot be used.
+function Search.Incumbent(X)
+  local core = X.P.incumbent and Search.Order(X.P, X.P.incumbent)
+  if not (core and Search.Complete(X.P, core) and Order.Valid(X.P, core)) then return false end
+  local value = Simulate.Value((Simulate.Run(X.P, core, X.ctx)))
+  if value == math.huge then return false end
+  X.incumbentValue = value
+  Search.Try(X, core)
+  return true
+end
+
 -- Travel estimate for the construction: the starting network and level.
 function Search.QuickTravel(P, a, b)
   return Network.Travel(P.W, P.net0, P.player.level, a, b)
@@ -405,9 +436,11 @@ function Search.Run(P, ctx)
   X.core = core
   X.res, X.route = Simulate.Run(P, core, ctx)
   X.value = Simulate.Value(X.res)
+  Search.Incumbent(X)
   Search.Local(X)
   X.rebuilt = Search.Rebuild(X)
   Search.NearbyFlightMasters(X)
+  if X.incumbentValue then X.kept = X.value >= X.incumbentValue - 1e-6 end
   return X
 end
 

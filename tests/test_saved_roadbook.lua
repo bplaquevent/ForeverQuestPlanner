@@ -10,6 +10,7 @@ local realFreeze = Geo.Freeze
 Geo.MapSync = function() calls[#calls + 1] = "map" end
 Geo.RecallState = function() return {} end
 Geo.Trace = function() end
+CP.AdaptStamp = function() end -- the adaptive check's state (tests/adaptive/) reads the game
 local function route(n)
   local r = { { kind = "start", p = { c = 0, x = 0, y = 0 } } }
   for i = 1, n do r[#r + 1] = { kind = "fm", p = { c = 0, x = i, y = i }, task = { title = "s" .. i }, work = 1 } end
