@@ -7,6 +7,9 @@ log.fire("ADDON_LOADED", "ForeverQuestPlanner")
 env.UnitLevel = function() return 30 end
 local Geo = ns.Geo
 Geo.KnownNodes = function() return {}, 0 end
+-- The flight point of the flight master below, named by the game (spec 007).
+ns.OM.FlightNodes = function() return { [3] = { name = "Town, Zone", c = 0, x = 20, y = 0, faction = 3 } } end
+env.C_TaxiMap = { GetTaxiNodesForMap = function() return { { nodeID = 3, name = "Ville, Zone" } } end }
 Geo.SkillTrainers = function() return { { name = "Trainer", p = { c = 0, x = 700, y = 0 } } } end
 
 local function pt(x, instance) return { c = 0, x = x, y = 0, instance = instance } end
@@ -64,6 +67,8 @@ check("profession: at its trainer, need, have and name", skill.skill.need == 50 
 check("teleport: its source and arrival", recall.via == "hearth" and recall.p.x == 0 and recall.at == 430)
 check("bind: at the inn", bind.kind == "bind" and bind.p.x == 10 and bind.task.npc == "Inn" and bind.work == 20)
 check("flight master: its hub, activated for later", fm.fmHub.id == 77 and fm.fmHub.node == 3 and fm.laterFM)
+check("flight master: titled by its flight point",
+  fm.task.title == ns.L["Activate the flight path of "] .. "Ville, Zone")
 check("turn-in: the Result's XP", turnin.xp == 450 and turnin.key == "turnin:1")
 check("dungeon visit: its members, key, XP", dungeon.key == "dungeon:G#0" and #dungeon.members == 1
   and dungeon.members[1].key == "turnin:2" and dungeon.xp == 300 and dungeon.work == 3600)

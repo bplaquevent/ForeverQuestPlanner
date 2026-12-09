@@ -518,11 +518,14 @@ function Geo.CustomTask(e, plevel, logById)
   return task
 end
 
+-- Step activating a flight master, named by its flight point (the name the flight steps use), else its zone
+-- and flight master (spec 007 FR-001, FR-002).
 function Geo.FlightMasterStep(fm)
+  local name = fm.node and Geo.NodeName(fm.node)
+  if not name or name == "?" then name = (AreaName(fm.p.area) or "?") .. " (" .. (fm.name or "?") .. ")" end
   return { kind = "fm", p = fm.p, work = K.OVERHEAD / 2,
-    fmHub = { id = fm.id, node = fm.node, name = AreaName(fm.p.area) or fm.name, p = fm.p },
-    task = { title = L["Activate the flight path of "] .. (AreaName(fm.p.area) or fm.name), npc = fm.name, xp = 0,
-      fm = true } }
+    fmHub = { id = fm.id, node = fm.node, name = name, p = fm.p },
+    task = { title = L["Activate the flight path of "] .. name, npc = fm.name, xp = 0, fm = true } }
 end
 
 -- Title of a dungeon visit: the kinds its quests (steps) show, a dungeon when none has one, and its place.
