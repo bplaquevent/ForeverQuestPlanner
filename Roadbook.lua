@@ -369,17 +369,24 @@ end
 -- computed with. When it changes (or, at start, when you are elsewhere), the steps to come are
 -- adapted to the position and the cooldowns now; the steps done stay (history).
 
--- The planned use of a way back (or the planned bind) is not a change: the saved state follows it.
+-- The planned bind is not a change: the saved state follows it (a planned teleport: CP.RecallCheck once arrived).
 function Geo.RestampRecalls()
   local rec = Geo.FrozenRec()
   if rec then rec.recall = Geo.RecallState() end
 end
 
--- Returns true if an update was started.
+-- Returns true if an update was started. A planned teleport (CP.RecallCast) is not a change: nothing is judged
+-- before its arrival (the game gives empty cooldowns and bags during the loading screen), then the state read is
+-- saved.
 function CP.RecallCheck()
   local fz, rec = Geo.Frozen(), Geo.FrozenRec()
   if not (fz and rec) or State.computing then return false end
   local now = Geo.RecallState()
+  if CP.recallPlanned == "cast" then return false end
+  if CP.recallPlanned == "arrived" then
+    rec.recall, CP.recallPlanned, CP.recallTried = now, nil, nil
+    return false
+  end
   local route, first = fz.route, nil
   for i = 2, #route do if not CP.StepDone(route[i]) then first = i break end end
   if not first then return false end
@@ -731,10 +738,17 @@ StaticPopupDialogs["FQP_QUEST_ABANDONED"] = Trace.Popup("FQP_QUEST_ABANDONED", {
 function CP.RecallCast(key)
   local s = CP.CurrentFocus()
   if s and s.kind == "hearth" and tostring(s.via or "hearth") == tostring(key) then
-    C_Timer.After(1.5, function() Geo.RestampRecalls() end) -- the planned one
+    CP.recallPlanned = "cast" -- the planned one: read once arrived (CP.RecallArrived)
   else
     CP.ScheduleRecallCheck(8) -- unplanned: the route is adapted after the arrival
   end
+end
+
+-- Arrival of a teleport (FQP_HEARTH_ARRIVED): the planned one's state is read by the next check.
+function CP.RecallArrived()
+  if CP.recallPlanned ~= "cast" then return end
+  CP.recallPlanned = "arrived"
+  CP.ScheduleRecallCheck(3)
 end
 
 -- Turns the tracking off: only the Objective button, the pin and the map stop following it; the

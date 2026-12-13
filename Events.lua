@@ -183,6 +183,7 @@ On({ "UNIT_SPELLCAST_SUCCEEDED" }, function(_, unit, _, spellID)
         if not (st and st.name == name) then Guard(Geo.RecordBind, PlayerPos()) end
       end
       Guard(CP.OnGameEvent, "FQP_HEARTH_ARRIVED", key)
+      Guard(CP.RecallArrived)
     end)
   end
 end)

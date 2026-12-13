@@ -120,7 +120,9 @@ remains.
   of zone by a transport), at most one at a time.
 - **FR-004**: A check MUST NOT start a search again while the position has not moved by at least ten seconds of
   travel at the player's speed, and the list, the saved plan and the ways back (spec 003 FR-042) have not
-  changed since the last search. A computation that ended without a better plan counts as a search.
+  changed since the last search. A computation that ended without a better plan counts as a search. A search whose saved
+  steps do not match the facts read (the game's quest log not yet following a step just done) keeps no facts: the
+  next search reads them again.
 - **FR-005**: The check MUST be spread over frames so that the game stays playable. Its elapsed time per
   check MUST be measured in game and recorded (SC-002).
 - **FR-006**: What can come first MUST follow the solver's order rules (a turn-in after its objectives, a pick-up
@@ -131,7 +133,8 @@ remains.
   The settings window gets no new setting: the threshold of FR-002 is fixed.
 - **FR-008**: The replanning on arrival of a transport that does not reach its destination
   (`CP.CheckLanding`, `CP.Reroute`), the recomputations on changed ways back and on steps done ahead MUST be
-  unchanged.
+  unchanged; a cooldown ended at its saved end, and the planned use of a way back (read once arrived, never during
+  the loading screen), are not changes of the ways back.
 - **FR-009**: Every new message MUST be translated into every supported language.
 - **FR-010**: No saved data MUST change structure; if one does, it comes with its migration.
 

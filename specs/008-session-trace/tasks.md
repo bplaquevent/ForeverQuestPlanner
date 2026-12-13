@@ -233,6 +233,21 @@ and travel, bind, fm and hearth steps left out of the step summary (they have no
   last read. It belongs to the ways back (specs 003/005), fixed here at the maintainer's request. Test
   `tests/test_secret_cooldowns.lua`.
 - [X] T039 `tools/test.sh` green; `tools/bench_compare.sh` 0 differences.
+- [X] T040 Found by the trace of T022 (all 6 automatic recomputes of a 2 h session needless, 14 min without
+  adaptive check), belonging to specs 005/003, fixed here at the maintainer's request. Tests first, new
+  `tests/test_recall_changes.lua`: `Geo.RecallChanged` (a cooldown ended at its saved end is no change; a reset
+  before it, a use, a moved end are); a planned teleport (`CP.RecallCast`) judged by nothing before its arrival,
+  then the state read saved (`CP.RecallArrived`, `CP.RecallCheck`); an unplanned one adapts the route.
+- [X] T041 Test first, `tests/adaptive/state_spec.lua`: the facts read again after a `mismatch` of `Plan.Improve`
+  (the game's quest log behind a step just done), then kept again.
+- [X] T042 `Roadbook.lua`: `CP.RecallCast` (planned: `CP.recallPlanned = "cast"` instead of a restamp 1.5 s
+  after the cast, inside the loading screen), new `CP.RecallArrived` (called by `Events.lua` with
+  `FQP_HEARTH_ARRIVED`), `CP.RecallCheck` (nothing judged while `"cast"`, the state saved once `"arrived"`),
+  `CP.AdaptCheck` (a `mismatch` keeps no facts); `Route.lua`: `Geo.RecallChanged` (a cooldown ended at its saved
+  end, within `K.RECALL_TOLERANCE`, is no change).
+- [X] T043 `specs/005-adaptive-following/spec.md` FR-004 (a mismatch keeps no facts) and FR-008 (a cooldown
+  ended at its saved end and a planned teleport are not changes of the ways back).
+- [X] T044 `tools/test.sh` green; `tools/bench_compare.sh` 0 differences.
 
 ---
 
