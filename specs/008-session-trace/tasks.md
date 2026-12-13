@@ -226,6 +226,13 @@ and travel, bind, fm and hearth steps left out of the step summary (they have no
   position inside an instance is expected.
 - [X] T036 spec.md FR-002 (instance type recorded), data-model.md (`inst`, `plan` `text`), contract summaries.
 - [X] T037 `tools/test.sh` green; `tools/bench_compare.sh` 0 differences.
+- [X] T038 Found in game during T022 (`Route.lua:239: attempt to compare local 'start' (a secret number value…)`,
+  from `CP.AdaptStamp` at the end of an adaptive check a fight had started meanwhile): the game hides cooldowns
+  from addons in some situations (secret values). `Geo.SpellReady` and `Geo.HearthReady` (`Route.lua`) share a
+  local `CooldownLeft` that never compares a hidden value (`issecretvalue`): it gives the time left by the end
+  last read. It belongs to the ways back (specs 003/005), fixed here at the maintainer's request. Test
+  `tests/test_secret_cooldowns.lua`.
+- [X] T039 `tools/test.sh` green; `tools/bench_compare.sh` 0 differences.
 
 ---
 

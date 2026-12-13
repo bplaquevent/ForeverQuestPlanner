@@ -22,6 +22,7 @@ read_globals = {
   "GetQuestLogRewardMoney", "GetQuestLogRewardXP", "GetQuestLogSelection", "GetQuestLogTitle", "GetQuestUiMapID",
   "GetRealZoneText", "GetRealmName", "GetSpellCooldown", "GetSpellInfo", "GetSpellTexture", "GetSubZoneText",
   "GetTime", "GetUnitSpeed", "GetXPExhaustion", "GetZoneText", "InCombatLockdown", "IsInInstance", "IsMounted",
+  "issecretvalue",
   "IsPlayerSpell", "IsResting", "IsQuestWatched", "IsShiftKeyDown", "IsSpellKnown", "MenuUtil", "Minimap", "OKAY",
   "PanelTemplates_SetNumTabs", "PanelTemplates_SetTab", "PanelTemplates_TabResize", "PlaySound",
   "QuestMapFrame_OpenToQuestDetails", "QuestMapFrame_ShowQuestDetails", "QuestieLoader", "ReloadUI",

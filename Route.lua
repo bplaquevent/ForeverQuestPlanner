@@ -201,15 +201,26 @@ function Geo.CurrentBind()
   return nil, name
 end
 
+-- Seconds left of a cooldown from the game's start and duration (0 = ready; a duration up to `min` is the
+-- global cooldown). The game may hide them (secret values, in a fight): the end last read for `id` is used.
+local cooldownEnds = {}
+local function CooldownLeft(id, start, dur, min)
+  local now = GetTime()
+  if issecretvalue and (issecretvalue(start) or issecretvalue(dur)) then
+    return math.max(0, (cooldownEnds[id] or 0) - now)
+  end
+  local finish = (start and dur and start > 0 and dur > min) and (start + dur) or 0
+  cooldownEnds[id] = finish
+  return math.max(0, finish - now)
+end
+
 -- Seconds until the hearthstone is ready (0 = ready), nil if there is no hearthstone.
 function Geo.HearthReady()
   if Geo.ItemCount(K.HEARTHSTONE) == 0 then return nil end
   local cd = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
-  if cd and GetTime then
-    local start, dur = cd(K.HEARTHSTONE)
-    if start and dur and start > 0 and dur > 0 then return math.max(0, start + dur - GetTime()) end
-  end
-  return 0
+  if not (cd and GetTime) then return 0 end
+  local start, dur = cd(K.HEARTHSTONE)
+  return CooldownLeft("hearth", start, dur, 0)
 end
 
 -- Spell name, icon and cooldown: the C_Spell API of recent clients (Forever's client no longer has
@@ -236,8 +247,7 @@ function Geo.SpellReady(spell)
   elseif GetSpellCooldown then
     start, dur = GetSpellCooldown(spell)
   end
-  if start and dur and start > 0 and dur > 1.5 then return math.max(0, start + dur - GetTime()) end
-  return 0
+  return CooldownLeft("spell" .. tostring(spell), start, dur, 1.5)
 end
 
 function Geo.SpellKnown(spell)
