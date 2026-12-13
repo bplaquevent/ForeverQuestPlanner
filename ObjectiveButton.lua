@@ -9,6 +9,7 @@ local GetObjectives, ICON, IsInLog, K, L, PlayerPos = ns.GetObjectives, ns.ICON,
 local PointText = ns.PointText
 local Print, Refresh, Settings, State, TurnInText = ns.Print, ns.Refresh, ns.Settings, ns.State, ns.TurnInText
 local ErrorTrace, Guard = ns.ErrorTrace, ns.Guard
+local Trace = ns.Trace
 
 -- Click on the button. Roadbook being computed: nothing (until it is computed and tracked), unless it
 -- is adapted while followed (the followed step stays shown, the click works on it). No
@@ -55,6 +56,7 @@ function CP.ObjectiveClickUnsafe(button)
 end
 
 function CP.ObjectiveClick(button)
+  Trace.Action("objective", { button = button })
   local ok, err = xpcall(function() CP.ObjectiveClickUnsafe(button) end, ErrorTrace)
   if not ok then Print(L["|cffff6060Error while validating the checkpoint|r (copy it to report it):\n"] .. err) end
 end
@@ -434,6 +436,7 @@ K.LOCKED_TIP = L["The Roadbook is being computed: it can be changed when it is r
 -- planned again (transport steps to reach it, then the rest). A second click on the pending
 -- service cancels it.
 function CP.ServiceClick(kind)
+  Trace.Action("service", { service = kind })
   if CP.RefuseWhileComputing() then return end
   if not GeoReady() then
     Print(L["Unable to convert QuestieDB positions to this client's map."])

@@ -29,6 +29,7 @@ Solver\Plan.lua
 Core.lua
 Migrations.lua
 SavedData.lua
+Trace.lua
 QuestData.lua
 QuestLog.lua
 QuestAnalysis.lua
@@ -57,4 +58,5 @@ UI\Window.lua
 UI\Settings.lua
 UI\MainFrame.lua
 Debug.lua
+TraceEvents.lua
 Events.lua

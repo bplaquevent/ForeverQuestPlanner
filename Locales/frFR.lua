@@ -168,6 +168,7 @@ L["Click: center the map and select the quest in the quest log"] =
   "Clic : centrer la carte et sélectionner la quête dans le journal"
 L["Click: go there first, then carry on with the Roadbook"] = "Clic : y aller en priorité, puis reprendre le Roadbook"
 L["Click: open or close the map on the objective"] = "Clic : ouvrir ou fermer la carte sur l'objectif"
+L["Close"] = "Fermer"
 L["Collect"] = "Collecte"
 L["Compass"] = "Boussole"
 L["COMPLETE"] = "TERMINÉE"
@@ -428,6 +429,7 @@ L["Recompute"] = "Recalculer"
 L["Recompute requested. "] = "Recalcul demandé. "
 L["Recomputing…"] = "Recalcul en cours…"
 L["Recomputing… the Roadbook cannot be changed"] = "Recalcul en cours… le Roadbook ne peut pas être modifié"
+L["Reload"] = "Recharger"
 L["Remove"] = "Retirer"
 L["Remove \"%s\" from the list?\n\nThe prerequisite quests added only for it leave too, and the " ..
   "steps to come of the Roadbook are computed again (the steps done stay)."] =
@@ -471,13 +473,6 @@ L["Roadbook settings"] = "Réglages du Roadbook"
 L["Roadbook step"] = "Étape du Roadbook"
 L["Roadbook step %d"] = "Étape %d du Roadbook"
 L["Roadbook step done"] = "Étape du Roadbook faite"
-L["Roadbook trace emptied."] = "Journal du Roadbook vidé."
-L["Roadbook trace is empty."] = "Le journal du Roadbook est vide."
-L["Roadbook trace off (/fqp trace on to record)."] = "Journal du Roadbook désactivé (/fqp trace on pour enregistrer)."
-L["Roadbook trace off."] = "Journal du Roadbook désactivé."
-L["Roadbook trace on."] = "Journal du Roadbook activé."
-L["Roadbook trace: %d line(s), the last 20 (all of them in the saved data)."] =
-  "Journal du Roadbook : %d ligne(s), les 20 dernières (toutes dans les données sauvegardées)."
 L["Roadbook update error: "] = "Erreur de mise à jour du Roadbook : "
 L["Route: "] = "Trajet : "
 L["s"] = " pa"
@@ -489,6 +484,12 @@ L["Search…"] = "Rechercher…"
 L["Sell and buy: "] = "Vendre et acheter : "
 L["Service cancelled. "] = "Service annulé. "
 L["Service done"] = "Service rendu"
+L["Session trace off (/fqp trace on to record)."] = "Trace de session désactivée (/fqp trace on pour enregistrer)."
+L["Session trace off."] = "Trace de session désactivée."
+L["Session trace on."] = "Trace de session activée."
+L["Session trace: %d entries now (maximum %d), %d in the previous one; the last 20:"] =
+  "Trace de session : %d entrées en cours (maximum %d), %d dans la précédente ; les 20 dernières :"
+L["Session traces emptied."] = "Traces de session vidées."
 L["Settings are saved. They apply to the next Roadbook computation; \"Defaults\" resets the " ..
   "difficulty and the estimates."] =
   "Les réglages sont enregistrés. Ils s'appliquent au prochain calcul du Roadbook ; \"Valeurs par " ..
@@ -540,6 +541,11 @@ L["The Roadbook is empty: no step to follow."] = "Le Roadbook est vide : aucune 
 L["The Roadbook will be computed when your position is known again."] =
   "Le Roadbook sera calculé dès que votre position sera de nouveau connue."
 L["The scan of the available quests failed."] = "Le scan des quêtes disponibles a échoué."
+L["The session trace is %s full.\n\nReload the interface to write it to disk: a new trace then " ..
+  "starts and this one is kept as the previous one. Past its maximum, its oldest entries are dropped."] =
+  "La trace de session est pleine à %s.\n\nRecharge l'interface pour l'écrire sur le disque : une nouvelle " ..
+  "trace commence alors et celle-ci est gardée comme précédente. Au-delà de son maximum, ses entrées les plus " ..
+  "anciennes sont supprimées."
 L["This client cannot place a pin here (%s)."] = "Ce client ne permet pas de poser un repère ici (%s)."
 L["This quest only"] = "Cette quête seule"
 L["This Roadbook has no step: add quests to its list."] =

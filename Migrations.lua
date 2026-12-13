@@ -24,6 +24,16 @@ M.sets = {
         end
       end
     end,
+    -- 2 -> 3: the session trace (Trace.lua) keeps its entries in `trace = { current, previous }`; a former trace
+    -- (`roadbookTrace`, text lines) becomes the previous one, kept (specs/008-session-trace FR-011).
+    function(d)
+      for _, char in pairs(type(d.chars) == "table" and d.chars or {}) do
+        if type(char) == "table" and type(char.roadbookTrace) == "table" then
+          char.trace = { current = {}, previous = char.roadbookTrace }
+          char.roadbookTrace = nil
+        end
+      end
+    end,
   } },
   -- the quest log images: ForeverQuestPlannerDB
   questLogs = { field = "dataVersion", first = 1, steps = {} },

@@ -5,21 +5,25 @@ local _, ns = ...
 local AreaName, Dist, Geo, K, L, Print = ns.AreaName, ns.Dist, ns.Geo, ns.K, ns.L, ns.Print
 local Settings, LearnedData, LearnedChar, RouteSolver = ns.Settings, ns.LearnedData, ns.LearnedChar, ns.RouteSolver
 local TaxiCount, WorldPos = ns.TaxiCount, ns.WorldPos
-local State = ns.State
+local State, Trace = ns.State, ns.Trace
 
 ---------------------------------------------------------------------------
--- Roadbook trace: the changes of the Roadbook (plan saved or emptied, step marked, focus, list), kept per
--- character in the saved data (the last K.TRACE_MAX lines) to find out how a step got its state.
--- Off by default (Settings().traceOn, /fqp trace on).
+-- Roadbook entries of the session trace (Trace.lua): the changes of the Roadbook (plan saved or emptied,
+-- step marked, focus, list), to find out how a step got its state; `st`: the step concerned, named by its key
+-- and by its index in the saved plan, as the `plan` entries number it (travel steps have no key).
+-- Off by default (/fqp trace on).
 ---------------------------------------------------------------------------
-K.TRACE_MAX = 300
-function Geo.Trace(kind, text)
-  local st = Settings()
-  if not st.traceOn then return end -- off by default: /fqp trace on
-  st.roadbookTrace = st.roadbookTrace or {}
-  local t = st.roadbookTrace
-  t[#t + 1] = (date and date("%d/%m %H:%M:%S") or "") .. " " .. kind .. " " .. tostring(text)
-  while #t > K.TRACE_MAX do table.remove(t, 1) end
+function Geo.Trace(kind, text, st)
+  if not Trace.On() then return end
+  local index
+  local fz = st and Geo.Frozen()
+  if fz then
+    for i = 2, #fz.route do
+      if fz.route[i] == st then index = i - 1 break end
+    end
+  end
+  Trace.Add("rb", { k = kind, step = st and st.key, i = index, text = text ~= nil and tostring(text) or nil },
+    { "k", "step", "i", "text" })
 end
 
 -- One step in a few words: kind, quest, objective and count, state.

@@ -3,7 +3,7 @@
 
 local _, ns = ...
 local CP, Color, Geo, K, L, Refresh, Settings = ns.CP, ns.Color, ns.Geo, ns.K, ns.L, ns.Refresh, ns.Settings
-local MarkScanDirty, State = ns.MarkScanDirty, ns.State
+local MarkScanDirty, State, Trace = ns.MarkScanDirty, ns.State, ns.Trace
 
 ---------------------------------------------------------------------------
 -- Settings: Roadbook difficulty and estimate parameters
@@ -38,6 +38,7 @@ function Geo.ApplyParams()
 end
 
 function Geo.SetParam(d, v)
+  Trace.Action("setting", { key = d.key, value = v })
   local st = Settings()
   st.params = st.params or {}
   if math.abs(v - d.default) < 1e-6 then v = nil end -- the default is not saved
@@ -266,7 +267,7 @@ function Geo.AddVersionFooter(frame)
 end
 
 K.REPO_URL = "https://github.com/bplaquevent/ForeverQuestPlanner"
-StaticPopupDialogs["FQP_COPY_URL"] = {
+StaticPopupDialogs["FQP_COPY_URL"] = Trace.Popup("FQP_COPY_URL", {
   text = L["Copy the link with Ctrl+C:"],
   button1 = OKAY or "OK",
   hasEditBox = true,
@@ -284,8 +285,7 @@ StaticPopupDialogs["FQP_COPY_URL"] = {
   timeout = 0,
   whileDead = true,
   hideOnEscape = true,
-}
-
+})
 -- Standalone settings window (movable, closed with Escape or the close button).
 function Geo.ToggleSettings()
   local w = Geo.settingsWindow

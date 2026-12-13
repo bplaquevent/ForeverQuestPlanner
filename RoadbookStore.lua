@@ -4,6 +4,7 @@
 
 local _, ns = ...
 local Geo, CP, GeoReady, Settings, State, TaxiCount = ns.Geo, ns.CP, ns.GeoReady, ns.Settings, ns.State, ns.TaxiCount
+local Trace = ns.Trace
 
 ---------------------------------------------------------------------------
 -- Saved Roadbook: once computed, the plan no longer changes until its end, or until a
@@ -108,16 +109,32 @@ local function SerializeRoute(route)
   return steps
 end
 
+-- The saved steps in the session trace, what its report compares with the actual times (specs/008-session-trace):
+-- at each new plan, and again when steps were removed or inserted.
+local function TracePlan(steps)
+  for i, s in ipairs(steps) do
+    -- a step without key (travel, bind, fm…) is named by its title
+    local text = not s.key and s.task and s.task.title or nil
+    Trace.Add("plan", { i = i, key = s.key, kind = s.kind, at = s.at, work = s.work, text = text },
+      { "i", "key", "kind", "at", "work", "text" })
+  end
+end
+
 -- Saves the steps of the loaded plan again, after they changed (marked, removed, added).
 function Geo.SaveRoute()
   local fz, rec = frozen, Geo.FrozenRec()
-  if fz and rec then rec.steps = SerializeRoute(fz.route) end
+  if fz and rec then
+    rec.steps = SerializeRoute(fz.route)
+    if fz.reshaped then TracePlan(rec.steps) end
+  end
+  if fz then fz.reshaped = nil end
 end
 
 -- Steps removed from / inserted into the loaded plan (then saved: Geo.SaveRoute). info.levels, the
 -- level after each step, is indexed as the route: both only change together, here.
 function Geo.RouteRemove(fz, i)
   table.remove(fz.route, i)
+  fz.reshaped = true
   local levels = fz.info.levels
   if levels and i <= #levels then table.remove(levels, i) end
 end
@@ -125,6 +142,7 @@ end
 -- An inserted step is reached at the level of the step before it.
 function Geo.RouteInsert(fz, i, st)
   table.insert(fz.route, i, st)
+  fz.reshaped = true
   local levels = fz.info.levels
   if levels and i - 1 <= #levels then table.insert(levels, i, levels[i - 1]) end
 end
@@ -141,6 +159,7 @@ function Geo.Freeze(route, info)
   Geo.Trace("freeze", string.format("plan saved: %d step(s), %d done%s", #steps,
     (function() local n = 0 for _, s in ipairs(steps) do if s.done then n = n + 1 end end return n end)(),
     info.custom and ", custom list" or ""))
+  TracePlan(steps)
 end
 
 -- Saved plan (reloaded after a /reload), or nil.
@@ -210,7 +229,7 @@ end
 -- Marks a step as done (and saves it).
 function Geo.MarkDone(st, value)
   if value == nil then value = true end
-  Geo.Trace("mark", (value and "done: " or "not done: ") .. Geo.StepTrace(st))
+  Geo.Trace("mark", (value and "done: " or "not done: ") .. Geo.StepTrace(st), st)
   st.done = value or nil
   Geo.SaveRoute()
 end

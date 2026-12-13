@@ -15,6 +15,7 @@ local L, Plural, RouteText, Settings, UpdateScrollBar = ns.L, ns.Plural, ns.Rout
 local State = ns.State
 local IsInLog, OpenQuestDetails = ns.IsInLog, ns.OpenQuestDetails
 local Guard = ns.Guard
+local Trace = ns.Trace
 
 K.MAP_PANEL_W = 300   -- px: panel width
 K.MAP_PANEL_ROW = 34  -- px: a step's line
@@ -256,6 +257,7 @@ local function RowClick(self, button)
   if not st then return end
   if panel.dragEnd and GetTime() - panel.dragEnd < 0.3 then return end -- release of a Shift-drag
   if button == "RightButton" then
+    Trace.Action("stepmenu", { step = st.key, kind = st.kind, q = st.task and st.task.id })
     local acts = StepActions(st)
     if #acts == 0 or not (MenuUtil and MenuUtil.CreateContextMenu) then return end
     GameTooltip:Hide()
@@ -381,7 +383,10 @@ local function Create()
     "Interface\\Buttons\\UI-GroupLoot-Pass-Down",
     "Interface\\Buttons\\UI-GroupLoot-Pass-Highlight")
   emptyB:SetPoint("TOPRIGHT", -8, -7)
-  emptyB:SetScript("OnClick", function() CP.Empty() end)
+  emptyB:SetScript("OnClick", function()
+    Trace.Action("panel", { button = "empty" })
+    CP.Empty()
+  end)
   emptyB:SetScript("OnEnter", function(self)
     Tip(self, L["Empty"], L["Empties the Roadbook: its steps, their progress and the quest list."])
   end)
@@ -390,6 +395,7 @@ local function Create()
   local recalc = IconButton(16, "Interface\\Buttons\\UI-RefreshButton")
   recalc:SetPoint("RIGHT", emptyB, "LEFT", -6, 0)
   recalc:SetScript("OnClick", function()
+    Trace.Action("panel", { button = "recompute" })
     GameTooltip:Hide()
     if CP.Replan(L["Recompute requested. "], nil, true) then Geo.MapPanelSync() end
   end)
@@ -411,7 +417,10 @@ local function Create()
   auto.label:SetPoint("RIGHT", track, "LEFT", -6, 0)
   auto:SetPoint("RIGHT", auto.label, "LEFT", -2, 0)
   auto:SetHitRectInsets(0, -((auto.label:GetStringWidth() or 30) + 2), 0, 0)
-  auto:SetScript("OnClick", function(self) CP.SetAutoAdd(self:GetChecked()) end)
+  auto:SetScript("OnClick", function(self)
+    Trace.Action("panel", { button = "auto", on = self:GetChecked() and true or false })
+    CP.SetAutoAdd(self:GetChecked())
+  end)
   auto:SetScript("OnEnter", function(self)
     Tip(self, L["Auto"], L["Each quest you accept is proposed for the Roadbook list (a window asks each time)."])
   end)
@@ -419,6 +428,7 @@ local function Create()
   panel.auto = auto
   track:SetHitRectInsets(0, -((track.label:GetStringWidth() or 40) + 2), 0, 0)
   track:SetScript("OnClick", function()
+    Trace.Action("panel", { button = "tracking" })
     CP.ToggleTracking()
     Geo.MapPanelSync()
   end)
@@ -440,6 +450,7 @@ local function Create()
   info:SetPoint("RIGHT", info.label, "LEFT", -2, 0)
   info:SetHitRectInsets(0, -((info.label:GetStringWidth() or 30) + 2), 0, 0)
   info:SetScript("OnClick", function(self)
+    Trace.Action("panel", { button = "info", on = self:GetChecked() and true or false })
     Settings().stepsHeaderHidden = (not self:GetChecked()) or nil
     GameTooltip:Hide()
     Geo.MapPanelHeaderSync()
@@ -467,6 +478,7 @@ local function Create()
   hideDone.label:SetPoint("LEFT", hideDone, "RIGHT", 2, 0)
   hideDone.label:SetText(L["Hide the finished steps"])
   hideDone:SetScript("OnClick", function(self)
+    Trace.Action("panel", { button = "hidedone", on = self:GetChecked() and true or false })
     Settings().stepsHideDone = self:GetChecked() or nil
     panel.scrollKey = nil -- scrolled to the objective again
     Geo.MapPanelSync()

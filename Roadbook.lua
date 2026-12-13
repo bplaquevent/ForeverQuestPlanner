@@ -12,7 +12,7 @@ local KnownFlights = ns.KnownFlights
 local State, TravelSpeed, WatchOnly, IsWatched = ns.State, ns.TravelSpeed, ns.WatchOnly, ns.IsWatched
 local SetWatched, FormatTime = ns.SetWatched, ns.FormatTime
 local MarkScanDirty, LogEntry, IsQuestComplete = ns.MarkScanDirty, ns.LogEntry, ns.IsQuestComplete
-local Guard, RouteSolver = ns.Guard, ns.RouteSolver
+local Guard, RouteSolver, Trace = ns.Guard, ns.RouteSolver, ns.Trace
 
 ---------------------------------------------------------------------------
 -- Roadbook checkpoints: focus on the next step from a floating button
@@ -93,7 +93,7 @@ end
 function CP.FocusStep(s)
   if s.escort then CP.escortFailNotified = nil end -- escort (re)started: a new failure is reported
   local moved = CP.focused ~= s
-  if moved then Geo.Trace("focus", Geo.StepTrace(s)) end
+  if moved then Geo.Trace("focus", Geo.StepTrace(s), s) end
   CP.focused = s
   CP.focusRec = { questId = s.task.id, label = CP.StepPinLabel(s), area = s.p.area, mx = s.p.mx, my = s.p.my,
     progress = CP.Progress(s.task.id) }
@@ -710,7 +710,7 @@ function CP.Asked(which)
   C_Timer.After(0.2, function() CP.AskNext(which) end)
 end
 
-StaticPopupDialogs["FQP_QUEST_ABANDONED"] = {
+StaticPopupDialogs["FQP_QUEST_ABANDONED"] = Trace.Popup("FQP_QUEST_ABANDONED", {
   text = "%s",
   button1 = L["Remove from the list"],
   button2 = L["Pick it up again"],
@@ -725,8 +725,7 @@ StaticPopupDialogs["FQP_QUEST_ABANDONED"] = {
   whileDead = true,
   hideOnEscape = true,
   preferredIndex = 3,
-}
-
+})
 -- Cast of the hearthstone or of a class teleport (key: "hearth" or the spell id).
 function CP.RecallCast(key)
   local s = CP.CurrentFocus()
@@ -819,7 +818,7 @@ function CP.DoEmpty()
   Refresh()
 end
 
-StaticPopupDialogs["FQP_EMPTY"] = {
+StaticPopupDialogs["FQP_EMPTY"] = Trace.Popup("FQP_EMPTY", {
   text = L["Empty the Roadbook?\n\nIts steps, their progress and the quest list are lost."],
   button1 = L["Empty"],
   button2 = CANCEL or L["Cancel"],
@@ -828,7 +827,7 @@ StaticPopupDialogs["FQP_EMPTY"] = {
   whileDead = true,
   hideOnEscape = true,
   preferredIndex = 3,
-}
+})
 
 -- Same Roadbook step in two computations (quest, kind, objective or place).
 function CP.SameStep(a, b)
@@ -961,7 +960,7 @@ function CP.ConfirmSkipQuest(s)
   StaticPopup_Show("FQP_SKIP_QUEST", text, nil, { s = s })
 end
 
-StaticPopupDialogs["FQP_SKIP_QUEST"] = {
+StaticPopupDialogs["FQP_SKIP_QUEST"] = Trace.Popup("FQP_SKIP_QUEST", {
   text = "%s",
   button1 = YES or L["Yes"],
   button2 = CANCEL or L["Cancel"],
@@ -970,7 +969,7 @@ StaticPopupDialogs["FQP_SKIP_QUEST"] = {
   whileDead = true,
   hideOnEscape = true,
   preferredIndex = 3,
-}
+})
 
 -- Removes a quest (badly defined, not found, not wanted…): it leaves the list (with the prerequisites
 -- added only for it) and the steps to come of the Roadbook are computed again; the steps done stay.
@@ -1240,7 +1239,7 @@ function CP.AutoAddSoon(id, title)
   Geo.CustomAdd(id, title)
 end
 
-StaticPopupDialogs["FQP_AUTO_ADD"] = {
+StaticPopupDialogs["FQP_AUTO_ADD"] = Trace.Popup("FQP_AUTO_ADD", {
   text = L["Add \"%s\" to the Roadbook list?"],
   button1 = L["Add"],
   button2 = L["Ignore"],
@@ -1252,7 +1251,7 @@ StaticPopupDialogs["FQP_AUTO_ADD"] = {
   whileDead = true,
   hideOnEscape = true,
   preferredIndex = 3,
-}
+})
 
 ---------------------------------------------------------------------------
 -- What ends the followed step, by its kind: handler(step, event, a1, a2)
