@@ -16,6 +16,8 @@ New solver: files `Solver/` as the `.toc` lists them, `ns.RouteSolver.<Module>.<
 `tools/check_solver.lua` checks its conventions (see its header).
 Roadbook solver: test bench `lua5.1 tools/bench.lua <SavedVariables or tools/cases/*.lua>` on the facts captured by
 `/fqp dump`; `tools/bench_compare.sh` checks that a change leaves the routes of the saved cases as they are.
+Session trace (`/fqp trace on`): `lua5.1 tools/trace.lua <SavedVariables> --char <Name-Realm>` writes an anonymised
+report, read with the project skill `fqp-trace` (`.claude/skills/fqp-trace/SKILL.md`).
 `tools/install.sh` copies the addon into the game for a test, its version carrying the commit (`X.Y.Z+<commit>`);
 the game's AddOns folder is `FQP_ADDONS` in `.env`, set for this machine in `.env.local`.
 
@@ -50,6 +52,7 @@ The artifact's text goes through the plan file because plan mode can only edit t
 | `Core.lua` | what every file shares: `Print`, errors told in the chat (`Guard` / `ErrorTrace`), `Color`, text normalisation for searches (`Normalize`), formats (`FormatTime`, `FormatNumber`, `MoneyText`, `CoinText`), bit test, `IsCompleted` / `IsInLog`, constants table `K`, `State` |
 | `Migrations.lua` | saved data structure steps and engine in pure Lua (no game API, also loaded by `tools/bench.lua`): sets `Migrations.sets` (settings, questLogs, capture), `Current`, `Run`, `Copy` |
 | `SavedData.lua` | saved data: `Settings` = the character's, `LearnedData` / `LearnedChar`, migration at load (`PrepareSaved`, kept copy `ForeverQuestPlannerBackup`: `RestoreFormer` / `DropFormer`), roots stamped (`QuestLogsRoot`), captures (`SaveCapture`), erasing (`EraseData`) |
+| `Trace.lua` | the session trace's store (specs/008-session-trace): `Trace.Add` / `Mark` (entries as tab-separated strings), `Trace.Action` (the player's actions in the addon), `Trace.Popup` (answers to the addon's popups), bound and window `FQP_TRACE_FULL`, rotation at login `Trace.Load`, `Trace.Stats` at logout; the Roadbook's entries come through `Geo.Trace` (`Route.lua`) |
 | `QuestData.lua` | QuestieDB access (`QDB`, `QGet`, `AllIds`, `QuestAllowed`, `NpcFriendly`, `PlayerFaction`, `QuestPrereqs` / `AllPrereqs`, `QuestMeta`, `ChainInfo`), dependencies check (`InitDeps`), quest givers texts, professions of the character |
 | `QuestLog.lua` | quest log capture (`Snapshot`, read only through `LogRecord` / `LogQuests` / `LogById` / `LogEntry`), the game's quest tag (`GameTag` / `TagKind`) |
 | `QuestAnalysis.lua` | what a quest done in a group is, dungeon, raid or PvP (`QuestKind` / `LogKind` / `IdKind`, names `K.KIND_*` in `Core.lua`), every kind of a set of quests, in one order (`SetKinds`, `KindNames` / `KindTitle`), quest categories (`QuestCategory`), interest of the log quests' rewards, `Analyze()` (analysis of the last capture, without capturing: the caller calls `Snapshot()` first; returns copies of the captured quests: derived fields are never saved) |
@@ -78,6 +81,7 @@ The artifact's text goes through the plan file because plan mode can only edit t
 | `UI/Settings.lua` | `K.PARAMS` and the settings window |
 | `UI/MainFrame.lua` | `CreateMainFrame`, Roadbook tab controls `CreateRoadbookPanel`, export to file, minimap button |
 | `Debug.lua` | debugging commands `/fqp quest` (`QuestDiag`) and `/fqp npc` (`Geo.NpcInfo`), in English on purpose |
+| `TraceEvents.lua` | the session trace's sources: positions while moving and at the events that move the player (`TraceEvents.Tick`, `Position`), the game events of `K.TRACE_EVENTS` reduced to their numbers, XP and NPC ids, objective progress; own event frame, started by `Events.lua` (`Start` / `Stop`) |
 | `Events.lua` | event frame (`PLAYER_LOGIN` init, quest/taxi/zone events), `/fqp` commands |
 
 Find code with `grep -n "function Name\|Name =" *.lua UI/*.lua` instead of reading whole files.

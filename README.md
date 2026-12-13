@@ -111,7 +111,7 @@ hearthstone places and mount speeds are each character's own.
 | `/fqp teleport` | Use / ignore the class teleports in the Roadbook |
 | `/fqp export` | Export the quest log as text |
 | `/fqp save` | Save the quest log to the SavedVariables (reloads the UI) |
-| `/fqp trace` | Show the last lines of the Roadbook trace (changes of the plan, steps marked, focus, list); `/fqp trace on` / `off` records it or not (off by default, to send with a bug report), `/fqp trace clear` empties it. The last 300 lines are kept in the SavedVariables |
+| `/fqp trace` | Show the sizes of the session trace and its last entries; `/fqp trace on` / `off` records it or not (off by default, to send with a bug report), `/fqp trace clear` empties it. The trace holds the Roadbook's changes, the character's positions while moving, the game events (numbers only: no chat, no other player's name) and the clicks in the addon. It keeps 5000 entries: at 80 % a window offers to reload, which writes it to disk and starts a new one (the former one is kept as the previous trace). `lua5.1 tools/trace.lua <SavedVariables file> --char <Name-Realm>` writes an anonymised report of it |
 | `/fqp icon` | Show / hide the minimap icon |
 | `/fqp passes` | Number of zone passes recorded on foot, and of passes used in all (a learned one already known from another source counts once) |
 | `/fqp passes reset` | Forget the zone passes learned on foot |
