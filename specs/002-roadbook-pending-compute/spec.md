@@ -67,6 +67,9 @@ Click the Objective button: a computation starts, and its Roadbook is followed.
    the behaviour is unchanged: the window opens on the Roadbook tab.
 4. **Given** a computation in progress, **When** the player clicks the Objective button, **Then** the
    behaviour is unchanged: no second computation starts.
+5. **Given** a list waiting for a computation, a former Roadbook and the player still inside an instance,
+   **When** the player right-clicks the Objective button, **Then** the steps panel is shown and no
+   computation starts.
 
 ---
 
@@ -119,7 +122,9 @@ login: once the position is known, a computation starts, and its Roadbook is fol
   be followed unless the player paused the tracking (the existing pause rule is unchanged).
 - **FR-004**: A click on the floating Objective button MUST start the computation when the list has
   quests and no Roadbook exists, or when a computation is waiting. The Roadbook MUST then be followed
-  once it is ready.
+  once it is ready. When a Roadbook exists and the position is still unknown, a click acts on that
+  Roadbook as when no computation is waiting; the waiting computation runs by itself when the position
+  is known again (FR-002).
 - **FR-005**: At login or after a reload, a list with quests and no saved Roadbook MUST be treated as
   waiting for a computation (FR-002 applies).
 - **FR-006**: When a computation cannot run because the position is unknown, the player MUST be told

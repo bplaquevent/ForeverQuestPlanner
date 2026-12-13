@@ -18,12 +18,15 @@ local Trace = ns.Trace
 -- Left click: the map opens on the followed step (closed when already open); a Roadbook not followed is tracked (the
 -- steps
 -- panel shown, the map left closed). Right click: the steps panel shown or hidden.
--- List with a computation pending: it is computed and tracked.
+-- List with a computation pending: it is computed and tracked, unless the position is still unknown and a
+-- former Roadbook exists (the click then acts on it).
 function CP.ObjectiveClickUnsafe(button)
   -- Roadbook being computed: nothing, unless it is adapted while followed (its step stays shown).
   if State.computing and not (Geo.Tracking() and CP.CurrentFocus()) then return end
   -- A computation left pending (list never computed, or failed for want of a position): computed now, tracked.
-  if not State.computing and CP.ComputePending() then
+  -- Position still unknown with a former Roadbook: the click acts on it; the computation runs by itself once
+  -- the position is back (CP.Resume).
+  if not State.computing and CP.ComputePending() and (PlayerPos() or not Geo.Frozen()) then
     CP.DoTrackOn()
     return
   end
