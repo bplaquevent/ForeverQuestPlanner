@@ -331,10 +331,12 @@ function Geo.RecallState()
 end
 
 -- The ways back changed since `saved` (Geo.RecallState): one more or less, a cooldown used or
--- reset, a rune more or less, another bind location. Returns true and what changed (for the trace).
+-- reset (not one ended at its saved end), a rune more or less, another bind location. Returns true and what
+-- changed (for the trace).
 function Geo.RecallChanged(saved, now)
   if not saved then return true, "no saved state" end
   now = now or Geo.RecallState()
+  local clock = time and time() or 0
   if saved.bind ~= now.bind then return true, "bind " .. tostring(saved.bind) .. " -> " .. tostring(now.bind) end
   local a, b = saved.src or {}, now.src or {}
   for k, v in pairs(a) do
@@ -344,8 +346,10 @@ function Geo.RecallChanged(saved, now)
       return true, k .. " charges " .. tostring(v.charges) .. " -> " .. tostring(w.charges)
     end
     local sv, nv = v.ready or 0, w.ready or 0
+    -- A cooldown ended at its saved end is not a change (the plan counted on it).
+    local ended = sv ~= 0 and nv == 0 and clock >= sv - K.RECALL_TOLERANCE
     -- Usable now (0) against on cooldown: a change; both on cooldown: the end time moved.
-    if (sv == 0) ~= (nv == 0) or (sv ~= 0 and math.abs(nv - sv) > K.RECALL_TOLERANCE) then
+    if not ended and ((sv == 0) ~= (nv == 0) or (sv ~= 0 and math.abs(nv - sv) > K.RECALL_TOLERANCE)) then
       return true, k .. " ready " .. sv .. " -> " .. nv
     end
   end
