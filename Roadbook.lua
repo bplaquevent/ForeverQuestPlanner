@@ -558,6 +558,7 @@ function CP.AdaptCheck(force)
       pause = Geo.Yield, seed = 12345, maxTime = K.ADAPT_TIME, maxEvals = K.ADAPT_EVALS })
     return Plan.Improve(a.P, keys, ctx)
   end), function(out, err)
+    if err == "mismatch" then a.facts, a.P = nil, nil end -- read again at the next search: the log may lag a step
     CP.AdaptStamp(a.facts, a.P, pos)
     local gain = out and out.saved - out.best
     Geo.Trace("adapt", string.format("%s: %d ms%s, gain %s", why or "arrival", debugprofilestop() - t0,
