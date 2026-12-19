@@ -112,10 +112,12 @@ remains.
 
 ### Functional Requirements
 
-- **FR-001**: While the Roadbook is followed, the player is not busy (flying, in combat, dead), no service is
-  pending, no computation is under way and the tracking is not paused, the Roadbook MUST compare, from the
-  player's position, the time left of the saved order of the steps to come with the time of the best order found
-  by a short search. Both times MUST come from the solver (spec 004 FR-003).
+- **FR-001**: While the Roadbook is followed, the player is not busy (flying, on a boat or a zeppelin, in combat,
+  dead), no service is pending, no computation is under way and the tracking is not paused, the Roadbook MUST
+  compare, from the player's position, the time left of the saved order of the steps to come with the time of the
+  best order found by a short search. Both times MUST come from the solver (spec 004 FR-003). The player is on a
+  boat or a zeppelin while the position moves faster than 1.5 times the player's travel speed between two checks;
+  the check comes back at the arrival (FR-003) or once the position moves at the player's speed again.
 - **FR-002**: When the best order saves at least the threshold, 30 s, the Roadbook MUST be computed again from the player's position, the steps done staying (spec 003
   FR-050). The player MUST be told that a faster order was found and how much time it saves.
 - **FR-003**: The check MUST run every 3 s and at each arrival (end of a flight, hearthstone or teleport, change

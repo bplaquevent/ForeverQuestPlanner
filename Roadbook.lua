@@ -494,6 +494,7 @@ K.ADAPT_TIME = 1 -- seconds of one short search at most
 K.ADAPT_EVALS = 400 -- evaluations of one short search at most
 K.ADAPT_DEBOUNCE = 1 -- seconds waited after an arrival before the check
 K.ADAPT_SKIP = { travel = true, hearth = true } -- boardings and teleports: the solver adds them to any order
+K.ADAPT_ABOARD = 1.5 -- times the travel speed: moving faster, the player is on a boat or a zeppelin
 
 -- The keys of the steps to come of the saved Roadbook, in order: the saved order the solver compares (spec 005),
 -- with the flight paths it activates and the binds it makes (Plan.ExtraKey), the other steps by Geo.StepKey.
@@ -550,13 +551,23 @@ function CP.AdaptDue(pos)
   return nil
 end
 
+-- On a boat or a zeppelin (spec 005 FR-001): the position moved faster than K.ADAPT_ABOARD times the travel
+-- speed since the last check. A move to another continent (a loading screen) is an arrival, not a speed.
+function CP.Aboard(pos)
+  local now, last = GetTime(), CP.adaptSample
+  CP.adaptSample = { pos = Geo.CopyPoint(pos), t = now }
+  local d = last and now > last.t and Dist(last.pos, pos)
+  return d and d / (now - last.t) > K.ADAPT_ABOARD * TravelSpeed() or false
+end
+
 -- The adaptive check (spec 005), spread over frames: from the player's position the saved order against the
 -- best one found from it (Plan.Improve); a gain of K.ADAPT_GAIN seconds computes the Roadbook again, with the
 -- saved order as incumbent so that the new plan is never worse (Geo.Facts with opts.adapt). force: an arrival,
--- searched even where the last search was.
+-- searched even where the last search was, and even aboard.
 function CP.AdaptCheck(force)
   if not CP.AdaptReady() then return end
   local pos = PlayerPos()
+  if CP.Aboard(pos) and not force then return end
   local why, keys = CP.AdaptDue(pos), CP.AdaptKeys()
   if not (keys and (why or force)) then return end
   local a = why == "changed" and {} or CP.adapt

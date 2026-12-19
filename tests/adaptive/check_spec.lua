@@ -42,6 +42,24 @@ describe("FR-001 the saved order is compared with a better one from the position
   end)
 end)
 
+describe("FR-001 no check on a boat or a zeppelin", function()
+  it("waits while the position moves faster than the player can, and checks at the arrival", function()
+    local t = A.session(0)
+    local now = 0
+    t.env.GetTime = function() return now end
+    t.CP.AdaptCheck()
+    assert.are.equal(1, #t.improves)
+    now, t.pos.x = 3, 90 -- 30 yd/s: aboard
+    t.CP.AdaptCheck()
+    assert.are.equal(1, #t.improves)
+    t.CP.AdaptCheck(true) -- the arrival
+    assert.are.equal(2, #t.improves)
+    now, t.pos.x = 13, 160 -- the player's speed again
+    t.CP.AdaptCheck()
+    assert.are.equal(3, #t.improves)
+  end)
+end)
+
 describe("FR-002 a gain of 30 s computes the Roadbook again", function()
   it("does it from 30 s, not below", function()
     local t = A.session(0, { saved = 129, best = 100, evaluations = 9 })
