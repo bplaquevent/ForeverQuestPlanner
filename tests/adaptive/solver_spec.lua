@@ -53,3 +53,30 @@ describe("SC-001 two distant groups", function()
     assert.is_true(big > 10 and small > 10)
   end)
 end)
+
+
+-- Quests 1 and 2 taken at x = 6000, turned in at x = 0; the flight point A (x = 0) known, B (x = 6000) not.
+local function trips(incumbent)
+  local quest = { qLevel = 30, baseXP = 100, inLog = false, prereq = { all = {}, any = {} } }
+  local function s(kind, id, x) return { kind = kind, quest = id, points = { S.pt(x) }, key = kind .. ":" .. id } end
+  local f = S.facts({ quests = { [1] = quest, [2] = quest }, incumbent = incumbent,
+    steps = { s("take", 1, 6000), s("turnin", 1, 0), s("take", 2, 6000), s("turnin", 2, 0) } })
+  f.world.nodes = { { id = 1, name = "A", p = S.pt(0), known = true }, { id = 2, name = "B", p = S.pt(6000) } }
+  f.world.edges = { { 1, 2, 6000 }, { 2, 1, 6000 } }
+  f.world.fms = { { node = 2, name = "B", p = S.pt(6000) } }
+  return f
+end
+
+describe("FR-002 the saved order keeps the flight paths it activates", function()
+  local keys = { "take:1", "take:2", Plan.ExtraKey("fm", 2), "turnin:1", "turnin:2" }
+  it("finds no gain in a flight path the saved order already activates", function()
+    local out = Plan.Improve(Plan.Prepare(trips()), keys, S.ctx(RS))
+    assert.is_truthy(out)
+    assert.is_true(out.saved - out.best < 1e-6)
+    local without = Plan.Improve(Plan.Prepare(trips()), { "take:1", "take:2", "turnin:1", "turnin:2" }, S.ctx(RS))
+    assert.is_true(without.saved - without.best >= 30)
+  end)
+  it("keeps such a saved order at the recompute", function()
+    assert.is_true(Plan.Run(trips(keys), S.ctx(RS)).kept)
+  end)
+end)

@@ -294,6 +294,22 @@ local function trips(extra)
     step("turnin", 2, 0) }, { world = f })
 end
 
+describe("Search.BindStep", function()
+  it("binds at the inn's place", function()
+    local inn = { name = "inn", p = pt(150) }
+    local st = Search.BindStep(inn)
+    assert.are.same({ "bind", 150, inn, "inn" }, { st.kind, st.points[1].x, st.inn, st.title })
+  end)
+end)
+
+describe("Search.ExtraKey", function()
+  it("names a flight path by its node and a bind by its inn's point, rounded to the yard", function()
+    assert.are.equal("fm:2", Search.ExtraKey("fm", 2))
+    assert.are.equal("bind:1:150,-3", Search.ExtraKey("bind", pt(150.2, -3.4)))
+    assert.are_not.equal(Search.ExtraKey("bind", pt(150, 0, 0)), Search.ExtraKey("bind", pt(150, 0, 1)))
+  end)
+end)
+
 describe("Search.MoveFlightMasters", function()
   it("activates an unknown flight master after its nearest step when the route gains", function()
     local P = trips()
@@ -443,6 +459,26 @@ describe("Search.Order", function()
     assert.is_nil(Search.Order(P, { "t1", "u1", "t2", "x" }))
     assert.is_nil(Search.Order(P, { "t1", "u1", "t2", "t2" }))
     assert.is_nil(Search.Order(P, { "t1", "u1", "t2", "u2", "t1" }))
+  end)
+  -- Quest 1 at x = 100 / 200, the flight master B unknown, an inn at x = 150 (spec 005: the saved order holds
+  -- the flight paths it activates and the binds it makes).
+  local function extras()
+    return prepare({ [1] = q() }, { step("take", 1, 100, { key = "t1" }), step("turnin", 1, 200, { key = "u1" }) },
+      { world = { nodes = flights.nodes, edges = flights.edges, fms = flights.fms,
+        inns = { { name = "inn", p = pt(150) } } } })
+  end
+  it("takes a flight path to activate and a bind by their keys", function()
+    local P = extras()
+    local core = Search.Order(P, { "t1", Search.ExtraKey("fm", 2), Search.ExtraKey("bind", pt(150)), "u1" })
+    assert.are.equal("take fm bind turnin", kinds(core))
+    assert.are.same({ 2, "inn" }, { core[3].node, core[4].inn.name })
+  end)
+  it("gives nil for a flight path known or absent, an inn absent, or a placed step missing", function()
+    local P = extras()
+    assert.is_nil(Search.Order(P, { "t1", Search.ExtraKey("fm", 1), "u1" }))
+    assert.is_nil(Search.Order(P, { "t1", Search.ExtraKey("fm", 9), "u1" }))
+    assert.is_nil(Search.Order(P, { "t1", Search.ExtraKey("bind", pt(999)), "u1" }))
+    assert.is_nil(Search.Order(P, { "t1", Search.ExtraKey("fm", 2) }))
   end)
 end)
 

@@ -8,8 +8,11 @@
   position moved by `10 × speed` or `token`, `plan`, `keys`, `level` changed or `Geo.RecallChanged(recall, now)`;
   a change of `token`, `plan`, `keys`, `level` or the ways back (the facts hold them) drops the cached facts and
   P; a move alone keeps them (a step done changes `keys` only: `Geo.MarkDone` changes the step in place).
-- **Incumbent** (`facts.incumbent`): ordered keys (`Geo.StepKey`) of the placed steps to come of the saved plan
-  (quest steps, dungeon visits, services), without `travel`, `hearth`, `bind`, `fm`. Optional; absent in captures.
+- **Incumbent** (`facts.incumbent`): ordered keys of the steps to come of the saved plan: the placed steps by
+  `Geo.StepKey` (quest steps, dungeon visits, services), the flight paths activated and the binds by
+  `Plan.ExtraKey` (`fm:<node>`, `bind:<continent>:<x>,<y>` of the inn's point), without `travel` and `hearth`.
+  `Search.Order` reads them back; a placed step missing, or a flight path known or an inn absent from the facts,
+  is a mismatch. Optional; absent in captures.
 - **Improvement** (result of `Plan.Improve`): `{ saved, best, evaluations }`, or `nil, "mismatch"`.
 - **Result.kept**: boolean added to the solver's Result, true when the incumbent was not beaten.
 - Saved data: unchanged (no migration).

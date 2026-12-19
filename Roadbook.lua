@@ -493,18 +493,26 @@ K.ADAPT_MOVE = 10 -- seconds of travel the player must move to be searched again
 K.ADAPT_TIME = 1 -- seconds of one short search at most
 K.ADAPT_EVALS = 400 -- evaluations of one short search at most
 K.ADAPT_DEBOUNCE = 1 -- seconds waited after an arrival before the check
-K.ADAPT_SKIP = { travel = true, hearth = true, bind = true, fm = true } -- steps the solver adds: not placed steps
+K.ADAPT_SKIP = { travel = true, hearth = true } -- boardings and teleports: the solver adds them to any order
 
--- The keys (Geo.StepKey) of the placed steps to come of the saved Roadbook, in order: the saved order the
--- solver compares (spec 005). nil without a Roadbook, or when a step has no key (saved by 0.1.1).
+-- The keys of the steps to come of the saved Roadbook, in order: the saved order the solver compares (spec 005),
+-- with the flight paths it activates and the binds it makes (Plan.ExtraKey), the other steps by Geo.StepKey.
+-- nil without a Roadbook, or when a step has no key (saved by 0.1.1).
 function CP.AdaptKeys()
   local fz = Geo.Frozen()
   if not fz then return nil end
-  local keys = {}
+  local keys, Plan = {}, RouteSolver.Plan
   for i = 2, #fz.route do
     local st = fz.route[i]
     if not (CP.StepDone(st) or K.ADAPT_SKIP[st.kind]) then
-      local key = Geo.StepKey(st)
+      local key
+      if st.kind == "fm" then
+        key = st.fmHub and st.fmHub.node and Plan.ExtraKey("fm", st.fmHub.node)
+      elseif st.kind == "bind" then
+        key = st.bindP and Plan.ExtraKey("bind", st.bindP)
+      else
+        key = Geo.StepKey(st)
+      end
       if not key then return nil end
       keys[#keys + 1] = key
     end

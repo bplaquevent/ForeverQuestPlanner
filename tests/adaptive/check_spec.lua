@@ -25,6 +25,21 @@ describe("FR-001 the saved order is compared with a better one from the position
     t.route[3] = M.gameStep("dungeon", 7, 100, { key = "dungeon:7#1", task = { dungeon = 7, members = {} } })
     assert.are.same({ "take:2", "dungeon:7#1", "take:1", "turnin:1" }, t.CP.AdaptKeys())
   end)
+  it("takes the flight paths and binds to come, never a transport or a teleport", function()
+    local t = A.session(0)
+    local Plan = t.ns.RouteSolver.Plan
+    table.insert(t.route, 3, { kind = "fm", p = M.pt(6200), work = 0, fmHub = { node = 4 }, task = { title = "fm" } })
+    table.insert(t.route, 4, { kind = "bind", p = M.pt(6300), bindP = M.pt(6300), work = 0,
+      task = { title = "bind", bind = true } })
+    table.insert(t.route, 5, { kind = "travel", p = M.pt(10), work = 0, task = { title = "boat" } })
+    table.insert(t.route, 6, { kind = "hearth", p = M.pt(0), work = 0, task = { title = "hearth" } })
+    t.Geo.Freeze(t.route, { count = 1, xp = 0, total = 0, levels = { 30, 30, 30, 30, 30, 30, 30, 30, 30 },
+      custom = true })
+    assert.are.same({ "take:2", Plan.ExtraKey("fm", 4), Plan.ExtraKey("bind", M.pt(6300)), "turnin:2", "take:1",
+      "turnin:1" }, t.CP.AdaptKeys())
+    t.Geo.Frozen().route[3].fmHub = nil
+    assert.is_nil(t.CP.AdaptKeys())
+  end)
 end)
 
 describe("FR-002 a gain of 30 s computes the Roadbook again", function()

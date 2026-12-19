@@ -104,6 +104,8 @@ remains.
 - A computation fails (no position, quest giver not located): the former plan stays, as today; no retry before the
   situation changes.
 - A step done meanwhile: the check restarts from the plan as it is.
+- A saved order whose flight path or bind the facts no longer hold (flight point learned meanwhile, inn gone): the
+  keys do not match, the facts are read again (FR-004).
 - A Roadbook saved by 0.2.0 or before: followed with the new rule without migration.
 
 ## Requirements *(mandatory)*
@@ -140,6 +142,8 @@ remains.
 
 ### Key Entities
 
+- **Saved order**: the steps to come of the saved Roadbook in order, with the flight paths it activates and the binds
+  it makes (spec 003 FR-044, FR-045); the teleports and the boardings are not part of it: the solver adds them.
 - **Gain**: the time left of the saved order minus the time of the best order found, both from the player's
   position.
 - **Search state**: the position, the list, the saved plan and the ways back at the last search; it decides
