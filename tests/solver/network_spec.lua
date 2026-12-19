@@ -56,6 +56,18 @@ describe("Network.FlightDists", function()
     local all = { [1] = true, [2] = true, [3] = true }
     assert.are.same({ [1] = 0, [2] = 3000, [3] = 1500 }, Network.FlightDists(W, 1, all))
   end)
+  it("takes the flight of a class flight point alone (spec 006 FR-003)", function()
+    local f = nodes(true)
+    f.nodes[1].dialogue = true
+    f.edges = { { 1, 3, 1500 }, { 3, 2, 1500 }, { 3, 1, 1500 } }
+    local W = World.Build(f, M.facts().settings)
+    local all = { [1] = true, [2] = true, [3] = true }
+    assert.are.same({ [1] = 0, [3] = 1500 }, Network.FlightDists(W, 1, all))
+    assert.are.same({ [3] = 0, [2] = 1500, [1] = 1500 }, Network.FlightDists(W, 3, all))
+    f.edges = { { 2, 1, 1500 }, { 1, 3, 1500 } }
+    W = World.Build(f, M.facts().settings)
+    assert.are.same({ [2] = 0, [1] = 1500 }, Network.FlightDists(W, 2, all)) -- never on through it
+  end)
 end)
 
 describe("Network.KnownStart", function()
@@ -161,6 +173,14 @@ describe("Network.Legs", function()
     assert.are.same({ "flight", "A", "C", 6000 }, { legs[1].mode, legs[1].fromName, legs[1].toName, legs[1].to.x })
     assert.are.same({ "boat", "d1", "d2" }, { legs[2].mode, legs[2].fromName, legs[2].toName })
     assert.are.same({}, Network.Legs(W, n, 30, pt(0), pt(100)))
+  end)
+  it("gives two flights through a class flight point's destination (spec 006 FR-003)", function()
+    local f = { nodes = { { id = 1, name = "A", p = pt(0), known = true, dialogue = true },
+      { id = 2, name = "B", p = pt(3000), known = true },
+      { id = 3, name = "C", p = pt(6000), known = true } }, edges = { { 1, 2, 3000 }, { 2, 3, 3000 } } }
+    local W, n = net(f)
+    local legs = Network.Legs(W, n, 30, pt(0), pt(6000))
+    assert.are.same({ "A", "B", "B", "C" }, { legs[1].fromName, legs[1].toName, legs[2].fromName, legs[2].toName })
   end)
 end)
 

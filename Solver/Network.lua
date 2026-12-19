@@ -35,15 +35,18 @@ function Network.KnownKey(known)
   return table.concat(ids, ",")
 end
 
--- Flight lengths from node `from` to every node reachable over `known` nodes only (Dijkstra).
+-- Flight lengths from node `from` to every node reachable over `known` nodes only (Dijkstra). The flight of a class
+-- flight point (`dialogue`) is taken alone, from its own node only (spec 006 FR-003).
 function Network.FlightDists(W, from, known)
   local dist, done = { [from] = 0 }, {}
   local m, md = from, 0
+  local single = W.nodes[from] and W.nodes[from].dialogue -- a class flight, offered by a dialogue
   while m do
     done[m] = true
     for _, e in ipairs(W.edges[m] or {}) do
       local to = e[1]
-      if known[to] and not done[to] then
+      local alone = single or W.nodes[m].dialogue or W.nodes[to].dialogue
+      if known[to] and not done[to] and not (alone and m ~= from) then
         local nd = md + e[2]
         if not dist[to] or nd < dist[to] then dist[to] = nd end
       end

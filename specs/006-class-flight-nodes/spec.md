@@ -22,7 +22,8 @@ dialogue to go to Thunder Bluff.) Observed in game on 0.2.1 with a level 10 Taur
 Some flight points fly one class only (OpenMap's flight data names that class): the druids' flight master
 of Nighthaven offers, by dialogue, a free one-way flight to the faction's capital. Such a flight point has no
 flight map and nothing to learn: it is available to its class from the start. The Roadbook never asks to
-activate it, and a route may use its flight like any known flight.
+activate it, and a route may use its flight like any known flight, taken alone: a dialogue flies to its own
+destination only.
 
 **Why this priority**: this is the reported defect: the step can never end, so the Roadbook stays stuck on
 it until the player skips it, and a free flight is ignored.
@@ -41,7 +42,10 @@ activation step at the class flight point.
    fastest way).
 3. **Given** a character of another class, **When** the Roadbook is computed, **Then** the class flight
    point is neither activated nor flown (as today).
-4. **Given** a saved Roadbook that holds an activation step for a class flight point (computed before this
+4. **Given** a druid character in Moonglade with quests near the Crossroads, **When** the Roadbook is computed,
+   **Then** the route takes the class flight to Thunder Bluff, then the flight from Thunder Bluff to the
+   Crossroads: two steps, never one flight from Nighthaven to the Crossroads (found in game on 2026-12-19).
+5. **Given** a saved Roadbook that holds an activation step for a class flight point (computed before this
    fix), **When** it is followed, **Then** that step counts as done without any action from the player.
 
 ---
@@ -92,7 +96,9 @@ step stays current and is not done.
   included): spec 003 FR-045 applies to the flight points not known yet, class flight points excluded for
   their class.
 - **FR-003**: The routes MUST be able to use the paths of a class flight point known by FR-001, with their
-  direction, length and cost from OpenMap's flight data, like any known flight.
+  direction, length and cost from OpenMap's flight data, each one alone: the flight master offers it by a
+  dialogue, so it reaches only its own destination, a route goes on from there with another flight, and no flight
+  of a flight map passes through a class flight point.
 - **FR-004**: A saved activation step whose flight point counts as known (FR-001 included) MUST count as
   done.
 - **FR-005**: When a flight map opens, every activation step of the Roadbook not done yet whose flight point
