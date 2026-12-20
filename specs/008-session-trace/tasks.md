@@ -171,9 +171,13 @@ actions and the plan of the steps (FR-003 to FR-006, FR-014).
 - [X] T020 `CLAUDE.md` file table: `Trace.lua`, `TraceEvents.lua`, `tools/trace.lua`, the skill; `README.md`:
   `/fqp trace` (positions, events, actions, rotation, window, the tool).
 - [X] T021 `tools/test.sh` green; `tools/bench_compare.sh` 0 differences (the solver is untouched).
-- [ ] T022 In game, `specs/008-session-trace/quickstart.md` steps 1 to 7 (maintainer); step 8 (SC-005) on the
-  maintainer's request.
-- [ ] T023 Commits on the maintainer's request: `docs(spec): …` (spec, plan, research, data-model, contract,
+- [X] T022 In game, `specs/008-session-trace/quickstart.md` steps 1 to 7 (maintainer); step 8 (SC-005) on the
+  maintainer's request. Checked by the Kaiju-Gozu traces of 2026-12-19 and 2026-12-20: steps 1, 2, 4, 5, the window
+  of step 6 (accepted at 4063 entries, then rotated), step 7 (0.032 ms per entry) and step 8 (analysis that led to
+  spec 009). Postponed by the maintainer to after the release (2026-12-20): a setting changed, a click on the
+  Objective button and on a step of the panel, `/fqp trace` (step 3), no adaptive check aboard a boat or a
+  zeppelin, the class flight from Moonglade taken alone.
+- [X] T023 Commits on the maintainer's request: `docs(spec): …` (spec, plan, research, data-model, contract,
   quickstart, tasks, checklist), `feat(trace): …` (store, migration, sources, window), `feat(tools): …` (tool,
   sample, spec, skill), `docs: …` (CLAUDE.md, README), `fix(roadbook): know a learned flight point shared by both
   factions' nodes` (T029), `fix(roadbook): keep the Objective button working while the position is unknown`
