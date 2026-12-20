@@ -113,6 +113,13 @@ describe("Plan.Run", function()
   end)
 end)
 
+describe("Plan.ExtraKey", function()
+  it("is the search's key of a flight path or a bind (Search.ExtraKey)", function()
+    assert.are.equal(RS.Search.ExtraKey("fm", 3), Plan.ExtraKey("fm", 3))
+    assert.are.equal(RS.Search.ExtraKey("bind", pt(10)), Plan.ExtraKey("bind", pt(10)))
+  end)
+end)
+
 describe("Plan.Run with an incumbent (spec 005)", function()
   local function keyed(incumbent)
     return M.facts({ quests = { [1] = q(), [2] = q() }, incumbent = incumbent, steps = {

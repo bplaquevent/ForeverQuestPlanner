@@ -7,7 +7,7 @@ local Geo, Color, GeoReady, IsInLog, K, L = ns.Geo, ns.Color, ns.GeoReady, ns.Is
 local LogQuests = ns.LogQuests
 local PointText, Print, QDB, QGet, Refresh, Settings = ns.PointText, ns.Print, ns.QDB, ns.QGet, ns.Refresh, ns.Settings
 local State = ns.State
-local Guard = ns.Guard
+local Guard, Trace = ns.Guard, ns.Trace
 
 ---------------------------------------------------------------------------
 -- Quest abandon
@@ -22,7 +22,7 @@ local function AbandonQuestByID(questID)
   C_QuestLog.AbandonQuest()
 end
 
-StaticPopupDialogs["FQE_ABANDON"] = {
+StaticPopupDialogs["FQE_ABANDON"] = Trace.Popup("FQE_ABANDON", {
   text = L["Abandon the quest \"%s\"?\n\nYour progress on this quest will be lost."],
   button1 = L["Abandon"],
   button2 = CANCEL or L["Cancel"],
@@ -40,8 +40,7 @@ StaticPopupDialogs["FQE_ABANDON"] = {
   whileDead = true,
   hideOnEscape = true,
   preferredIndex = 3,
-}
-
+})
 local OpenQuestDetails
 
 ---------------------------------------------------------------------------
@@ -225,6 +224,7 @@ end
 -- Adds the quest to the list or removes it; a quest with follow-ups asks whether its whole chain goes with it.
 function Geo.CustomToggle(id, title, level)
   if not id or Geo.ListLocked() then return end
+  Trace.Action("list", { q = id, add = not Geo.InCustom(id) })
   local name = title or QGet(QDB.Quest, id, "name") or "?"
   local chain = Geo.ChainQuests(id)
   if Geo.InCustom(id) then
@@ -248,7 +248,7 @@ function Geo.CustomButton(id, title, level)
 end
 
 -- A quest with follow-ups: added or removed alone, or with its whole chain (Geo.CustomAddChain / CustomRemoveChain).
-StaticPopupDialogs["FQP_ADD_CHAIN"] = {
+StaticPopupDialogs["FQP_ADD_CHAIN"] = Trace.Popup("FQP_ADD_CHAIN", {
   text = L["\"%s\" has %d follow-up quest(s). Add it to the Roadbook list with its whole chain, or alone?"],
   button1 = L["Whole chain"],
   button3 = L["This quest only"],
@@ -256,8 +256,8 @@ StaticPopupDialogs["FQP_ADD_CHAIN"] = {
   OnAccept = function(_, d) if d and not Geo.ListLocked() then Geo.CustomAddChain(d.id, d.title, d.level) end end,
   OnAlt = function(_, d) if d and not Geo.ListLocked() then Geo.CustomAdd(d.id, d.title, d.level) end end,
   timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-}
-StaticPopupDialogs["FQP_REMOVE_CHAIN"] = {
+})
+StaticPopupDialogs["FQP_REMOVE_CHAIN"] = Trace.Popup("FQP_REMOVE_CHAIN", {
   text = L["\"%s\" and %d of its follow-up quest(s) are in the Roadbook list. Remove the whole chain, or this " ..
     "quest only?"],
   button1 = L["Whole chain"],
@@ -266,15 +266,17 @@ StaticPopupDialogs["FQP_REMOVE_CHAIN"] = {
   OnAccept = function(_, d) if d and not Geo.ListLocked() then Geo.CustomRemoveChain(d.id) end end,
   OnAlt = function(_, d) if d and not Geo.ListLocked() then Geo.CustomRemove(d.id) end end,
   timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-}
+})
 
 -- list: { { id, title, level } }; returns the b1 / b2 buttons of a category bar.
 function Geo.CustomBulkButtons(list)
   local locked = State.computing and true or nil
   return { text = L["Add all"], disabled = locked, fn = function() if not Geo.ListLocked() then
+    Trace.Action("listall", { add = true, n = #list })
     Geo.CustomAddList(list) end end,
       tip = { L["Add every quest of this category to the Roadbook list"], K.CUSTOM_TIP } },
     { text = L["Remove all"], disabled = locked, fn = function() if not Geo.ListLocked() then
+      Trace.Action("listall", { add = false, n = #list })
       Geo.CustomRemoveList(list) end end,
       tip = { L["Remove every quest of this category from the Roadbook list"], K.CUSTOM_TIP } }
 end

@@ -49,10 +49,12 @@ function Pb.Network(w, live)
   local known = Geo.KnownNodes()
   local usable = {}
   w.nodes = {}
-  for id in pairs(OM.FlightNodes()) do
+  for id, node in pairs(OM.FlightNodes()) do
     if Geo.NodeUsable(id) then
       usable[id] = true
-      w.nodes[#w.nodes + 1] = { id = id, name = Geo.NodeName(id), p = Geo.NodePoint(id), known = known[id] or nil }
+      -- A class flight point's flight is offered by a dialogue: taken alone (spec 006 FR-003).
+      w.nodes[#w.nodes + 1] = { id = id, name = Geo.NodeName(id), p = Geo.NodePoint(id), known = known[id] or nil,
+        dialogue = node.class and true or nil }
     end
   end
   table.sort(w.nodes, function(a, b) return a.id < b.id end)

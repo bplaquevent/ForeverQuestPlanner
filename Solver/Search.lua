@@ -50,21 +50,27 @@ function Search.Try(X, route)
   return false
 end
 
--- The route of the placed steps whose keys are these, in that order, start first (spec 005: the saved order
--- of the Roadbook); nil when a key is missing, unknown or repeated, or the count differs.
+-- The route of the steps whose keys are these, in that order, start first (spec 005: the saved order of the
+-- Roadbook): every placed step once, and the flight paths to activate and the binds it holds (Search.ExtraKey) of
+-- P's world; nil when a key is missing, unknown or repeated, or a placed step is missing.
 function Search.Order(P, keys)
   local byKey = {}
   for _, st in ipairs(P.placed) do
     if st.key then byKey[st.key] = st end
   end
-  if #keys ~= #P.placed then return nil end
-  local core, seen = { P.start }, {}
+  for _, fm in ipairs(P.world.fms or {}) do
+    if fm.node and not P.known[fm.node] then byKey[Search.ExtraKey("fm", fm.node)] = Search.FlightPathStep(fm) end
+  end
+  for _, inn in ipairs(P.world.inns or {}) do byKey[Search.ExtraKey("bind", inn.p)] = Search.BindStep(inn) end
+  local core, seen, placed = { P.start }, {}, 0
   for _, key in ipairs(keys) do
     local st = byKey[key]
     if not st or seen[key] then return nil end
     seen[key] = true
+    if st.ci then placed = placed + 1 end
     core[#core + 1] = st
   end
+  if placed ~= #P.placed then return nil end
   return core
 end
 
@@ -274,6 +280,18 @@ function Search.FlightPathStep(fm, near)
   return { kind = "fm", node = fm.node, points = { fm.p }, near = near, title = fm.name, fm = fm }
 end
 
+-- The step binding the hearthstone at an inn (spec 003 FR-044).
+function Search.BindStep(inn)
+  return { kind = "bind", points = { inn.p }, inn = inn, title = inn.name }
+end
+
+-- The key of a step the search adds, in a saved order (spec 005): a flight path activated (ref: its node) or a
+-- bind (ref: the inn's point). The other steps carry their own key.
+function Search.ExtraKey(kind, ref)
+  if kind == "fm" then return "fm:" .. tostring(ref) end
+  return string.format("bind:%s:%.0f,%.0f", tostring(ref.c), ref.x, ref.y)
+end
+
 -- Whether flight masters may be added (the setting, spec 003 FR-045).
 function Search.FlightDetours(P)
   return not P.k.noFMDetour
@@ -325,7 +343,7 @@ function Search.MoveBinds(X)
   for _, inn in ipairs(P.world.inns or {}) do
     local same = World.Dist(inn.p, P.world.bind)
     if not (same and same < 60) then
-      local st = { kind = "bind", points = { inn.p }, inn = inn, title = inn.name }
+      local st = Search.BindStep(inn)
       for i, s in ipairs(X.core) do
         if Context.Out(X.ctx) then return any end
         local d = World.Dist(Search.Point(s), inn.p)

@@ -85,7 +85,13 @@ function Plan.Reposition(P, pos)
   return P
 end
 
--- The time left of the saved order (keys of its placed steps) and of the best order found from it within
+-- The key of a flight path activated (ref: its node) or a bind (ref: the inn's point) in a saved order
+-- (Search.ExtraKey, spec 005).
+function Plan.ExtraKey(kind, ref)
+  return Search.ExtraKey(kind, ref)
+end
+
+-- The time left of the saved order (keys of its steps, Search.Order) and of the best order found from it within
 -- ctx's limits, from P's position (spec 005): { saved, best, evaluations } (math.huge: no feasible order),
 -- or nil, "mismatch" when the keys are not the placed steps of P.
 function Plan.Improve(P, keys, ctx)

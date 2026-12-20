@@ -11,6 +11,7 @@ local ToggleMainFrame, MarkScanDirty = ns.ToggleMainFrame, ns.MarkScanDirty
 local EraseData, LearnedChar, PrepareSaved = ns.EraseData, ns.LearnedChar, ns.PrepareSaved
 local DropFormer, RestoreFormer = ns.DropFormer, ns.RestoreFormer
 local Guard = ns.Guard
+local Trace, TraceEvents = ns.Trace, ns.TraceEvents
 
 ---------------------------------------------------------------------------
 -- Events
@@ -131,9 +132,14 @@ On({ "PLAYER_LOGIN" }, function()
   ScheduleSnapshot()
   CP.ScheduleResume() -- the saved Roadbook is followed again, unless paused
   if saved.askFormer then StaticPopup_Show("FQP_FORMER_DATA") end
+  Guard(Trace.Load) -- the session trace: rotated or marked (Trace.lua)
+  if Trace.On() then Guard(TraceEvents.Start) end
 end)
 
-On({ "PLAYER_LOGOUT" }, function() Snapshot() end)
+On({ "PLAYER_LOGOUT" }, function()
+  Snapshot()
+  Guard(Trace.Stats)
+end)
 
 On({ "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED", "SPELLS_CHANGED" }, function(event)
   Geo.ForgetTeleportDests()
@@ -177,6 +183,7 @@ On({ "UNIT_SPELLCAST_SUCCEEDED" }, function(_, unit, _, spellID)
         if not (st and st.name == name) then Guard(Geo.RecordBind, PlayerPos()) end
       end
       Guard(CP.OnGameEvent, "FQP_HEARTH_ARRIVED", key)
+      Guard(CP.RecallArrived)
     end)
   end
 end)
@@ -275,20 +282,20 @@ local function ResetPopup(text, learned)
     preferredIndex = 3,
   }
 end
-StaticPopupDialogs["FQP_RESET"] = ResetPopup(
+StaticPopupDialogs["FQP_RESET"] = Trace.Popup("FQP_RESET", ResetPopup(
   L["Erase the characters' saved data?\n\nFor EVERY character: settings and window positions, quest " ..
   "lists and Roadbooks, and the captures. What the addon learned in game (zone passes, teleport " ..
   "arrivals, hearthstone places, mount speeds) is kept. This cannot be undone. The interface is then reloaded."],
-  false)
-StaticPopupDialogs["FQP_RESET_ALL"] = ResetPopup(
+  false))
+StaticPopupDialogs["FQP_RESET_ALL"] = Trace.Popup("FQP_RESET_ALL", ResetPopup(
   L["Erase ALL the data saved by Forever Quest Planner?\n\nFor EVERY character: settings and window " ..
   "positions, quest lists and Roadbooks, and the captures. What the addon learned in game (zone " ..
   "passes, teleport arrivals, hearthstone places, mount speeds) is erased TOO. This cannot be " ..
-  "undone. The interface is then reloaded."], true)
+  "undone. The interface is then reloaded."], true))
 -- A copy kept by a failed migration can be converted by this version, and the player erased their data
 -- since: get it back in place of the current data? Only the two buttons answer (asked again at the next
 -- login otherwise); the copy is deleted either way.
-StaticPopupDialogs["FQP_FORMER_DATA"] = {
+StaticPopupDialogs["FQP_FORMER_DATA"] = Trace.Popup("FQP_FORMER_DATA", {
   text = L["A copy of your former data was kept when an update could not convert it; it can now be " ..
     "converted.\n\nGet it back in place of the current data? The current data of every character (settings, quest " ..
     "lists, Roadbooks) and what was learned in game since are then replaced, and the interface is reloaded. " ..
@@ -304,8 +311,7 @@ StaticPopupDialogs["FQP_FORMER_DATA"] = {
   whileDead = true,
   hideOnEscape = false,
   preferredIndex = 3,
-}
-
+})
 SLASH_FOREVERQUESTPLANNER1 = "/fqp"
 SlashCmdList.FOREVERQUESTPLANNER = function(msg)
   msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
@@ -313,6 +319,7 @@ SlashCmdList.FOREVERQUESTPLANNER = function(msg)
     Print(Color("ff4040", f.disabled))
     return
   end
+  Trace.Action("cmd", { cmd = msg:match("^%S+") })
   if msg == "save" then
     ExportAndSave()
   elseif msg == "hearth" or msg == "foyer" then
@@ -352,23 +359,26 @@ SlashCmdList.FOREVERQUESTPLANNER = function(msg)
     Print(L["Learned zone passes forgotten."])
   elseif msg == "export" then
     ToggleMainFrame("export")
-  elseif msg == "trace on" or msg == "trace off" then
-    Settings().traceOn = (msg == "trace on") or nil
-    Print(msg == "trace on" and L["Roadbook trace on."] or L["Roadbook trace off."])
-  elseif msg == "trace" or msg == "trace clear" then
-    local t = Settings().roadbookTrace or {}
-    if msg == "trace" then
-      Print(Settings().traceOn and L["Roadbook trace on."] or L["Roadbook trace off (/fqp trace on to record)."])
-    end
-    if msg == "trace clear" then
-      Settings().roadbookTrace = nil
-      Print(L["Roadbook trace emptied."])
-    elseif #t == 0 then
-      Print(L["Roadbook trace is empty."])
-    else
-      Print(string.format(L["Roadbook trace: %d line(s), the last 20 (all of them in the saved data)."], #t))
-      for i = math.max(1, #t - 19), #t do Print(t[i]) end
-    end
+  elseif msg == "trace on" then
+    Settings().traceOn = true
+    Trace.Session()
+    Trace.Add("on")
+    Guard(TraceEvents.Start)
+    Print(L["Session trace on."])
+  elseif msg == "trace off" then
+    Trace.Add("off")
+    Settings().traceOn = nil
+    Guard(TraceEvents.Stop)
+    Print(L["Session trace off."])
+  elseif msg == "trace clear" then
+    Trace.Clear()
+    Print(L["Session traces emptied."])
+  elseif msg == "trace" then
+    local t = Trace.Slots()
+    Print(Trace.On() and L["Session trace on."] or L["Session trace off (/fqp trace on to record)."])
+    Print(string.format(L["Session trace: %d entries now (maximum %d), %d in the previous one; the last 20:"],
+      #t.current, K.TRACE_MAX, #t.previous))
+    for i = math.max(1, #t.current - 19), #t.current do Print((t.current[i]:gsub("\t", "  "))) end
   elseif msg == "npc" then
     for _, line in ipairs(Geo.NpcInfo()) do Print(line) end
   elseif msg:sub(1, 6) == "quest " then

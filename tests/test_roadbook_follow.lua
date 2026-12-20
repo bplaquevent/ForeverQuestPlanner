@@ -594,6 +594,25 @@ do
   t.State.computing = true
   t.CP.ObjectiveClickUnsafe("LeftButton")
   check("14c computing: nothing new", p.computed == 0)
+
+  -- A former Roadbook while the computation waits for the position (inside an instance): the click acts on it.
+  local function former(known)
+    local tf, pf = pending()
+    freeze(tf.Geo, step("take", 1, 10))
+    pf.focus = tf.Geo.Frozen().route[2]
+    pf.panel = 0
+    tf.Geo.MapPanelOpen = function() pf.panel = pf.panel + 1 end
+    tf.State.computePending = true
+    tf.setPosKnown(known)
+    if not known then pf.mode = "nopos" end
+    tf.CP.ObjectiveClickUnsafe("RightButton")
+    return pf
+  end
+  p = former(false)
+  check("14c former Roadbook, no position: right click shows the panel, no computation",
+    p.computed == 0 and p.panel == 1)
+  p = former(true)
+  check("14c former Roadbook, position known: the pending computation runs", p.computed == 1)
 end
 
 -- 14d. a list without a Roadbook computed at login (US3)

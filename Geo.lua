@@ -446,6 +446,13 @@ function Geo.NodePoint(id)
   return n and { c = n.c, x = n.x, y = n.y } or nil
 end
 
+-- name -> node: of two nodes with one name (a goblin town has a flight master of each faction), the one the
+-- character can use.
+local function NameNode(byName, name, id)
+  local cur = byName[name]
+  if not cur or (not Geo.NodeUsable(cur) and Geo.NodeUsable(id)) then byName[name] = id end
+end
+
 -- The game's names of the flight nodes (client language) and name -> node, from the game's own
 -- flight node list (C_TaxiMap.GetTaxiNodesForMap on both continents).
 function Geo.TaxiNames()
@@ -455,12 +462,13 @@ function Geo.TaxiNames()
     local ok, list = pcall(C_TaxiMap.GetTaxiNodesForMap, mapID)
     for _, info in ipairs(ok and type(list) == "table" and list or {}) do
       if info.nodeID and type(info.name) == "string" and info.name ~= "" then
-        byName[info.name], byId[info.nodeID] = info.nodeID, info.name
+        NameNode(byName, info.name, info.nodeID)
+        byId[info.nodeID] = info.name
       end
     end
   end
   for id, n in pairs(OM.FlightNodes()) do
-    if type(n.name) == "string" and not byName[n.name] then byName[n.name] = id end
+    if type(n.name) == "string" then NameNode(byName, n.name, id) end
   end
   if next(byId) then Geo.taxiNames = { byName = byName, byId = byId } end
   return { byName = byName, byId = byId }

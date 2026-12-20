@@ -104,23 +104,29 @@ remains.
 - A computation fails (no position, quest giver not located): the former plan stays, as today; no retry before the
   situation changes.
 - A step done meanwhile: the check restarts from the plan as it is.
+- A saved order whose flight path or bind the facts no longer hold (flight point learned meanwhile, inn gone): the
+  keys do not match, the facts are read again (FR-004).
 - A Roadbook saved by 0.2.0 or before: followed with the new rule without migration.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
-- **FR-001**: While the Roadbook is followed, the player is not busy (flying, in combat, dead), no service is
-  pending, no computation is under way and the tracking is not paused, the Roadbook MUST compare, from the
-  player's position, the time left of the saved order of the steps to come with the time of the best order found
-  by a short search. Both times MUST come from the solver (spec 004 FR-003).
+- **FR-001**: While the Roadbook is followed, the player is not busy (flying, on a boat or a zeppelin, in combat,
+  dead), no service is pending, no computation is under way and the tracking is not paused, the Roadbook MUST
+  compare, from the player's position, the time left of the saved order of the steps to come with the time of the
+  best order found by a short search. Both times MUST come from the solver (spec 004 FR-003). The player is on a
+  boat or a zeppelin while the position moves faster than 1.5 times the player's travel speed between two checks;
+  the check comes back at the arrival (FR-003) or once the position moves at the player's speed again.
 - **FR-002**: When the best order saves at least the threshold, 30 s, the Roadbook MUST be computed again from the player's position, the steps done staying (spec 003
   FR-050). The player MUST be told that a faster order was found and how much time it saves.
 - **FR-003**: The check MUST run every 3 s and at each arrival (end of a flight, hearthstone or teleport, change
   of zone by a transport), at most one at a time.
 - **FR-004**: A check MUST NOT start a search again while the position has not moved by at least ten seconds of
   travel at the player's speed, and the list, the saved plan and the ways back (spec 003 FR-042) have not
-  changed since the last search. A computation that ended without a better plan counts as a search.
+  changed since the last search. A computation that ended without a better plan counts as a search. A search whose saved
+  steps do not match the facts read (the game's quest log not yet following a step just done) keeps no facts: the
+  next search reads them again.
 - **FR-005**: The check MUST be spread over frames so that the game stays playable. Its elapsed time per
   check MUST be measured in game and recorded (SC-002).
 - **FR-006**: What can come first MUST follow the solver's order rules (a turn-in after its objectives, a pick-up
@@ -131,12 +137,15 @@ remains.
   The settings window gets no new setting: the threshold of FR-002 is fixed.
 - **FR-008**: The replanning on arrival of a transport that does not reach its destination
   (`CP.CheckLanding`, `CP.Reroute`), the recomputations on changed ways back and on steps done ahead MUST be
-  unchanged.
+  unchanged; a cooldown ended at its saved end, and the planned use of a way back (read once arrived, never during
+  the loading screen), are not changes of the ways back.
 - **FR-009**: Every new message MUST be translated into every supported language.
 - **FR-010**: No saved data MUST change structure; if one does, it comes with its migration.
 
 ### Key Entities
 
+- **Saved order**: the steps to come of the saved Roadbook in order, with the flight paths it activates and the binds
+  it makes (spec 003 FR-044, FR-045); the teleports and the boardings are not part of it: the solver adds them.
 - **Gain**: the time left of the saved order minus the time of the best order found, both from the player's
   position.
 - **Search state**: the position, the list, the saved plan and the ways back at the last search; it decides

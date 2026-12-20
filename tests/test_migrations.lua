@@ -44,6 +44,21 @@ do
   check("settings 1 -> 2: a character without a Roadbook kept", same(out.chars["B-R"], { custom = { list = {} } }))
 end
 
+-- Shipped step settings 2 -> 3 (specs/008-session-trace FR-011): the former trace becomes the previous one.
+do
+  local ns = {}
+  assert(loadfile("Migrations.lua"))("ForeverQuestPlanner", ns)
+  local M = ns.Migrations
+  local d = { dataVersion = 2, chars = { ["A-R"] = { traceOn = true, roadbookTrace = { "01/12 10:00:00 focus x" } },
+    ["B-R"] = { custom = { list = {} } } } }
+  local out = M.Run("settings", d)
+  local a = out.chars["A-R"]
+  check("settings 2 -> 3: the former trace kept as the previous one", M.Current("settings") == 3
+    and out.dataVersion == 3 and a.roadbookTrace == nil and a.traceOn == true and type(a.trace) == "table"
+    and same(a.trace.previous, { "01/12 10:00:00 focus x" }) and same(a.trace.current, {}))
+  check("settings 2 -> 3: a character without a trace gets none", same(out.chars["B-R"], { custom = { list = {} } }))
+end
+
 ---------------------------------------------------------------------------
 -- Engine
 ---------------------------------------------------------------------------

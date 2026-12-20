@@ -9,6 +9,7 @@ local GetObjectives, ICON, IsInLog, K, L, PlayerPos = ns.GetObjectives, ns.ICON,
 local PointText = ns.PointText
 local Print, Refresh, Settings, State, TurnInText = ns.Print, ns.Refresh, ns.Settings, ns.State, ns.TurnInText
 local ErrorTrace, Guard = ns.ErrorTrace, ns.Guard
+local Trace = ns.Trace
 
 -- Click on the button. Roadbook being computed: nothing (until it is computed and tracked), unless it
 -- is adapted while followed (the followed step stays shown, the click works on it). No
@@ -17,12 +18,15 @@ local ErrorTrace, Guard = ns.ErrorTrace, ns.Guard
 -- Left click: the map opens on the followed step (closed when already open); a Roadbook not followed is tracked (the
 -- steps
 -- panel shown, the map left closed). Right click: the steps panel shown or hidden.
--- List with a computation pending: it is computed and tracked.
+-- List with a computation pending: it is computed and tracked, unless the position is still unknown and a
+-- former Roadbook exists (the click then acts on it).
 function CP.ObjectiveClickUnsafe(button)
   -- Roadbook being computed: nothing, unless it is adapted while followed (its step stays shown).
   if State.computing and not (Geo.Tracking() and CP.CurrentFocus()) then return end
   -- A computation left pending (list never computed, or failed for want of a position): computed now, tracked.
-  if not State.computing and CP.ComputePending() then
+  -- Position still unknown with a former Roadbook: the click acts on it; the computation runs by itself once
+  -- the position is back (CP.Resume).
+  if not State.computing and CP.ComputePending() and (PlayerPos() or not Geo.Frozen()) then
     CP.DoTrackOn()
     return
   end
@@ -55,6 +59,7 @@ function CP.ObjectiveClickUnsafe(button)
 end
 
 function CP.ObjectiveClick(button)
+  Trace.Action("objective", { button = button })
   local ok, err = xpcall(function() CP.ObjectiveClickUnsafe(button) end, ErrorTrace)
   if not ok then Print(L["|cffff6060Error while validating the checkpoint|r (copy it to report it):\n"] .. err) end
 end
@@ -434,6 +439,7 @@ K.LOCKED_TIP = L["The Roadbook is being computed: it can be changed when it is r
 -- planned again (transport steps to reach it, then the rest). A second click on the pending
 -- service cancels it.
 function CP.ServiceClick(kind)
+  Trace.Action("service", { service = kind })
   if CP.RefuseWhileComputing() then return end
   if not GeoReady() then
     Print(L["Unable to convert QuestieDB positions to this client's map."])

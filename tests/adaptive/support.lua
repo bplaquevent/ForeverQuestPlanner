@@ -19,6 +19,7 @@ function A.session(x, improve)
   local Geo, CP = t.Geo, t.CP
   t.pos.x = x or 0
   t.env.debugprofilestop = function() return 0 end
+  t.env.GetTime = function() return 0 end -- the clock stands still: never aboard (spec 005 FR-001)
   t.factsCalls, t.improves, t.replans = 0, {}, {}
   Geo.Facts = function() t.factsCalls = t.factsCalls + 1 return A.facts() end
   Geo.CustomList = function() return { { id = 1 }, { id = 2 } } end

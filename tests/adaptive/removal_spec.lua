@@ -40,7 +40,8 @@ describe("FR-010 no saved data change", function()
   it("keeps the structure version of every set of saved data", function()
     local ns = {}
     assert(loadfile("Migrations.lua"))("ForeverQuestPlanner", ns)
-    assert.are.same({ 2, 1, 6 }, { ns.Migrations.Current("settings"), ns.Migrations.Current("questLogs"),
+    -- settings 3: the step 2 -> 3 of specs/008-session-trace (FR-011), spec 005 itself added none
+    assert.are.same({ 3, 1, 6 }, { ns.Migrations.Current("settings"), ns.Migrations.Current("questLogs"),
       ns.Migrations.Current("capture") })
   end)
 end)

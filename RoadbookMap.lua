@@ -15,6 +15,7 @@ local ADDON_NAME, ns = ...
 local CP, ClearPin, Geo, K, L, OM, IsInLog, Print = ns.CP, ns.ClearPin, ns.Geo, ns.K, ns.L, ns.OM, ns.IsInLog, ns.Print
 local Settings = ns.Settings
 local Guard = ns.Guard
+local Trace = ns.Trace
 
 K.MAP_SET = "fqp_roadbook"             -- OpenMap pin set of the steps
 K.MAP_ROUTE_SET = "fqp_roadbook_route" -- and of the route (under the pins)
@@ -208,6 +209,7 @@ end
 
 -- A click on a step, its pin on the map or its line in the steps panel. Map closed: as Geo.ShowStep.
 function Geo.ClickStep(st)
+  Trace.Action("step", { step = st.key, kind = st.kind, q = st.task and st.task.id })
   if WorldMapFrame and WorldMapFrame:IsShown() then
     CenterOn(st)
   else

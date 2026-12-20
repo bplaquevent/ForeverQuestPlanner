@@ -12,7 +12,7 @@ local KnownFlights = ns.KnownFlights
 local State, TravelSpeed, WatchOnly, IsWatched = ns.State, ns.TravelSpeed, ns.WatchOnly, ns.IsWatched
 local SetWatched, FormatTime = ns.SetWatched, ns.FormatTime
 local MarkScanDirty, LogEntry, IsQuestComplete = ns.MarkScanDirty, ns.LogEntry, ns.IsQuestComplete
-local Guard, RouteSolver = ns.Guard, ns.RouteSolver
+local Guard, RouteSolver, Trace = ns.Guard, ns.RouteSolver, ns.Trace
 
 ---------------------------------------------------------------------------
 -- Roadbook checkpoints: focus on the next step from a floating button
@@ -93,7 +93,7 @@ end
 function CP.FocusStep(s)
   if s.escort then CP.escortFailNotified = nil end -- escort (re)started: a new failure is reported
   local moved = CP.focused ~= s
-  if moved then Geo.Trace("focus", Geo.StepTrace(s)) end
+  if moved then Geo.Trace("focus", Geo.StepTrace(s), s) end
   CP.focused = s
   CP.focusRec = { questId = s.task.id, label = CP.StepPinLabel(s), area = s.p.area, mx = s.p.mx, my = s.p.my,
     progress = CP.Progress(s.task.id) }
@@ -369,17 +369,24 @@ end
 -- computed with. When it changes (or, at start, when you are elsewhere), the steps to come are
 -- adapted to the position and the cooldowns now; the steps done stay (history).
 
--- The planned use of a way back (or the planned bind) is not a change: the saved state follows it.
+-- The planned bind is not a change: the saved state follows it (a planned teleport: CP.RecallCheck once arrived).
 function Geo.RestampRecalls()
   local rec = Geo.FrozenRec()
   if rec then rec.recall = Geo.RecallState() end
 end
 
--- Returns true if an update was started.
+-- Returns true if an update was started. A planned teleport (CP.RecallCast) is not a change: nothing is judged
+-- before its arrival (the game gives empty cooldowns and bags during the loading screen), then the state read is
+-- saved.
 function CP.RecallCheck()
   local fz, rec = Geo.Frozen(), Geo.FrozenRec()
   if not (fz and rec) or State.computing then return false end
   local now = Geo.RecallState()
+  if CP.recallPlanned == "cast" then return false end
+  if CP.recallPlanned == "arrived" then
+    rec.recall, CP.recallPlanned, CP.recallTried = now, nil, nil
+    return false
+  end
   local route, first = fz.route, nil
   for i = 2, #route do if not CP.StepDone(route[i]) then first = i break end end
   if not first then return false end
@@ -486,18 +493,27 @@ K.ADAPT_MOVE = 10 -- seconds of travel the player must move to be searched again
 K.ADAPT_TIME = 1 -- seconds of one short search at most
 K.ADAPT_EVALS = 400 -- evaluations of one short search at most
 K.ADAPT_DEBOUNCE = 1 -- seconds waited after an arrival before the check
-K.ADAPT_SKIP = { travel = true, hearth = true, bind = true, fm = true } -- steps the solver adds: not placed steps
+K.ADAPT_SKIP = { travel = true, hearth = true } -- boardings and teleports: the solver adds them to any order
+K.ADAPT_ABOARD = 1.5 -- times the travel speed: moving faster, the player is on a boat or a zeppelin
 
--- The keys (Geo.StepKey) of the placed steps to come of the saved Roadbook, in order: the saved order the
--- solver compares (spec 005). nil without a Roadbook, or when a step has no key (saved by 0.1.1).
+-- The keys of the steps to come of the saved Roadbook, in order: the saved order the solver compares (spec 005),
+-- with the flight paths it activates and the binds it makes (Plan.ExtraKey), the other steps by Geo.StepKey.
+-- nil without a Roadbook, or when a step has no key (saved by 0.1.1).
 function CP.AdaptKeys()
   local fz = Geo.Frozen()
   if not fz then return nil end
-  local keys = {}
+  local keys, Plan = {}, RouteSolver.Plan
   for i = 2, #fz.route do
     local st = fz.route[i]
     if not (CP.StepDone(st) or K.ADAPT_SKIP[st.kind]) then
-      local key = Geo.StepKey(st)
+      local key
+      if st.kind == "fm" then
+        key = st.fmHub and st.fmHub.node and Plan.ExtraKey("fm", st.fmHub.node)
+      elseif st.kind == "bind" then
+        key = st.bindP and Plan.ExtraKey("bind", st.bindP)
+      else
+        key = Geo.StepKey(st)
+      end
       if not key then return nil end
       keys[#keys + 1] = key
     end
@@ -535,13 +551,23 @@ function CP.AdaptDue(pos)
   return nil
 end
 
+-- On a boat or a zeppelin (spec 005 FR-001): the position moved faster than K.ADAPT_ABOARD times the travel
+-- speed since the last check. A move to another continent (a loading screen) is an arrival, not a speed.
+function CP.Aboard(pos)
+  local now, last = GetTime(), CP.adaptSample
+  CP.adaptSample = { pos = Geo.CopyPoint(pos), t = now }
+  local d = last and now > last.t and Dist(last.pos, pos)
+  return d and d / (now - last.t) > K.ADAPT_ABOARD * TravelSpeed() or false
+end
+
 -- The adaptive check (spec 005), spread over frames: from the player's position the saved order against the
 -- best one found from it (Plan.Improve); a gain of K.ADAPT_GAIN seconds computes the Roadbook again, with the
 -- saved order as incumbent so that the new plan is never worse (Geo.Facts with opts.adapt). force: an arrival,
--- searched even where the last search was.
+-- searched even where the last search was, and even aboard.
 function CP.AdaptCheck(force)
   if not CP.AdaptReady() then return end
   local pos = PlayerPos()
+  if CP.Aboard(pos) and not force then return end
   local why, keys = CP.AdaptDue(pos), CP.AdaptKeys()
   if not (keys and (why or force)) then return end
   local a = why == "changed" and {} or CP.adapt
@@ -558,6 +584,7 @@ function CP.AdaptCheck(force)
       pause = Geo.Yield, seed = 12345, maxTime = K.ADAPT_TIME, maxEvals = K.ADAPT_EVALS })
     return Plan.Improve(a.P, keys, ctx)
   end), function(out, err)
+    if err == "mismatch" then a.facts, a.P = nil, nil end -- read again at the next search: the log may lag a step
     CP.AdaptStamp(a.facts, a.P, pos)
     local gain = out and out.saved - out.best
     Geo.Trace("adapt", string.format("%s: %d ms%s, gain %s", why or "arrival", debugprofilestop() - t0,
@@ -710,7 +737,7 @@ function CP.Asked(which)
   C_Timer.After(0.2, function() CP.AskNext(which) end)
 end
 
-StaticPopupDialogs["FQP_QUEST_ABANDONED"] = {
+StaticPopupDialogs["FQP_QUEST_ABANDONED"] = Trace.Popup("FQP_QUEST_ABANDONED", {
   text = "%s",
   button1 = L["Remove from the list"],
   button2 = L["Pick it up again"],
@@ -725,16 +752,22 @@ StaticPopupDialogs["FQP_QUEST_ABANDONED"] = {
   whileDead = true,
   hideOnEscape = true,
   preferredIndex = 3,
-}
-
+})
 -- Cast of the hearthstone or of a class teleport (key: "hearth" or the spell id).
 function CP.RecallCast(key)
   local s = CP.CurrentFocus()
   if s and s.kind == "hearth" and tostring(s.via or "hearth") == tostring(key) then
-    C_Timer.After(1.5, function() Geo.RestampRecalls() end) -- the planned one
+    CP.recallPlanned = "cast" -- the planned one: read once arrived (CP.RecallArrived)
   else
     CP.ScheduleRecallCheck(8) -- unplanned: the route is adapted after the arrival
   end
+end
+
+-- Arrival of a teleport (FQP_HEARTH_ARRIVED): the planned one's state is read by the next check.
+function CP.RecallArrived()
+  if CP.recallPlanned ~= "cast" then return end
+  CP.recallPlanned = "arrived"
+  CP.ScheduleRecallCheck(3)
 end
 
 -- Turns the tracking off: only the Objective button, the pin and the map stop following it; the
@@ -819,7 +852,7 @@ function CP.DoEmpty()
   Refresh()
 end
 
-StaticPopupDialogs["FQP_EMPTY"] = {
+StaticPopupDialogs["FQP_EMPTY"] = Trace.Popup("FQP_EMPTY", {
   text = L["Empty the Roadbook?\n\nIts steps, their progress and the quest list are lost."],
   button1 = L["Empty"],
   button2 = CANCEL or L["Cancel"],
@@ -828,7 +861,7 @@ StaticPopupDialogs["FQP_EMPTY"] = {
   whileDead = true,
   hideOnEscape = true,
   preferredIndex = 3,
-}
+})
 
 -- Same Roadbook step in two computations (quest, kind, objective or place).
 function CP.SameStep(a, b)
@@ -961,7 +994,7 @@ function CP.ConfirmSkipQuest(s)
   StaticPopup_Show("FQP_SKIP_QUEST", text, nil, { s = s })
 end
 
-StaticPopupDialogs["FQP_SKIP_QUEST"] = {
+StaticPopupDialogs["FQP_SKIP_QUEST"] = Trace.Popup("FQP_SKIP_QUEST", {
   text = "%s",
   button1 = YES or L["Yes"],
   button2 = CANCEL or L["Cancel"],
@@ -970,7 +1003,7 @@ StaticPopupDialogs["FQP_SKIP_QUEST"] = {
   whileDead = true,
   hideOnEscape = true,
   preferredIndex = 3,
-}
+})
 
 -- Removes a quest (badly defined, not found, not wanted…): it leaves the list (with the prerequisites
 -- added only for it) and the steps to come of the Roadbook are computed again; the steps done stay.
@@ -1240,7 +1273,7 @@ function CP.AutoAddSoon(id, title)
   Geo.CustomAdd(id, title)
 end
 
-StaticPopupDialogs["FQP_AUTO_ADD"] = {
+StaticPopupDialogs["FQP_AUTO_ADD"] = Trace.Popup("FQP_AUTO_ADD", {
   text = L["Add \"%s\" to the Roadbook list?"],
   button1 = L["Add"],
   button2 = L["Ignore"],
@@ -1252,7 +1285,7 @@ StaticPopupDialogs["FQP_AUTO_ADD"] = {
   whileDead = true,
   hideOnEscape = true,
   preferredIndex = 3,
-}
+})
 
 ---------------------------------------------------------------------------
 -- What ends the followed step, by its kind: handler(step, event, a1, a2)

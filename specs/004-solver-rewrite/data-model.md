@@ -9,7 +9,7 @@ Distances in yards, times in seconds, points `{ c, x, y }` (continent, world coo
 | `player` | level, xp, xpMax, rested, maxLevel, speed (spec 003 FR-021), pos, faction, class, race | game API, learned speed |
 | `xpTable` | XP per level (Classic table) | `Data/GameData.lua` |
 | `settings` | every Roadbook setting of spec 003 (times, factors, switches) | `UI/Settings.lua` `K.PARAMS` |
-| `world` | zones grid and levels, passes, flight nodes and edges (known), docks and lines, inns, flight masters, bind point, teleports `{ key, bind, p, cast, cd, ready, charges, reagent }` | `Problem.lua` (`Pb.World`, `Pb.Network`) |
+| `world` | zones grid and levels, passes, flight nodes (known, dialogue: a class flight point's flight, taken alone) and edges, docks and lines, inns, flight masters, bind point, teleports `{ key, bind, p, cast, cd, ready, charges, reagent }` | `Problem.lua` (`Pb.World`, `Pb.Network`) |
 | `quests[id]` | title, qLevel, baseXP, xpNow (game's figure, log only), reqLevel, inLog, complete, `prereq = { all, any }` (kept to the list), exclusive `{…}` | QuestieDB, quest log |
 | `steps[i]` | kind (take, obj, skill, turnin, service), quest id, points `{…}` (sampled, spec 003 FR-014; a point inside a dungeon carries its instance), escort, glue, search place index; a skill step: skill, need, have, atPickUp | `Geo.Facts` |
 | `steps[i].objective` | kind (kill, loot, use, talk, place, buy), count, sourceItem / needsSource, monsters `{ { level, rank, rate, spawns = {…}, n } }` | QuestieDB, log counts |

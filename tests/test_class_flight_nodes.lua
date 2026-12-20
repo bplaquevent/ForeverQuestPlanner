@@ -46,6 +46,8 @@ Geo.liveWorld = nil
 local W = Geo.World()
 check("world: the class node is known, its one-way path to Thunder Bluff is there",
   W.nodes[63] and W.nodes[63].known == true and W.edges[63] and W.edges[63][1][1] == 22 and W.edges[22] == nil)
+check("world: the class node's flight is offered by a dialogue, the regular one's is not",
+  W.nodes[63].dialogue == true and W.nodes[69] and W.nodes[69].dialogue == nil)
 local nodes = {}
 for _, n in pairs(W.nodes) do nodes[#nodes + 1] = n end
 local start = RouteSolver.Network.KnownStart({ world = { nodes = nodes } })

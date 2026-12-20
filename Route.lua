@@ -5,21 +5,25 @@ local _, ns = ...
 local AreaName, Dist, Geo, K, L, Print = ns.AreaName, ns.Dist, ns.Geo, ns.K, ns.L, ns.Print
 local Settings, LearnedData, LearnedChar, RouteSolver = ns.Settings, ns.LearnedData, ns.LearnedChar, ns.RouteSolver
 local TaxiCount, WorldPos = ns.TaxiCount, ns.WorldPos
-local State = ns.State
+local State, Trace = ns.State, ns.Trace
 
 ---------------------------------------------------------------------------
--- Roadbook trace: the changes of the Roadbook (plan saved or emptied, step marked, focus, list), kept per
--- character in the saved data (the last K.TRACE_MAX lines) to find out how a step got its state.
--- Off by default (Settings().traceOn, /fqp trace on).
+-- Roadbook entries of the session trace (Trace.lua): the changes of the Roadbook (plan saved or emptied,
+-- step marked, focus, list), to find out how a step got its state; `st`: the step concerned, named by its key
+-- and by its index in the saved plan, as the `plan` entries number it (travel steps have no key).
+-- Off by default (/fqp trace on).
 ---------------------------------------------------------------------------
-K.TRACE_MAX = 300
-function Geo.Trace(kind, text)
-  local st = Settings()
-  if not st.traceOn then return end -- off by default: /fqp trace on
-  st.roadbookTrace = st.roadbookTrace or {}
-  local t = st.roadbookTrace
-  t[#t + 1] = (date and date("%d/%m %H:%M:%S") or "") .. " " .. kind .. " " .. tostring(text)
-  while #t > K.TRACE_MAX do table.remove(t, 1) end
+function Geo.Trace(kind, text, st)
+  if not Trace.On() then return end
+  local index
+  local fz = st and Geo.Frozen()
+  if fz then
+    for i = 2, #fz.route do
+      if fz.route[i] == st then index = i - 1 break end
+    end
+  end
+  Trace.Add("rb", { k = kind, step = st and st.key, i = index, text = text ~= nil and tostring(text) or nil },
+    { "k", "step", "i", "text" })
 end
 
 -- One step in a few words: kind, quest, objective and count, state.
@@ -197,15 +201,26 @@ function Geo.CurrentBind()
   return nil, name
 end
 
+-- Seconds left of a cooldown from the game's start and duration (0 = ready; a duration up to `min` is the
+-- global cooldown). The game may hide them (secret values, in a fight): the end last read for `id` is used.
+local cooldownEnds = {}
+local function CooldownLeft(id, start, dur, min)
+  local now = GetTime()
+  if issecretvalue and (issecretvalue(start) or issecretvalue(dur)) then
+    return math.max(0, (cooldownEnds[id] or 0) - now)
+  end
+  local finish = (start and dur and start > 0 and dur > min) and (start + dur) or 0
+  cooldownEnds[id] = finish
+  return math.max(0, finish - now)
+end
+
 -- Seconds until the hearthstone is ready (0 = ready), nil if there is no hearthstone.
 function Geo.HearthReady()
   if Geo.ItemCount(K.HEARTHSTONE) == 0 then return nil end
   local cd = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
-  if cd and GetTime then
-    local start, dur = cd(K.HEARTHSTONE)
-    if start and dur and start > 0 and dur > 0 then return math.max(0, start + dur - GetTime()) end
-  end
-  return 0
+  if not (cd and GetTime) then return 0 end
+  local start, dur = cd(K.HEARTHSTONE)
+  return CooldownLeft("hearth", start, dur, 0)
 end
 
 -- Spell name, icon and cooldown: the C_Spell API of recent clients (Forever's client no longer has
@@ -232,8 +247,7 @@ function Geo.SpellReady(spell)
   elseif GetSpellCooldown then
     start, dur = GetSpellCooldown(spell)
   end
-  if start and dur and start > 0 and dur > 1.5 then return math.max(0, start + dur - GetTime()) end
-  return 0
+  return CooldownLeft("spell" .. tostring(spell), start, dur, 1.5)
 end
 
 function Geo.SpellKnown(spell)
@@ -317,10 +331,12 @@ function Geo.RecallState()
 end
 
 -- The ways back changed since `saved` (Geo.RecallState): one more or less, a cooldown used or
--- reset, a rune more or less, another bind location. Returns true and what changed (for the trace).
+-- reset (not one ended at its saved end), a rune more or less, another bind location. Returns true and what
+-- changed (for the trace).
 function Geo.RecallChanged(saved, now)
   if not saved then return true, "no saved state" end
   now = now or Geo.RecallState()
+  local clock = time and time() or 0
   if saved.bind ~= now.bind then return true, "bind " .. tostring(saved.bind) .. " -> " .. tostring(now.bind) end
   local a, b = saved.src or {}, now.src or {}
   for k, v in pairs(a) do
@@ -330,8 +346,10 @@ function Geo.RecallChanged(saved, now)
       return true, k .. " charges " .. tostring(v.charges) .. " -> " .. tostring(w.charges)
     end
     local sv, nv = v.ready or 0, w.ready or 0
+    -- A cooldown ended at its saved end is not a change (the plan counted on it).
+    local ended = sv ~= 0 and nv == 0 and clock >= sv - K.RECALL_TOLERANCE
     -- Usable now (0) against on cooldown: a change; both on cooldown: the end time moved.
-    if (sv == 0) ~= (nv == 0) or (sv ~= 0 and math.abs(nv - sv) > K.RECALL_TOLERANCE) then
+    if not ended and ((sv == 0) ~= (nv == 0) or (sv ~= 0 and math.abs(nv - sv) > K.RECALL_TOLERANCE)) then
       return true, k .. " ready " .. sv .. " -> " .. nv
     end
   end
