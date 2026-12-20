@@ -115,6 +115,7 @@ function T.Analyse(all)
   local focus, lastMark, lastAdapt, lastPos, prev, resting = nil, nil, nil, nil, nil, false
   -- in a fight (or the time it ended), in an instance (the game gives no position there)
   local fighting, fightEnd, inInstance = false, nil, false
+  local lastLoad -- the last entering world: the positions just after it may be read before the map is set
   -- The step an `rb` entry names: by its key, else by its index in the current plan (travel, bind, fm...
   -- steps have no key). Returns its identity, its name in the report and its plan entry.
   local function Step(f)
@@ -158,12 +159,16 @@ function T.Analyse(all)
         legStart = legStart or e.abs -- the step the travel leads to starts with it
       elseif id then
         local s = out.steps[id]
+        local before = p and byIndex[p.i - 1]
+        local planned = p and p.at and (p.at - (before and before.at or 0))
         if not s then
-          local before = p and byIndex[p.i - 1]
           s = { key = name, kind = p and p.kind or "?", start = legStart or e.abs, keyless = not f.step,
-            planned = p and p.at and (p.at - (before and before.at or 0)) }
+            planned = planned }
           out.steps[id] = s
           out.order[#out.order + 1] = s
+        elseif focus ~= s and not s.done then
+          -- focused again after another step (a recompute put it later): timed from now, as the new plan has it
+          s.start, s.planned = legStart or e.abs, planned
         end
         legStart = nil
         focus = s
@@ -206,6 +211,10 @@ function T.Analyse(all)
       fighting, fightEnd = false, e.abs
     end
     if f.inst then inInstance = f.inst ~= "none" end
+    if (e.kind == "pos" and f.why == "PLAYER_ENTERING_WORLD")
+      or (e.kind == "ev" and f.e == "PLAYER_ENTERING_WORLD") then
+      lastLoad = e.abs
+    end
     if e.kind == "pos" and f.rest then resting = f.rest == "true" end
     -- a position in an instance is stale (the entrance's): left out
     local p = e.kind == "pos" and not inInstance and Pos(e)
@@ -213,7 +222,7 @@ function T.Analyse(all)
       if lastPos and lastPos.session == p.session then
         local d = Dist(lastPos, p)
         if d and d > T.JUMP_YARDS and p.t - lastPos.t < T.JUMP_SECONDS and not T.MOVE_EVENTS[lastPos.why or ""]
-          and not T.MOVE_EVENTS[p.why or ""] then
+          and not T.MOVE_EVENTS[p.why or ""] and not (lastLoad and p.abs and p.abs - lastLoad < T.JUMP_SECONDS) then
           out.jumps[#out.jumps + 1] = { session = p.session, from = lastPos.t, to = p.t, d = d }
         end
       end
