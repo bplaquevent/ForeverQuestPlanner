@@ -105,6 +105,17 @@ describe("tools/trace.lua other cases", function()
     assert.truthy(text:find("| 1 | +02:45.0 | fm #1 Activer le vol de X | in instance |", 1, true))
   end)
 
+  it("times a step focused again after another one from its new focus and its new plan", function()
+    local text = Report("Loader-Fakerealm")
+    assert.truthy(text:find("| kill:7 | kill | 170 | 560 |", 1, true)) -- from 40.0, planned 200 - 30
+  end)
+
+  it("lists no jump in the seconds after a load, one later", function()
+    local text = Report("Loader-Fakerealm")
+    assert.falsy(text:find("| 1 | +03:25.0 | +03:28.0 |", 1, true))
+    assert.truthy(text:find("| 1 | +03:40.0 | +03:45.0 | 700 |", 1, true))
+  end)
+
   it("names a step without a key by its plan entry's text", function()
     local text = Report("Delver-Fakerealm")
     assert.truthy(text:find("| fm #1 Activer le vol de X | fm | 20 | replaced |", 1, true))

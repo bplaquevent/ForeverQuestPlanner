@@ -45,9 +45,10 @@ lua5.1 tools/trace.lua <SavedVariables file> --char <Name-Realm> [--out <file>]
   by its `plan` entry's `text` when it has one. A
   travel step has no row: its `at` is its departure, so the travel time is in the `at` of the step it leads to;
   the first travel step focused starts that step's leg. A step starts at the start of its leg, else at its `rb
-  focus`, else at the previous step's `rb mark`, and ends at its `rb mark`; actual = end − start; planned = its
-  `plan` `at` minus the previous `plan` entry's `at`. Listed when actual > planned × 1.5 + 60 s, or when the step
-  never ended ("not done"; "replaced" for a keyless step of a plan replaced by a new one).
+  focus`, else at the previous step's `rb mark`, and ends at its `rb mark`; a step focused again after another
+  step was (a recompute put it later) starts again there, with the `plan` entry of that focus; actual = end −
+  start; planned = its `plan` `at` minus the previous `plan` entry's `at`. Listed when actual > planned × 1.5 +
+  60 s, or when the step never ended ("not done"; "replaced" for a keyless step of a plan replaced by a new one).
 - **Time on the spot**: for each step, the time between the first `pos` within 50 yd of the step's last `pos`
   and the step's end.
 - **Distance walked vs straight line**: the sum of the distances between consecutive `pos` of a step (same `c`)
@@ -56,7 +57,8 @@ lua5.1 tools/trace.lua <SavedVariables file> --char <Name-Realm> [--out <file>]
 - **Positions in an instance**: from an `inst` other than `none` to the next `inst=none`, the `pos` entries are
   left out of every summary (their coordinates are stale: the game gives no position inside an instance).
 - **Jumps**: two consecutive `pos` more than 300 yd apart in under 10 s, neither of them with a `why` of control
-  lost or gained, spellcast or entering world.
+  lost or gained, spellcast or entering world, the second one not within 10 s after an entering world (the game
+  may give a position before the map is set).
 - **Recomputes and gains**: every `rb replan` / `rb adapt` with its text, and the pairs of `rb adapt` less than
   30 s apart.
 - **Deaths**: each `PLAYER_DEAD` with the step in progress and the last `pos` ("in instance" inside one).
