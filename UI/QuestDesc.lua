@@ -6,7 +6,7 @@ local _, ns = ...
 local Geo, ChainInfo, ChainText, Color, FormatNumber = ns.Geo, ns.ChainInfo, ns.ChainText, ns.Color, ns.FormatNumber
 local IsClassMeta, IsCompleted, IsInLog, IsPinned = ns.IsClassMeta, ns.IsCompleted, ns.IsInLog, ns.IsPinned
 local IsQuestComplete, IsWatched, K, L, PinIcon = ns.IsQuestComplete, ns.IsWatched, ns.K, ns.L, ns.PinIcon
-local QuestMeta = ns.QuestMeta
+local KindTitle, QuestMeta, TurnInText = ns.KindTitle, ns.QuestMeta, ns.TurnInText
 
 -- Quest state icons (textures available in every client).
 local ICON = {
@@ -111,6 +111,22 @@ function Geo.DescLine(...)
   end
   if #kept == 0 then return "" end
   return K.DESC_LINE .. table.concat(kept, Color(K.DESC.meta, K.DESC_SEP))
+end
+
+-- Title of a category of quests (QuestCategory), the same in every tab: "Dungeon: X" or a zone with its level
+-- range, the name alone for the professions and the class.
+function Geo.CategoryTitle(kind, name)
+  if K.KIND_LABEL[kind] then return Geo.WithLevel(KindTitle({ kind }, name), name) end
+  if kind == "zone" then return Geo.WithLevel(name, name) end
+  return name
+end
+
+-- Line of a quest ready to turn in (q: captured quest): whom to turn it in to, and the profession level it
+-- still needs.
+function Geo.TurnInLine(id, q)
+  local need = Geo.SkillNeed(id, q)
+  return Geo.DescLine(Color(K.DESC.action, L["Turn in to: "] .. (TurnInText(id) or q.zone or "?")),
+    need and Color(K.DESC.bad, Geo.SkillNeedText(need)) or nil)
 end
 
 -- Warning line of a quest whose QuestieDB data contradict each other (ns.QuestDoubts), or "".

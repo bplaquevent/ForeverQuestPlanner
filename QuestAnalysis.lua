@@ -1,10 +1,10 @@
--- Forever Quest Planner: what the captured quests are: kind (dungeon, raid, PvP), category, interest
--- of their rewards, quests to turn in or to abandon (Analyze).
+-- Forever Quest Planner: what a quest is: kind (dungeon, raid, PvP) and category; what the captured ones
+-- are worth: interest of their rewards, quests to abandon (Analyze).
 
 local _, ns = ...
 local AreaName, ChainInfo, ChainText, GameTag = ns.AreaName, ns.ChainInfo, ns.ChainText, ns.GameTag
 local IsClassMeta, IsProfMeta, IsProfessionHeader, K = ns.IsClassMeta, ns.IsProfMeta, ns.IsProfessionHeader, ns.K
-local L, LogEntry, LogRecord, MoneyText = ns.L, ns.LogEntry, ns.LogRecord, ns.MoneyText
+local GiverText, L, LogEntry, LogRecord, MoneyText = ns.GiverText, ns.L, ns.LogEntry, ns.LogRecord, ns.MoneyText
 local MoneyThreshold, QDB, QGet, QuestMeta, State = ns.MoneyThreshold, ns.QDB, ns.QGet, ns.QuestMeta, ns.State
 local TagKind, TrivialRange, TurnInText = ns.TagKind, ns.TrivialRange, ns.TurnInText
 
@@ -91,7 +91,7 @@ local function RemainingObjectives(q)
 end
 
 ---------------------------------------------------------------------------
--- Quest log analysis: to turn in, to abandon, groups, instances (dungeon, raid, PvP), later
+-- What a quest is: its kind (dungeon, raid, PvP) and its category, the same in every tab
 ---------------------------------------------------------------------------
 -- Localized names of the dungeons known by QuestieDB (to recognize quest log categories).
 local dungeonNameSet
@@ -106,12 +106,13 @@ local function DungeonNames()
 end
 
 -- What a quest is, when it is done in a group: kind ("pvp", "raid", "dungeon", or nil) and the name of
--- its place. The game's tag first; without it, an instance signalled by the game or QuestieDB is a
--- dungeon. tagged: the kind is the game's tag, not deduced from the instance.
+-- its place. The game's tag first; without it, an instance known to QuestieDB, or named by the game category,
+-- is a dungeon. The map of the quest is not read: it may follow the step in progress. tagged: the kind is
+-- the game's tag, not deduced from the instance.
 local function LogKind(q) -- captured quest
   local instance = q.instanceName or (q.zone and DungeonNames()[q.zone] and q.zone) or nil
-  local kind = q.gameKind or ((instance or q.isInstance) and "dungeon") or nil
-  return kind, kind and (instance or q.zone or q.mapZone) or nil, q.gameKind ~= nil
+  local kind = q.gameKind or (instance and "dungeon") or nil
+  return kind, kind and (instance or q.zone) or nil, q.gameKind ~= nil
 end
 
 local function IdKind(id) -- quest out of the log: its tag once loaded (QuestTags.lua), QuestieDB
@@ -130,7 +131,7 @@ local function QuestKind(id)
   return kind, place, tagged
 end
 
--- The kinds a set of quests shows (an instance visit, a group of available quests): all of them, in
+-- The kinds a set of quests shows (an instance visit): all of them, in
 -- K.KIND_ORDER. quests: { kind, tagged } each. A dungeon only deduced from an instance counts when no
 -- quest of the set is tagged: a battleground quest without tag does not make the set a dungeon's.
 local function SetKinds(quests)
@@ -159,44 +160,100 @@ local function KindTitle(kinds, place)
   return string.format(L["%s: %s"], KindNames(kinds), place)
 end
 
-K.LATER_GAP = 3 -- a quest more than this many levels above yours is for later (professions apart)
-
--- Category of a quest, the first that applies: "dungeon" (name), "later", "zone" Professions or
--- Class; else "zone" with no name (the caller's zone of the quest). dungeon: its name, or nil.
-local function QuestCategory(kind, place, level, plevel, isProf, isClass)
+-- Category of a quest (kind, name), the first that applies: its type and place ("dungeon", "raid", "pvp"),
+-- "prof", "class", "zone". It belongs to the quest: neither its progress, the character's level nor the
+-- other quests play a part. kind, place: its type (LogKind, IdKind), or nil; zone: its zone, or nil.
+local function QuestCategory(kind, place, isProf, isClass, zone)
   if kind then return kind, place or K.KIND_LABEL[kind] end
-  if level > plevel + K.LATER_GAP and not isProf then return "later" end
-  if isProf then return "zone", L["Professions"] end
-  if isClass then return "zone", L["Class"] end
-  return "zone", nil
+  if isProf then return "prof", L["Professions"] end
+  if isClass then return "class", L["Class"] end
+  return "zone", zone or L["No zone"]
 end
 
+-- Whether a captured quest is a class one, a profession one: its game category, or QuestieDB.
+local function LogClassProf(q)
+  local m = QuestMeta(q.id)
+  local isClass = (q.zone == UnitClass("player")) or (m and IsClassMeta(m)) or false
+  local isProf = IsProfessionHeader(q.zone) or (m and IsProfMeta(m)) or false
+  return isClass, isProf
+end
+
+-- Category of a captured quest; its zone is its game category (the header of the game's quest log).
+local function LogCategory(q)
+  local kind, place = LogKind(q)
+  local isClass, isProf = LogClassProf(q)
+  return QuestCategory(kind, place, isProf, isClass, q.zone)
+end
+
+-- Category of a quest out of the log; its zone is QuestieDB's, or without one its quest giver's.
+local function IdCategory(id)
+  local kind, place = IdKind(id)
+  local m = QuestMeta(id)
+  local sort = QGet(QDB.Quest, id, "zoneOrSort") or 0
+  local zone = sort > 0 and AreaName(sort) or nil
+  if not zone then
+    local _, giverZone = GiverText(QGet(QDB.Quest, id, "startedBy"))
+    zone = giverZone
+  end
+  return QuestCategory(kind, place, m and IsProfMeta(m), m and IsClassMeta(m), zone)
+end
+
+-- The quests under their categories: { { kind, name, key (its identity), quests } }, the categories in the
+-- order met, the quests in the order given. categoryOf(quest): its kind and name.
+local function GroupByCategory(quests, categoryOf)
+  local cats, byKey = {}, {}
+  for _, q in ipairs(quests) do
+    local kind, name = categoryOf(q)
+    local key = kind .. ":" .. (name or "")
+    local c = byKey[key]
+    if not c then
+      c = { kind = kind, name = name, key = key, quests = {} }
+      byKey[key] = c
+      cats[#cats + 1] = c
+    end
+    c.quests[#c.quests + 1] = q
+  end
+  return cats
+end
+
+-- Order of the categories in the Quest log and Roadbook tabs (table.sort): turned in ("done", Roadbook
+-- only); zones, professions and class; dungeons, raids and PvP. The most quests first, then by name.
+local CATEGORY_RANK = { done = 1, zone = 2, prof = 2, class = 2, dungeon = 3, raid = 3, pvp = 3 }
+local function CompareCategories(x, y)
+  local rx, ry = CATEGORY_RANK[x.kind], CATEGORY_RANK[y.kind]
+  if rx ~= ry then return rx < ry end
+  if #x.quests ~= #y.quests then return #x.quests > #y.quests end
+  if x.name ~= y.name then return tostring(x.name) < tostring(y.name) end
+  return x.key < y.key
+end
+
+---------------------------------------------------------------------------
+-- Quest log analysis: the quests by category, those to abandon
+---------------------------------------------------------------------------
 -- Analysis of the last quest log capture, without capturing: the caller captures first (Snapshot)
--- when it needs the log as it is now.
+-- when it needs the log as it is now. Returns { count, abandon = { { quest, reason } }, categories (every
+-- quest of the log, GroupByCategory) }.
 local function Analyze()
   local e = LogRecord()
-  local result = { abandon = {}, turnIn = {}, groups = {}, later = {}, instances = {} }
+  local result = { abandon = {}, categories = {} }
   State.abandonIds = {} -- for the icon in front of the titles (Geo.ToAbandon)
-  local byInstance = {}
   if not e then return result end
   result.count = #e.quests
 
   local plevel = UnitLevel("player")
-  local className = UnitClass("player")
   local range = TrivialRange()
-  local byZone = {}
+  local quests = {}
 
   for _, captured in ipairs(e.quests) do
     -- a copy: what the analysis adds (_chain, _abandon…) never goes into the saved data
     local q = {}
     for k, v in pairs(captured) do q[k] = v end
+    quests[#quests + 1] = q
     local level = q.level or 0
-    local m = QuestMeta(q.id)
-    local isClass = (q.zone == className) or (m and IsClassMeta(m)) or false
-    local isProf = IsProfessionHeader(q.zone) or (m and IsProfMeta(m)) or false
+    local isClass, isProf = LogClassProf(q)
     local trivial = level > 0 and level < plevel - range
     local xpUseful = not trivial and (q.xp == nil or q.xp > 0)
-    local chain = m and ChainInfo(q.id, plevel, range)
+    local chain = QuestMeta(q.id) and ChainInfo(q.id, plevel, range)
     local chainUseful = chain and chain.count > 0 and (chain.useful or chain.hasClass or chain.hasProf) or false
     local itemReason, itemUnknown = GetRewardInterest(q.id)
     local moneyUseful = (q.money or 0) >= MoneyThreshold(plevel)
@@ -206,63 +263,35 @@ local function Analyze()
     q._turnIn = TurnInText(q.id)
 
     q._abandon = nil
-    if q.complete then
-      result.turnIn[#result.turnIn + 1] = q
-    else
+    if not q.complete then
       if q.failed then
         q._abandon = L["Failed quest"]
       elseif not (isClass or isProf or xpUseful or itemReason or itemUnknown or chainUseful or moneyUseful) then
-      local why = {}
-      why[#why + 1] = trivial and string.format(L["gray (level %d)"], level) or L["no XP"]
-      why[#why + 1] = L["no useful item"]
-      why[#why + 1] = (q.money and q.money > 0) and string.format(L["little money (%s)"], MoneyText(q.money))
-        or L["no money"]
-      if chain and chain.count > 0 then
-        why[#why + 1] = string.format(L["gray follow-up (%d quest(s))"], chain.count)
-      else
-        why[#why + 1] = L["no follow-up"]
-      end
+        local why = {}
+        why[#why + 1] = trivial and string.format(L["gray (level %d)"], level) or L["no XP"]
+        why[#why + 1] = L["no useful item"]
+        why[#why + 1] = (q.money and q.money > 0) and string.format(L["little money (%s)"], MoneyText(q.money))
+          or L["no money"]
+        if chain and chain.count > 0 then
+          why[#why + 1] = string.format(L["gray follow-up (%d quest(s))"], chain.count)
+        else
+          why[#why + 1] = L["no follow-up"]
+        end
         q._abandon = table.concat(why, ", ")
       end
       if q._abandon then
         result.abandon[#result.abandon + 1] = { quest = q, reason = q._abandon }
         State.abandonIds[q.id] = true
       end
-      local questKind, place = LogKind(q)
-      local kind, name = QuestCategory(questKind, place, level, plevel, isProf, isClass)
-      if questKind then
-        local g = byInstance[kind .. ":" .. name]
-        if not g then
-          g = { kind = kind, name = name, quests = {} }
-          byInstance[kind .. ":" .. name] = g
-          result.instances[#result.instances + 1] = g
-        end
-        g.quests[#g.quests + 1] = q
-      elseif kind == "later" then
-        result.later[#result.later + 1] = q
-      else
-        local key = name or q.mapZone or q.zone or L["No zone"]
-        local g = byZone[key]
-        if not g then
-          g = { name = key, quests = {} }
-          byZone[key] = g
-          result.groups[#result.groups + 1] = g
-        end
-        g.quests[#g.quests + 1] = q
-      end
     end
   end
 
-  table.sort(result.groups, function(a, b)
-    if #a.quests ~= #b.quests then return #a.quests > #b.quests end
-    return a.name < b.name
-  end)
-  table.sort(result.instances, function(a, b)
-    if #a.quests ~= #b.quests then return #a.quests > #b.quests end
-    return a.name < b.name
-  end)
-  for _, g in ipairs(result.instances) do
-    table.sort(g.quests, function(a, b) return (a.level or 0) < (b.level or 0) end)
+  result.categories = GroupByCategory(quests, LogCategory)
+  table.sort(result.categories, CompareCategories)
+  for _, c in ipairs(result.categories) do
+    if K.KIND_LABEL[c.kind] then
+      table.sort(c.quests, function(a, b) return (a.level or 0) < (b.level or 0) end)
+    end
   end
   return result
 end
@@ -270,4 +299,6 @@ end
 -- Shared with the next files.
 ns.Analyze, ns.GetItemInfoCompat, ns.IdKind, ns.LogKind = Analyze, GetItemInfoCompat, IdKind, LogKind
 ns.QuestCategory, ns.QuestKind, ns.RemainingObjectives = QuestCategory, QuestKind, RemainingObjectives
-ns.KindNames, ns.KindTitle, ns.SetKinds = KindNames, KindTitle, SetKinds
+ns.KindTitle, ns.SetKinds = KindTitle, SetKinds
+ns.CompareCategories, ns.GroupByCategory = CompareCategories, GroupByCategory
+ns.IdCategory, ns.LogCategory = IdCategory, LogCategory

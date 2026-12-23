@@ -27,10 +27,8 @@ ns.QDB.Quest, ns.QDB.Npc, ns.QDB.Item, ns.QDB.Object = { Get = function() end },
 ns.QDB.dungeons, ns.QDB.dungeonOf = {}, {}
 
 local function count(a)
-  local n = #a.turnIn + #a.later
-  for _, list in ipairs({ a.groups, a.instances }) do
-    for _, g in ipairs(list) do n = n + #g.quests end
-  end
+  local n = 0
+  for _, c in ipairs(a.categories) do n = n + #c.quests end
   return n
 end
 

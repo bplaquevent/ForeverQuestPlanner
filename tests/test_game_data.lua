@@ -195,8 +195,7 @@ local function offHand(link)
   env.GetNumQuestLogChoices = function() return 0 end
   env.GetQuestLogItemLink = function() return link end
   env.GetQuestLogRewardInfo = function() return nil, nil, nil, nil, true end
-  local q = ns.Analyze().turnIn[1]
-  return q and q._itemReason
+  return ns.Analyze().categories[1].quests[1]._itemReason
 end
 check("off hand worse than the two-hand weapon: no upgrade", offHand("orb") == nil)
 check("off hand better than the two-hand weapon: upgrade", offHand("big") ~= nil)

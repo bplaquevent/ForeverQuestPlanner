@@ -50,6 +50,7 @@ local function RoadbookQuestText(it)
     Geo.DescLine(status, unpack(notes))
   local rest = q and not q.complete and RemainingObjectives(q) or ""
   if rest ~= "" then text = text .. Geo.DescLine(Color(D.action, rest)) end
+  if q and q.complete and not it.done then text = text .. Geo.TurnInLine(it.id, q) end
   text = text .. Geo.DoubtLine(it.doubts)
   if not it.forPlayer then text = text .. Geo.DescLine(Color(D.bad, L["not for your class or race"])) end
   if it.unplanned then
@@ -90,14 +91,9 @@ function Geo.RoadbookQuestItems(items, fz, query)
     end
   end
   if #shown == 0 then return 0, listed end
-  local LABEL = { done = L["Turned in"], turnin = L["To turn in"], singles = L["Doable single quests"],
-    later = L["Later - level too high"] }
   local following = CP.CurrentFocus() ~= nil
   for _, c in ipairs(Geo.RoadbookCategories(shown)) do
-    local label
-    if c.kind == "zone" then label = Geo.WithLevel(c.name, c.name)
-    elseif K.KIND_LABEL[c.kind] then label = Geo.WithLevel(ns.KindTitle({ c.kind }, c.name), c.name)
-    else label = LABEL[c.kind] end
+    local label = c.kind == "done" and L["Turned in"] or Geo.CategoryTitle(c.kind, c.name)
     -- "Remove all" on a category (not the turned in ones: nothing left to remove).
     local b3
     if c.kind ~= "done" then
