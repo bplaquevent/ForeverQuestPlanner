@@ -114,7 +114,7 @@ function Geo.DescLine(...)
 end
 
 -- Title of a category of quests (QuestCategory), the same in every tab: "Dungeon: X" or a zone with its level
--- range, the name alone for the professions and the class.
+-- range, the name alone for the others (class, professions, seasonal).
 function Geo.CategoryTitle(kind, name)
   if K.KIND_LABEL[kind] then return Geo.WithLevel(KindTitle({ kind }, name), name) end
   if kind == "zone" then return Geo.WithLevel(name, name) end

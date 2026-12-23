@@ -5,6 +5,7 @@ local _, ns = ...
 local AreaName, ChainInfo, ChainText, GameTag = ns.AreaName, ns.ChainInfo, ns.ChainText, ns.GameTag
 local IsClassMeta, IsProfMeta, IsProfessionHeader, K = ns.IsClassMeta, ns.IsProfMeta, ns.IsProfessionHeader, ns.K
 local GiverText, L, LogEntry, LogRecord, MoneyText = ns.GiverText, ns.L, ns.LogEntry, ns.LogRecord, ns.MoneyText
+local IsEventMeta, Normalize = ns.IsEventMeta, ns.Normalize
 local MoneyThreshold, QDB, QGet, QuestMeta, State = ns.MoneyThreshold, ns.QDB, ns.QGet, ns.QuestMeta, ns.State
 local TagKind, TrivialRange, TurnInText = ns.TagKind, ns.TrivialRange, ns.TurnInText
 
@@ -161,12 +162,14 @@ local function KindTitle(kinds, place)
 end
 
 -- Category of a quest (kind, name), the first that applies: its type and place ("dungeon", "raid", "pvp"),
--- "prof", "class", "zone". It belongs to the quest: neither its progress, the character's level nor the
--- other quests play a part. kind, place: its type (LogKind, IdKind), or nil; zone: its zone, or nil.
-local function QuestCategory(kind, place, isProf, isClass, zone)
+-- "prof", "class", "event" (world events), "zone". It belongs to the quest: neither its progress, the
+-- character's level nor the other quests play a part. kind, place: its type (LogKind, IdKind), or nil;
+-- zone: its zone, or nil.
+local function QuestCategory(kind, place, isProf, isClass, isEvent, zone)
   if kind then return kind, place or K.KIND_LABEL[kind] end
   if isProf then return "prof", L["Professions"] end
   if isClass then return "class", L["Class"] end
+  if isEvent then return "event", L["Seasonal"] end
   return "zone", zone or L["No zone"]
 end
 
@@ -182,7 +185,8 @@ end
 local function LogCategory(q)
   local kind, place = LogKind(q)
   local isClass, isProf = LogClassProf(q)
-  return QuestCategory(kind, place, isProf, isClass, q.zone)
+  local m = QuestMeta(q.id)
+  return QuestCategory(kind, place, isProf, isClass, m and IsEventMeta(m), q.zone)
 end
 
 -- Category of a quest out of the log; its zone is QuestieDB's, or without one its quest giver's.
@@ -195,7 +199,7 @@ local function IdCategory(id)
     local _, giverZone = GiverText(QGet(QDB.Quest, id, "startedBy"))
     zone = giverZone
   end
-  return QuestCategory(kind, place, m and IsProfMeta(m), m and IsClassMeta(m), zone)
+  return QuestCategory(kind, place, m and IsProfMeta(m), m and IsClassMeta(m), m and IsEventMeta(m), zone)
 end
 
 -- The quests under their categories: { { kind, name, key (its identity), quests } }, the categories in the
@@ -216,14 +220,14 @@ local function GroupByCategory(quests, categoryOf)
   return cats
 end
 
--- Order of the categories in the Quest log and Roadbook tabs (table.sort): turned in ("done", Roadbook
--- only); zones, professions and class; dungeons, raids and PvP. The most quests first, then by name.
-local CATEGORY_RANK = { done = 1, zone = 2, prof = 2, class = 2, dungeon = 3, raid = 3, pvp = 3 }
+-- Order of the categories, the same in every tab (table.sort): by type ("done", turned in: Roadbook tab only),
+-- then alphabetical. It does not depend on their number of quests.
+local CATEGORY_RANK = { done = 1, class = 2, event = 3, zone = 4, dungeon = 5, raid = 6, pvp = 7, prof = 8 }
 local function CompareCategories(x, y)
   local rx, ry = CATEGORY_RANK[x.kind], CATEGORY_RANK[y.kind]
   if rx ~= ry then return rx < ry end
-  if #x.quests ~= #y.quests then return #x.quests > #y.quests end
-  if x.name ~= y.name then return tostring(x.name) < tostring(y.name) end
+  local nx, ny = Normalize(x.name or ""), Normalize(y.name or "")
+  if nx ~= ny then return nx < ny end
   return x.key < y.key
 end
 

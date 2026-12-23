@@ -477,6 +477,7 @@ L["Scanning available quests: \"Available quests\" will fill in."] =
   "Analyse des quêtes disponibles en cours : « Quêtes disponibles » va se compléter."
 L["Scanning the QuestieDB database…"] = "Analyse de la base QuestieDB en cours…"
 L["Search…"] = "Rechercher…"
+L["Seasonal"] = "Saisonnier"
 L["Sell and buy: "] = "Vendre et acheter : "
 L["Service cancelled. "] = "Service annulé. "
 L["Service done"] = "Service rendu"

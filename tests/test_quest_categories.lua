@@ -35,6 +35,7 @@ local QUESTS = {
   [10] = { zone = "Foret", zoneOrSort = 10 },
   [11] = { zone = "Ailleurs", zoneOrSort = 10 }, -- the game and QuestieDB give different zones
   [12] = { zone = "Foret", zoneOrSort = 10, level = 5, xp = 0 }, -- recommended for abandoning
+  [13] = { zone = "Saisonnier", zoneOrSort = -22 }, -- a world event's, its giver in Marais
 }
 local complete, failed, turnedIn, tagLoaded, logIds = {}, {}, {}, {}, {}
 local plevel = 30
@@ -134,12 +135,14 @@ ns.panels.groups, ns.panels.avail = {}, {}
 local function pair(kind, name) return tostring(kind) .. "/" .. tostring(name) end
 local function same(what, got, expected) check(what .. ": " .. got .. ", expected " .. expected, got == expected) end
 local PROF, CLASS, NONE = "prof/" .. L["Professions"], "class/" .. L["Class"], "zone/" .. L["No zone"]
+local EVENT = "event/Saisonnier"
 
-same("rule: type and place first", pair(ns.QuestCategory("raid", "X", true, true, "Z")), "raid/X")
+same("rule: type and place first", pair(ns.QuestCategory("raid", "X", true, true, true, "Z")), "raid/X")
 same("rule: a type without place takes its name", pair(ns.QuestCategory("pvp", nil)), "pvp/JcJ")
-same("rule: profession before class", pair(ns.QuestCategory(nil, nil, true, true, "Z")), PROF)
-same("rule: class before zone", pair(ns.QuestCategory(nil, nil, false, true, "Z")), CLASS)
-same("rule: zone", pair(ns.QuestCategory(nil, nil, false, false, "Z")), "zone/Z")
+same("rule: profession before class", pair(ns.QuestCategory(nil, nil, true, true, true, "Z")), PROF)
+same("rule: class before seasonal", pair(ns.QuestCategory(nil, nil, false, true, true, "Z")), CLASS)
+same("rule: seasonal before zone", pair(ns.QuestCategory(nil, nil, false, false, true, "Z")), EVENT)
+same("rule: zone", pair(ns.QuestCategory(nil, nil, false, false, false, "Z")), "zone/Z")
 same("rule: no zone", pair(ns.QuestCategory()), NONE)
 
 local function logCategory(q) return pair(ns.LogCategory(q)) end
@@ -155,6 +158,8 @@ same("database: zone", pair(ns.IdCategory(1)), "zone/Foret")
 same("database: zone of the giver", pair(ns.IdCategory(7)), "zone/Marais")
 same("database: profession", pair(ns.IdCategory(3)), PROF)
 same("database: class", pair(ns.IdCategory(4)), CLASS)
+same("database: seasonal, not its giver's zone", pair(ns.IdCategory(13)), EVENT)
+same("log: seasonal", logCategory({ id = 13, zone = "Saisonnier" }), EVENT)
 same("database: unknown quest", pair(ns.IdCategory(9)), NONE)
 same("class quest in a dungeon, database", pair(ns.IdCategory(5)), "dungeon/La Mine")
 same("class quest in a dungeon, log", logCategory({ id = 5, zone = "Chaman", instanceName = "La Mine" }),
@@ -184,12 +189,12 @@ local function cat(kind, name, n)
   return { kind = kind, name = name, key = kind .. ":" .. (name or ""), quests = quests }
 end
 local sorted = { cat("raid", "R", 9), cat("dungeon", "D", 2), cat("pvp", "D", 2), cat("zone", "Z", 1), cat("class",
-  "C", 3), cat("zone", "A", 1), cat("prof", "A", 1), cat("done", nil, 1) }
+  "C", 3), cat("zone", "Île", 5), cat("zone", "a", 1), cat("prof", "A", 9), cat("done", nil, 1), cat("event", "S", 1) }
 table.sort(sorted, ns.CompareCategories)
 local keys = {}
 for i, c in ipairs(sorted) do keys[i] = c.key end
 same("order of the categories", table.concat(keys, " "),
-  "done: class:C prof:A zone:A zone:Z raid:R dungeon:D pvp:D")
+  "done: class:C event:S zone:a zone:Île zone:Z dungeon:D raid:R pvp:D prof:A")
 
 same("title: dungeon", Geo.CategoryTitle("dungeon", "X"), "Donjon : X [n]")
 same("title: zone", Geo.CategoryTitle("zone", "Z"), "Z [n]")
@@ -331,6 +336,15 @@ check("Roadbook: \"Remove all\" only", rforest.b3.text == "remove" and listed(rf
   and not rforest.b1 and not rforest.b2)
 check("Roadbook: title of a dungeon", has(rhead["rbq:dungeon:La Mine"].label, "Donjon : La Mine [n]"))
 
+-- FR-013: one order in every tab
+local IN_ORDER = "class:" .. L["Class"] .. " event:Saisonnier zone:Foret zone:Marais zone:Plaine" ..
+  " dungeon:La Mine prof:" .. L["Professions"]
+setLog({ 3, 2, 6, 7, 13, 1, 10, 4 })
+local _, _, _, logOrder = questLog()
+same("order of the quest log", table.concat(logOrder, " "), IN_ORDER)
+local _, _, _, bookOrder = roadbook({ 3, 2, 6, 7, 13, 1, 10, 4 })
+same("order of the Roadbook", table.concat(bookOrder, " "):gsub("rbq:", ""), IN_ORDER)
+
 -- User story 2: a category does not depend on the other quests
 setLog({ 6, 1, 10, 2 })
 local two, _, twoHeads = questLog()
@@ -398,7 +412,9 @@ end
 
 bulk = {}
 ns.RenderAvailable()
-local _, _, availHead = read(shown.avail)
+local _, _, availHead, availOrder = read(shown.avail)
+same("order of the Available tab", table.concat(availOrder, " "), "class:" .. L["Class"] ..
+  " zone:Foret zone:Marais dungeon:La Mine prof:" .. L["Professions"])
 local mine = availHead["dungeon:La Mine"]
 check("available: title, level range and number", has(mine.label, "Donjon : La Mine [n] - ") and has(mine.label, "2 "))
 check("available: buttons of the quests of the category", listed(mine.b1) == "2+5" and listed(mine.b2) == "2+5"

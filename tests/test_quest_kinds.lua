@@ -204,11 +204,11 @@ local list = {
   { id = 7, name = "g", level = 1, area = "Sombrelances", kind = "pvp", tagged = true },
 }
 local all = groups(list, "all")
-check("all: " .. all, all == "Bassin=dungeon:1 Coeur=raid:1 La Mine=dungeon:1 Foret=zone:1 Bassin=pvp:1 " ..
+check("all: " .. all, all == "Foret=zone:1 Bassin=dungeon:1 La Mine=dungeon:1 Coeur=raid:1 Bassin=pvp:1 " ..
   "Foret=pvp:1 Sombrelances=pvp:1")
 local d = groups(list, "dungeon")
 check("dungeon filter includes raids, not PvP: " .. d,
-  d == "Bassin=dungeon:1 Coeur=raid:1 La Mine=dungeon:1")
+  d == "Bassin=dungeon:1 La Mine=dungeon:1 Coeur=raid:1")
 local p = groups(list, "pvp")
 check("PvP filter: " .. p, p == "Bassin=pvp:1 Foret=pvp:1 Sombrelances=pvp:1")
 local mixed = groups({
@@ -219,7 +219,7 @@ local mixed = groups({
   { id = 5, name = "e", level = 1, area = "Plaine", kind = "dungeon", tagged = true },
 }, "all")
 check("one category for each type of a place: " .. mixed,
-  mixed == "Lieu=dungeon:1 Lieu=raid:1 Plaine=dungeon:1 Lieu=pvp:1 Plaine=pvp:1")
+  mixed == "Lieu=dungeon:1 Plaine=dungeon:1 Lieu=raid:1 Lieu=pvp:1 Plaine=pvp:1")
 
 -- 10. labels
 check("category of a kind", select(1, ns.QuestCategory("raid", "X")) == "raid" and select(2,

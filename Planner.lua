@@ -8,9 +8,9 @@ local QuestTargets, AllPrereqs, RemainingTargets = ns.QuestTargets, ns.AllPrereq
 local Settings, StartPoints, State = ns.Settings, ns.StartPoints, ns.State
 local TurnInText = ns.TurnInText
 local WorldPos, scan, LogQuests, SkillName = ns.WorldPos, ns.scan, ns.LogQuests, ns.SkillName
-local LogEntry, Normalize, GeoReady = ns.LogEntry, ns.Normalize, ns.GeoReady
+local LogEntry, GeoReady = ns.LogEntry, ns.GeoReady
 local RequestQuestTags, QuestTagsSettled = ns.RequestQuestTags, ns.QuestTagsSettled
-local GroupByCategory, QuestCategory = ns.GroupByCategory, ns.QuestCategory
+local CompareCategories, GroupByCategory, QuestCategory = ns.CompareCategories, ns.GroupByCategory, ns.QuestCategory
 local Guard, Told = ns.Guard, ns.Told
 
 ---------------------------------------------------------------------------
@@ -542,18 +542,16 @@ local function CurrentZoneNames()
   return names
 end
 
--- Order of the categories of the Available tab.
-local AVAILABLE_RANK = { class = 1, prof = 2, dungeon = 3, raid = 3, zone = 4, pvp = 5 }
-
--- Category of an available quest (an entry of the scan, Available.lua: it holds what IdCategory reads).
+-- Category of an available quest (an entry of the scan, Available.lua: it holds what IdCategory reads; the scan
+-- leaves the world events' quests out).
 local function EntryCategory(e)
-  return QuestCategory(e.kind, e.instance or e.area, e.isProf, e.isClass, e.area or e.starterZone)
+  return QuestCategory(e.kind, e.instance or e.area, e.isProf, e.isClass, false, e.area or e.starterZone)
 end
 
 -- The available quests (scan.entries) a filter of the "Available" tab shows, under their categories (the
 -- same under every filter). filter: "all", "zone", "dungeon", "pvp", "class", "custom" (the Roadbook list);
 -- matches(entry): the search, optional; showLow: low-level quests too. Returns the categories
--- (GroupByCategory, quests = entries) in their order, then alphabetical, and the number of quests.
+-- (GroupByCategory, quests = entries) in their order (CompareCategories), and the number of quests.
 function Geo.AvailableGroups(filter, matches, showLow)
   local zoneNames = filter == "zone" and CurrentZoneNames() or nil
   local hereMaps = filter == "zone" and CurrentMapSet() or {}
@@ -585,13 +583,7 @@ function Geo.AvailableGroups(filter, matches, showLow)
     if Select(e) and (not matches or matches(e)) then kept[#kept + 1] = e end
   end
   local groups = GroupByCategory(kept, EntryCategory)
-  table.sort(groups, function(a, b)
-    local ra, rb = AVAILABLE_RANK[a.kind], AVAILABLE_RANK[b.kind]
-    if ra ~= rb then return ra < rb end
-    local na, nb = Normalize(a.name), Normalize(b.name)
-    if na ~= nb then return na < nb end
-    return a.key < b.key
-  end)
+  table.sort(groups, CompareCategories)
   return groups, #kept
 end
 
