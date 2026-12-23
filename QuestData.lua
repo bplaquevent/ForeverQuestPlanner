@@ -160,6 +160,11 @@ local function IsProfMeta(m)
   return PROF_SORTS[m.sort] or (m.skill ~= nil) or false
 end
 
+-- Quest of a world event (QuestieDB's quest categories).
+local function IsEventMeta(m)
+  return EVENT_SORTS[m.sort] or false
+end
+
 local function AllowedForPlayer(m, classBit, raceBit)
   if m.races ~= 0 and raceBit and not HasBit(m.races, raceBit) then return false end
   if m.classes ~= 0 and classBit and not HasBit(m.classes, classBit) then return false end
@@ -357,6 +362,7 @@ end
 ns.AllIds, ns.AllPrereqs, ns.AreaName, ns.ChainInfo, ns.ChainText = AllIds, AllPrereqs, AreaName, ChainInfo, ChainText
 ns.DBXP, ns.EVENT_SORTS, ns.GiverText, ns.InitDeps = DBXP, EVENT_SORTS, GiverText, InitDeps
 ns.IsClassMeta, ns.IsProfMeta, ns.IsProfessionHeader = IsClassMeta, IsProfMeta, IsProfessionHeader
+ns.IsEventMeta = IsEventMeta
 ns.NextQuests, ns.NpcFriendly, ns.PlayerBits, ns.PlayerFaction = NextQuests, NpcFriendly, PlayerBits, PlayerFaction
 ns.PlayerSkills, ns.QDB, ns.QGet, ns.QuestAllowed, ns.QuestMeta = PlayerSkills, QDB, QGet, QuestAllowed, QuestMeta
 ns.QuestPrereqs, ns.SkillName, ns.TurnInText = QuestPrereqs, SkillName, TurnInText

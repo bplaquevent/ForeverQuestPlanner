@@ -8,9 +8,9 @@ local QuestTargets, AllPrereqs, RemainingTargets = ns.QuestTargets, ns.AllPrereq
 local Settings, StartPoints, State = ns.Settings, ns.StartPoints, ns.State
 local TurnInText = ns.TurnInText
 local WorldPos, scan, LogQuests, SkillName = ns.WorldPos, ns.scan, ns.LogQuests, ns.SkillName
-local LogEntry, Normalize, GeoReady = ns.LogEntry, ns.Normalize, ns.GeoReady
+local LogEntry, GeoReady = ns.LogEntry, ns.GeoReady
 local RequestQuestTags, QuestTagsSettled = ns.RequestQuestTags, ns.QuestTagsSettled
-local SetKinds = ns.SetKinds
+local CompareCategories, GroupByCategory, QuestCategory = ns.CompareCategories, ns.GroupByCategory, ns.QuestCategory
 local Guard, Told = ns.Guard, ns.Told
 
 ---------------------------------------------------------------------------
@@ -542,23 +542,16 @@ local function CurrentZoneNames()
   return names
 end
 
--- Kinds of a group of available quests (SetKinds), or nil. A group takes them when it is an instance's
--- (g.instance), or when all its quests have a kind (a zone is not turned into a PvP one by one quest).
-local function GroupKinds(g)
-  if not g.instance then
-    for _, e in ipairs(g.list) do
-      if not e.kind then return nil end
-    end
-  end
-  local kinds = SetKinds(g.list)
-  return #kinds > 0 and kinds or nil
+-- Category of an available quest (an entry of the scan, Available.lua: it holds what IdCategory reads; the scan
+-- leaves the world events' quests out).
+local function EntryCategory(e)
+  return QuestCategory(e.kind, e.instance or e.area, e.isProf, e.isClass, false, e.area or e.starterZone)
 end
 
--- The available quests (scan.entries) a filter of the "Available" tab shows, grouped, the groups in
--- their order. filter: "all", "zone", "dungeon", "pvp", "class", "custom" (the Roadbook list);
--- matches(entry): the search, optional; showLow: low-level quests too. Returns the groups
--- ({ name, kind ("zone", "dungeon", "raid", "pvp", "class"), kinds (all of them, or nil), list = entries }) and the
--- number of quests.
+-- The available quests (scan.entries) a filter of the "Available" tab shows, under their categories (the
+-- same under every filter). filter: "all", "zone", "dungeon", "pvp", "class", "custom" (the Roadbook list);
+-- matches(entry): the search, optional; showLow: low-level quests too. Returns the categories
+-- (GroupByCategory, quests = entries) in their order (CompareCategories), and the number of quests.
 function Geo.AvailableGroups(filter, matches, showLow)
   local zoneNames = filter == "zone" and CurrentZoneNames() or nil
   local hereMaps = filter == "zone" and CurrentMapSet() or {}
@@ -569,67 +562,29 @@ function Geo.AvailableGroups(filter, matches, showLow)
     end
     return false
   end
-  local groups, byKey, total = {}, {}, 0
-  -- The groups apart from the places: id (never a place's name) -> title and place in the list.
-  local special = { ["#class"] = { name = L["Class"], rank = 1 }, ["#prof"] = { name = L["Professions"], rank = 2 } }
-  local function Place(e) return e.instance or e.area or e.starterZone or L["Other"] end
-  local function ClassOrPlace(e)
-    return (e.isClass and "#class") or (e.isProf and "#prof") or Place(e)
-  end
-  -- Whether the filter keeps the entry, and the key of its group.
-  local function Select(e)
-    if filter == "custom" then return Geo.InCustom(e.id), ClassOrPlace(e) end
+  local function Select(e) -- whether the filter keeps the entry
+    if filter == "custom" then return Geo.InCustom(e.id) end
     -- low-level quest hidden ("Low-level quests" option), or not at the required level yet
     if (e.lowLevel and not showLow) or e.future then return false end
     if filter == "zone" then
       return StartsHere(e) or (e.area and zoneNames[e.area]) or (e.starterZone and zoneNames[e.starterZone])
-        or (e.instance and zoneNames[e.instance]), Place(e)
+        or (e.instance and zoneNames[e.instance])
     elseif filter == "dungeon" then
-      return e.kind == "dungeon" or e.kind == "raid", Place(e) -- PvP has its own filter
+      return e.kind == "dungeon" or e.kind == "raid" -- PvP has its own filter
     elseif filter == "pvp" then
-      return e.kind == "pvp", Place(e)
+      return e.kind == "pvp"
     elseif filter == "class" then
-      return e.isClass or e.isProf, e.isClass and "#class" or "#prof"
+      return e.isClass or e.isProf
     end
-    -- "All": class and profession quests in their own groups (some are not tied to a place,
-    -- e.g. the Forever "Crafting" writs), the others by zone.
-    return true, ClassOrPlace(e)
+    return true
   end
+  local kept = {}
   for _, e in ipairs(scan.entries) do
-    local keep, key = Select(e)
-    if keep and (not matches or matches(e)) then
-      local g = byKey[key]
-      if not g then
-        local s = special[key]
-        g = { name = s and s.name or key, rank = s and s.rank, kind = s and "class" or "zone", list = {} }
-        byKey[key] = g
-        groups[#groups + 1] = g
-      end
-      g.list[#g.list + 1] = e
-      total = total + 1
-      if e.instance and key == e.instance then g.instance = true end
-    end
+    if Select(e) and (not matches or matches(e)) then kept[#kept + 1] = e end
   end
-  -- The kinds of the groups of places: named in their title, the first one colouring and placing them.
-  for _, g in ipairs(groups) do
-    if not g.rank then
-      g.kinds = GroupKinds(g)
-      g.kind = g.kinds and g.kinds[1] or g.kind
-    end
-  end
-  -- Order of the groups: class, professions, dungeons, standard zones, PvP; then alphabetical.
-  local function Rank(g)
-    if g.rank then return g.rank end -- class, professions
-    if g.kind == "pvp" then return 5 end
-    if g.kind == "dungeon" or g.kind == "raid" then return 3 end
-    return 4
-  end
-  table.sort(groups, function(a, b)
-    local ra, rb = Rank(a), Rank(b)
-    if ra ~= rb then return ra < rb end
-    return Normalize(a.name) < Normalize(b.name)
-  end)
-  return groups, total
+  local groups = GroupByCategory(kept, EntryCategory)
+  table.sort(groups, CompareCategories)
+  return groups, #kept
 end
 
 -- Shared with the next files.

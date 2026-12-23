@@ -9,6 +9,13 @@ cd "$(dirname "$0")/.." || exit 1
 image=forever-quest-planner-test
 docker build -q -t "$image" tools/docker >/dev/null || exit 1
 [ $# -gt 0 ] || set -- sh -c 'tools/check.sh && tests/run.sh'
+# In a Git worktree the Git folder is outside the sources: mounted too, read-only, at its own path.
+common=$(git rev-parse --path-format=absolute --git-common-dir) || exit 1
+set -- -w /work "$image" "$@"
+case "$common" in
+  "$PWD"/*) ;;
+  *) set -- -v "$common:$common:ro" "$@" ;;
+esac
 exec docker run --rm --network none --read-only --tmpfs /tmp --cap-drop all \
   --security-opt no-new-privileges --memory 1g --cpus 2 --ulimit nofile=1024 --ulimit nproc=512 \
-  -v "$PWD:/work:ro" -w /work "$image" "$@"
+  -v "$PWD:/work:ro" "$@"

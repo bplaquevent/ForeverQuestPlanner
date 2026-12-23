@@ -10,9 +10,9 @@ local QuestTargets = ns.QuestTargets
 local RemainingTargets, Settings, QuestPrereqs, Color = ns.RemainingTargets, ns.Settings, ns.QuestPrereqs, ns.Color
 local PlayerFaction, QuestDoubts, State, PlayerBits = ns.PlayerFaction, ns.QuestDoubts, ns.State, ns.PlayerBits
 local QuestAllowed = ns.QuestAllowed
-local Analyze, IsClassMeta, IsProfMeta, LogById = ns.Analyze, ns.IsClassMeta, ns.IsProfMeta, ns.LogById
+local CompareCategories, GroupByCategory = ns.CompareCategories, ns.GroupByCategory
+local IdCategory, LogById, LogCategory = ns.IdCategory, ns.LogById, ns.LogCategory
 local LogQuests = ns.LogQuests
-local QuestCategory, QuestMeta = ns.QuestCategory, ns.QuestMeta
 local KindTitle, QuestKind, SetKinds = ns.KindTitle, ns.QuestKind, ns.SetKinds
 
 K.DUNGEON_TIME = 60       -- minutes spent inside a dungeon (setting)
@@ -624,26 +624,12 @@ end
 ---------------------------------------------------------------------------
 -- The list's quests as the Roadbook tab shows them: facts and categories
 ---------------------------------------------------------------------------
--- Category of a quest of the list, as in the Quest log tab (byLog: category of the quests of the log,
--- from Analyze): "done" (turned in), "turnin", "zone" (name), "dungeon" / "raid" / "pvp" (place),
--- "later" (level too high). A quest not in the log: its kind, Professions / Class, the zone of its
--- quest giver.
-function Geo.ListCategory(it, byLog, plevel)
+-- Category (kind, name) of a quest of the list (Geo.RoadbookQuests): "done" once turned in, the only one given
+-- by a state; else the quest's own, as in the other tabs.
+function Geo.ListCategory(it)
   if IsCompleted(it.id) then return "done" end
-  local c = byLog[it.id]
-  if c then return c.kind, c.name end
-  local sort = QGet(QDB.Quest, it.id, "zoneOrSort") or 0
-  local m = QuestMeta(it.id)
-  local level = it.level or Geo.QuestLevelOf(it.id) or 0
-  local questKind, place = QuestKind(it.id)
-  local kind, name = QuestCategory(questKind, place, level, plevel, m and IsProfMeta(m), m and IsClassMeta(m))
-  if kind == "later" or name then return kind, name end
-  local zone = sort > 0 and AreaName(sort) or nil
-  if not zone then
-    local _, starterZone = GiverText(QGet(QDB.Quest, it.id, "startedBy"))
-    zone = starterZone
-  end
-  return "zone", zone or L["No zone"]
+  if it.log then return LogCategory(it.log) end
+  return IdCategory(it.id)
 end
 
 -- The quests of the Roadbook (fz, or nil) and of the list: those of the route in its order, then the
@@ -689,71 +675,30 @@ function Geo.RoadbookQuests(fz)
   return quests
 end
 
--- Those quests in the categories of the Quest log tab with "Turned in" first: turned in, to turn in,
--- zones (2 quests or more, the biggest first), dungeons, single quests, level too high. In a category:
--- the quests of the log in its order, then the others by level (a dungeon: by level).
--- Returns { { kind, name, key, quests } }, the empty categories left out.
+-- Those quests under their categories, in the order of the Quest log tab with "Turned in" first
+-- (CompareCategories). In a category: the quests of the log in its order, then the others by level (a dungeon:
+-- by level; turned in: in route order). Returns the categories (GroupByCategory).
 function Geo.RoadbookCategories(quests)
-  -- Categories of the log (Analyze), and the order of its quests.
-  local a = Analyze()
-  local byLog, logIndex = {}, {}
+  local logIndex = {}
   for i, q in ipairs(LogQuests()) do logIndex[q.id] = i end
-  for _, q in ipairs(a.turnIn) do byLog[q.id] = { kind = "turnin" } end
-  for _, g in ipairs(a.groups) do
-    for _, q in ipairs(g.quests) do byLog[q.id] = { kind = "zone", name = g.name } end
-  end
-  for _, g in ipairs(a.instances) do
-    for _, q in ipairs(g.quests) do byLog[q.id] = { kind = g.kind, name = g.name } end
-  end
-  for _, q in ipairs(a.later) do byLog[q.id] = { kind = "later" } end
-  local cats, byKey = {}, {}
-  local function cat(kind, name)
-    local key = kind .. ":" .. (name or "")
-    if not byKey[key] then
-      byKey[key] = { kind = kind, name = name, key = key, quests = {} }
-      cats[#cats + 1] = byKey[key]
-    end
-    return byKey[key]
-  end
-  local plevel = UnitLevel("player")
-  for _, it in ipairs(quests) do
-    local kind, name = Geo.ListCategory(it, byLog, plevel)
-    table.insert(cat(kind, name).quests, it)
-  end
-  -- Zones of a single quest: "Doable single quests", as in the log.
-  local singles = cat("singles")
-  for _, c in ipairs(cats) do
-    if c.kind == "zone" and #c.quests < 2 then
-      for _, it in ipairs(c.quests) do table.insert(singles.quests, it) end
-      c.quests = {}
-    end
-  end
-  local RANK = { done = 1, turnin = 2, zone = 3, dungeon = 4, raid = 4, pvp = 4, singles = 5, later = 6 }
-  table.sort(cats, function(x, y)
-    if RANK[x.kind] ~= RANK[y.kind] then return RANK[x.kind] < RANK[y.kind] end
-    if #x.quests ~= #y.quests then return #x.quests > #y.quests end
-    return tostring(x.name) < tostring(y.name)
-  end)
+  local cats = GroupByCategory(quests, Geo.ListCategory)
+  table.sort(cats, CompareCategories)
   local function ByLevel(x, y)
     if (x.level or 0) ~= (y.level or 0) then return (x.level or 0) < (y.level or 0) end
     return x.order < y.order
   end
-  local out = {}
   for _, c in ipairs(cats) do
-    if #c.quests > 0 then
-      if c.kind == "dungeon" then
-        table.sort(c.quests, ByLevel)
-      elseif c.kind ~= "done" then -- turned in: in route order
-        table.sort(c.quests, function(x, y)
-          local lx, ly = logIndex[x.id], logIndex[y.id]
-          if lx and ly then return lx < ly end
-          if lx or ly then return lx ~= nil end
-          return ByLevel(x, y)
-        end)
-      end
-      out[#out + 1] = c
+    if c.kind == "dungeon" then
+      table.sort(c.quests, ByLevel)
+    elseif c.kind ~= "done" then
+      table.sort(c.quests, function(x, y)
+        local lx, ly = logIndex[x.id], logIndex[y.id]
+        if lx and ly then return lx < ly end
+        if lx or ly then return lx ~= nil end
+        return ByLevel(x, y)
+      end)
     end
   end
-  return out
+  return cats
 end
 

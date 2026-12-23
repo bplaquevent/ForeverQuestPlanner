@@ -66,7 +66,7 @@ check("icons left out of the searched text", not text:find("raid") and not text:
 -- quests kept for their steps done, out of the list: shown, without removal, not counted
 Geo.RoadbookQuests = function() return { { id = 1, title = "Alpha", listed = true }, { id = 2, title = "Beta",
   listed = false } } end
-Geo.RoadbookCategories = function(list) return { { kind = "singles", key = "s", quests = list } } end
+Geo.RoadbookCategories = function(list) return { { kind = "zone", name = "Z", key = "zone:Z", quests = list } } end
 local bulk
 Geo.CustomBulkButtons = function(ids) bulk = ids return {}, { text = "all" } end
 Geo.QuestTitle = function(title) return title end
@@ -81,7 +81,9 @@ check("only the quests of the list counted", shown == 1 and total == 1)
 check("every quest shown", #items == 3)
 check("removal only for a quest of the list", items[2].b3 ~= nil and not items[3].b3)
 check("\"Remove all\": the quests of the list", bulk and #bulk == 1 and bulk[1].id == 1)
-Geo.RoadbookCategories = function(list) return { { kind = "singles", key = "s", quests = { list[2] } } } end
+Geo.RoadbookCategories = function(list)
+  return { { kind = "zone", name = "Z", key = "zone:Z", quests = { list[2] } } }
+end
 items = {}
 Geo.RoadbookQuestItems(items, nil, {})
 check("no \"Remove all\" without a quest of the list", items[1].header and not items[1].b3)

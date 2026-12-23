@@ -66,7 +66,7 @@ check("elite tag is no kind", kind(906) == nil)
 local function lk(q) local k, p = ns.LogKind(q) return k, p end
 check("captured kind first", lk({ gameKind = "pvp", instanceName = "Bassin Arathi", isInstance = true }) == "pvp")
 check("captured raid, place = header", select(2, ns.LogKind({ gameKind = "raid", zone = "En-tete" })) == "En-tete")
-check("former capture (instance, no kind): dungeon", lk({ isInstance = true, zone = "Z" }) == "dungeon")
+check("the map alone does not make a dungeon", lk({ isInstance = true, zone = "Z" }) == nil)
 check("header named as an instance: dungeon", lk({ zone = "La Mine" }) == "dungeon")
 check("the tag word alone no longer counts", lk({ tag = "Donjon", zone = "Z" }) == nil and lk({ tag = "Raid" }) == nil)
 
@@ -190,8 +190,7 @@ local function groups(entries, filter)
   ns.scan.entries = entries
   local g = Geo.AvailableGroups(filter, nil, true)
   local out = {}
-  for _, x in ipairs(g) do out[#out + 1] = x.name .. "=" .. x.kind .. "[" .. table.concat(x.kinds or {}, "+") .. "]:" ..
-    #x.list end
+  for _, x in ipairs(g) do out[#out + 1] = x.name .. "=" .. x.kind .. ":" .. #x.quests end
   return table.concat(out, " ")
 end
 env.GetZoneText = function() return "" end
@@ -205,13 +204,13 @@ local list = {
   { id = 7, name = "g", level = 1, area = "Sombrelances", kind = "pvp", tagged = true },
 }
 local all = groups(list, "all")
-check("all: " .. all, all == "Coeur=raid[raid]:1 La Mine=dungeon[dungeon]:1 Foret=zone[]:2 Bassin=pvp[pvp]:2 " ..
-  "Sombrelances=pvp[pvp]:1")
+check("all: " .. all, all == "Foret=zone:1 Bassin=dungeon:1 La Mine=dungeon:1 Coeur=raid:1 Bassin=pvp:1 " ..
+  "Foret=pvp:1 Sombrelances=pvp:1")
 local d = groups(list, "dungeon")
 check("dungeon filter includes raids, not PvP: " .. d,
-  d == "Bassin=dungeon[dungeon]:1 Coeur=raid[raid]:1 La Mine=dungeon[dungeon]:1")
+  d == "Bassin=dungeon:1 La Mine=dungeon:1 Coeur=raid:1")
 local p = groups(list, "pvp")
-check("PvP filter: " .. p, p == "Bassin=pvp[pvp]:1 Foret=pvp[pvp]:1 Sombrelances=pvp[pvp]:1")
+check("PvP filter: " .. p, p == "Bassin=pvp:1 Foret=pvp:1 Sombrelances=pvp:1")
 local mixed = groups({
   { id = 1, name = "a", level = 1, instance = "Lieu", kind = "pvp", tagged = true },
   { id = 2, name = "b", level = 1, instance = "Lieu", kind = "raid", tagged = true },
@@ -219,12 +218,12 @@ local mixed = groups({
   { id = 4, name = "d", level = 1, area = "Plaine", kind = "pvp", tagged = true },
   { id = 5, name = "e", level = 1, area = "Plaine", kind = "dungeon", tagged = true },
 }, "all")
-check("mixed groups name every kind, the first one places them: " .. mixed,
-  mixed == "Lieu=raid[raid+pvp]:3 Plaine=pvp[pvp+dungeon]:2")
+check("one category for each type of a place: " .. mixed,
+  mixed == "Lieu=dungeon:1 Plaine=dungeon:1 Lieu=raid:1 Lieu=pvp:1 Plaine=pvp:1")
 
 -- 10. labels
-check("category of a kind", select(1, ns.QuestCategory("raid", "X", 1, 30)) == "raid" and select(2,
-  ns.QuestCategory("pvp", nil, 1, 30)) == "JcJ")
+check("category of a kind", select(1, ns.QuestCategory("raid", "X")) == "raid" and select(2,
+  ns.QuestCategory("pvp", nil)) == "JcJ")
 check("titles", ns.KindTitle({ "dungeon" }, "X") == "Donjon : X" and ns.KindTitle({ "raid", "pvp" },
   "X") == "Raid, JcJ : X")
 check("notes", K.KIND_NOTE.dungeon == "donjon : " and K.KIND_NOTE.raid == "raid : " and K.KIND_NOTE.pvp == "JcJ : ")
@@ -247,7 +246,9 @@ env.UnitClass = function() return "Chaman", "SHAMAN", 7 end
 local okA, a = pcall(ns.Analyze)
 check("analysis: " .. tostring(not okA and a or ""), okA)
 local cats = {}
-for _, g in ipairs(okA and a.instances or {}) do cats[#cats + 1] = g.kind .. "/" .. g.name .. ":" .. #g.quests end
+for _, g in ipairs(okA and a.categories or {}) do
+  if K.KIND_LABEL[g.kind] then cats[#cats + 1] = g.kind .. "/" .. g.name .. ":" .. #g.quests end
+end
 table.sort(cats)
 local got = table.concat(cats, " ")
 check("log categories: " .. got, got == "dungeon/La Mine:1 dungeon/Zone:1 pvp/Bassin Arathi:1 raid/Zone:1")

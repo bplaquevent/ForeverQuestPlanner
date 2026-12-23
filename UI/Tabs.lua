@@ -13,7 +13,6 @@ local Settings = ns.Settings
 local ShowMessage, ScanIfNeeded, State, StateIcons = ns.ShowMessage, ns.ScanIfNeeded, ns.State, ns.StateIcons
 local journalStates = ns.journalStates
 local nearStates, panels, scan = ns.nearStates, ns.panels, ns.scan
-local KindNames, KindTitle = ns.KindNames, ns.KindTitle
 
 ---------------------------------------------------------------------------
 -- Quest log tab (to do / to abandon)
@@ -45,7 +44,15 @@ local function RenderTodo(a)
     panels.groups.questCount:SetText(L["Quests: "] .. Color(color, count .. "/" .. K.MAX_QUESTS))
   end
 
-  local function category(kind, key, label, quests, detail)
+  -- Line under the title: whom to turn in to once the quest is complete, else what is left to do.
+  local function detail(q)
+    if q.complete then return Geo.TurnInLine(q.id, q) end
+    local rest = RemainingObjectives(q)
+    return Geo.DescLine(rest ~= "" and Color(K.DESC.action, rest) or nil)
+  end
+
+  local function category(c)
+    local quests = c.quests
     if searching then
       local kept = {}
       for _, q in ipairs(quests) do
@@ -62,14 +69,14 @@ local function RenderTodo(a)
       if IsWatched(q.id) then watched = watched + 1 end
       if q._abandon then toDrop = toDrop + 1 end
     end
-    local text = label .. " - " .. Plural(#quests, L["quest"])
+    local text = Geo.CategoryTitle(c.kind, c.name) .. " - " .. Plural(#quests, L["quest"])
     if watched > 0 then text = text .. " - " .. string.format(L["%d tracked"], watched) end
     if toDrop > 0 then text = text .. " - " .. string.format(L["%d to abandon"], toDrop) end
     if searching then text = text .. L["  (filtered)"] end
     local list = {}
     for _, q in ipairs(quests) do list[#list + 1] = { id = q.id, title = q.title, level = q.level } end
     local addAll, removeAll = Geo.CustomBulkButtons(list)
-    items[#items + 1] = { header = true, kind = kind, key = key, label = text, b1 = addAll, b2 = removeAll }
+    items[#items + 1] = { header = true, kind = c.kind, key = c.key, label = text, b1 = addAll, b2 = removeAll }
     for _, q in ipairs(quests) do
       local body = "  " .. StateIcons(q.id) .. (q._abandon and Color(K.DESC.abandon, L["[To abandon] "]) or "") ..
         QuestLine(q)
@@ -87,18 +94,6 @@ local function RenderTodo(a)
     end
   end
 
-  -- Line under the title: what is left to do (objectives), and where for a quest outside a zone group.
-  local function objectivesText(q)
-    local rest = RemainingObjectives(q)
-    return rest ~= "" and Color(K.DESC.action, rest) or nil
-  end
-  local function normalDetail(q)
-    return Geo.DescLine(objectivesText(q))
-  end
-  local function placeDetail(q)
-    return Geo.DescLine(objectivesText(q), Color(K.DESC.meta, q.instanceName or q.mapZone or q.zone or "?"))
-  end
-
   if #a.abandon > 0 and not searching then
     items[#items + 1] = { text = Color(K.DESC.abandon,
       string.format(L["%s recommended for abandoning: orange lines marked [To abandon], in their category."],
@@ -106,35 +101,7 @@ local function RenderTodo(a)
       tint = { 0.9, 0.5, 0.25 }, stripe = { 1, 0.5, 0.15 } }
   end
 
-  if #a.turnIn > 0 then
-    category("turnin", "turnin", L["To turn in"], a.turnIn, function(q)
-      local need = Geo.SkillNeed(q.id, q) -- profession level not reached yet: not to turn in yet
-      return Geo.DescLine(Color(K.DESC.action, L["Turn in to: "] .. (q._turnIn or q.zone or "?")),
-        need and Color(K.DESC.bad, Geo.SkillNeedText(need)) or nil)
-    end)
-  end
-
-  local singles = {}
-  for _, g in ipairs(a.groups) do
-    if #g.quests >= 2 then
-      category("zone", "zone:" .. g.name, Geo.WithLevel(g.name, g.name), g.quests, normalDetail)
-    else
-      singles[#singles + 1] = g.quests[1]
-    end
-  end
-
-  for _, g in ipairs(a.instances) do
-    category(g.kind, g.kind .. ":" .. g.name, Geo.WithLevel(KindTitle({ g.kind }, g.name), g.name), g.quests,
-      normalDetail)
-  end
-
-  if #singles > 0 then
-    category("singles", "singles", L["Doable single quests"], singles, placeDetail)
-  end
-
-  if #a.later > 0 then
-    category("later", "later", L["Later - level too high"], a.later, placeDetail)
-  end
+  for _, c in ipairs(a.categories) do category(c) end
 
   local hasQuests = false
   for _, it in ipairs(items) do if it.header then hasQuests = true break end end
@@ -202,16 +169,13 @@ local function RenderAvailable()
       Plural(total, L["quest"]))
   local items = { { text = Color("aaaaaa", head) } }
   for _, g in ipairs(groups) do
-    table.sort(g.list, function(a, b) return (a.level or 0) < (b.level or 0) end)
+    table.sort(g.quests, function(a, b) return (a.level or 0) < (b.level or 0) end)
     local list = {}
-    for _, e in ipairs(g.list) do list[#list + 1] = { id = e.id, title = e.name, level = e.level } end
+    for _, e in ipairs(g.quests) do list[#list + 1] = { id = e.id, title = e.name, level = e.level } end
     local addAll, removeAll = Geo.CustomBulkButtons(list)
-    local title = g.kinds and string.format(L["%s (%s)"], g.name, KindNames(g.kinds)) or g.name
-    if g.kind ~= "class" then title = Geo.WithLevel(title, g.name) end
-    items[#items + 1] = { header = true, kind = g.kind, key = g.name, label = title .. " - " .. Plural(#g.list,
-      L["quest"]),
-      b1 = addAll, b2 = removeAll }
-    for _, e in ipairs(g.list) do
+    items[#items + 1] = { header = true, kind = g.kind, key = g.key, b1 = addAll, b2 = removeAll,
+      label = Geo.CategoryTitle(g.kind, g.name) .. " - " .. Plural(#g.quests, L["quest"]) }
+    for _, e in ipairs(g.quests) do
       local D = K.DESC
       local text = "  " .. StateIcons(e.id) ..
         Geo.QuestTitle(e.name, { id = e.id, level = e.level, isClass = e.isClass, isProf = e.isProf, kind = e.kind,
