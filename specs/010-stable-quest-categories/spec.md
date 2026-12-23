@@ -91,6 +91,7 @@ category has the same name at each stage.
   loaded.
 - A quest whose type the game does not give, unknown to the quest database and whose game category is no known
   dungeon: it is filed under its game category and no longer called a dungeon quest, in its badge and the export too.
+- A quest of a world event unknown to the quest database: under its game category, as a zone.
 - A quest far above the character's level: it is in its own category, and stays there when the character levels up.
 - A failed quest, or one recommended for abandoning: it stays in its category, marked as today.
 - A log full of quests of different zones: one category for each zone, none merged.
@@ -102,7 +103,7 @@ category has the same name at each stage.
 - **FR-001**: The Quest log tab and the quest list of the Roadbook tab MUST NOT have a "To turn in" category.
 - **FR-002**: They MUST NOT have a "Doable single quests" category: a zone has its category from its first quest on.
 - **FR-003**: The category of a quest MUST be the first that applies: its dungeon, raid or PvP place; Professions;
-  Class; its zone; "No zone".
+  Class; Seasonal (the quests of every world event, by QuestieDB's quest categories); its zone; "No zone".
 - **FR-004**: The zone of a quest in the log MUST be its game category. The zone of a
   quest out of the log MUST be its zone in the quest database, or without one the zone of its quest giver.
 - **FR-005**: The category of a quest MUST NOT depend on its progress, on the character's level, on the other quests, on
@@ -120,6 +121,8 @@ category has the same name at each stage.
   only category given by a state: a quest turned in is finished.
 - **FR-011**: The buttons of a category (add all, remove all), its count of quests, its level range and its folding
   MUST work as today on the categories that remain.
+- **FR-013**: The categories MUST be shown in one order in the Available, Quest log and Roadbook tabs: Class, Seasonal,
+  zones, dungeons, raids, PvP, Professions; in each type, alphabetically. "Turned in" stays first in the Roadbook tab.
 - **FR-012**: The user documentation MUST describe the categories as they are after this change.
 
 ### Key Entities
@@ -145,8 +148,9 @@ category has the same name at each stage.
 
 - The "Around me" tab is out of scope: its sections (to turn in, in progress, available) say what can be done nearby;
   they are not the quest's category.
-- The order of the categories stays as today (zones with the most quests first): a category may move in the list, a
-  quest does not change category.
+- The order of the categories (FR-013) was chosen by the maintainer on 2026-12-24, in the in-game check: it replaces "the
+  most quests first", which mixed the class with the zones and moved a category when its number of quests changed.
+- The Available tab still leaves out the quests of the world events.
 - The Roadbook tab has no state filter, and none is added: a quest ready to turn in is told there by its icon and its
   description.
 - A place whose quests have several types has one category for each type, in every tab.

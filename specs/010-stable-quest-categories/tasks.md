@@ -205,6 +205,19 @@ and removes what is left of the former categories.
 
 ---
 
+## Phase 7: Order of the categories and seasonal quests (FR-003, FR-013; research.md R5, R9)
+
+Asked by the maintainer in the in-game check (T023), before T024 ends.
+
+- [X] T025 Tests first: `tests/test_quest_categories.lua` (rule and facts of "event", order of the three tabs),
+  `tests/test_quest_kinds.lua` section 9 (new order).
+- [X] T026 `QuestData.lua` `IsEventMeta(m)`; `QuestAnalysis.lua` `QuestCategory` (`isEvent`), `LogCategory`, `IdCategory`,
+  `CompareCategories` (rank by type, then `Normalize(name)`, then key); `Planner.lua` `Geo.AvailableGroups` sorted by
+  `CompareCategories`, its own rank removed; `UI/ListEngine.lua` colour of "event"; `Locales/frFR.lua` "Seasonal".
+- [X] T027 `README.md`, `CLAUDE.md`; full check and `tools/bench_compare.sh` green.
+
+---
+
 ## Dependencies & Execution Order
 
 - T001 is done: the assumption FR-004 rests on holds, nothing is blocked.

@@ -6,27 +6,29 @@ Nothing is saved: every shape below is worked out at display.
 
 | Field | Content |
 |---|---|
-| `kind` | "dungeon", "raid", "pvp", "prof", "class", "zone"; "done" in the Roadbook tab only |
-| `name` | place, "Professions", "Class", zone or "No zone"; nil for "done" |
+| `kind` | "dungeon", "raid", "pvp", "prof", "class", "event", "zone"; "done" in the Roadbook tab only |
+| `name` | place, "Professions", "Class", "Seasonal", zone or "No zone"; nil for "done" |
 | `key` | kind, ":" and name: identity of the category, also its folding key |
 | `quests` | its quests |
 
 ## Rule (`QuestAnalysis.lua`)
 
-- `QuestCategory(kind, place, isProf, isClass, zone)` -> kind, name. Pure; the first that applies:
+- `QuestCategory(kind, place, isProf, isClass, isEvent, zone)` -> kind, name. Pure; the first that applies:
   1. `kind` -> kind, `place` or the name of the type;
   2. `isProf` -> "prof", "Professions";
   3. `isClass` -> "class", "Class";
-  4. "zone", `zone` or "No zone".
+  4. `isEvent` -> "event", "Seasonal" (R9);
+  5. "zone", `zone` or "No zone".
 - `LogCategory(q)`: a captured quest. Type and place by `LogKind`; profession and class by its game category or
   QuestieDB, as `Analyze` reads them (one shared local function); zone: `q.zone`, its game category.
 - `IdCategory(id)`: a quest out of the log. Type and place by `IdKind`; profession and class by QuestieDB; zone: R2.
-- Available entries: `QuestCategory(e.kind, e.instance or e.area, e.isProf, e.isClass, e.area or e.starterZone)`.
+- Available entries: `QuestCategory(e.kind, e.instance or e.area, e.isProf, e.isClass, false, e.area or e.starterZone)`
+  (the scan leaves the event quests out).
 
 ## Grouping (`QuestAnalysis.lua`)
 
 - `GroupByCategory(quests, categoryOf)` -> categories in the order met, each with its quests in the order given.
-- `CompareCategories(x, y)`: order of the Quest log and Roadbook tabs (R5), for `table.sort`.
+- `CompareCategories(x, y)`: order of the three tabs (R5), for `table.sort`.
 
 ## `Analyze()` result
 

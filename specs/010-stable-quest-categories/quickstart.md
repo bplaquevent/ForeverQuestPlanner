@@ -21,3 +21,5 @@ possible, a class or profession quest.
 6. Abandon one of the two quests of a zone: the other does not move (SC-002).
 7. Available tab: note the category of a quest, pick it up: same category in the Quest log tab (SC-003).
 8. "Autour de moi" still has its section "À rendre".
+9. The three tabs: Class, Seasonal, zones, dungeons, raids, PvP, Professions, alphabetically in each type; "Rendues" first
+   in the Roadbook tab (FR-013). An event quest ("Des friandises pour Grand-père Hiver") is under "Saisonnier".

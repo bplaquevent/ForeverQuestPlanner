@@ -14,7 +14,7 @@
 - **Decision**: QuestieDB's `zoneOrSort` when it is a zone, else the zone of the quest giver (`GiverText`), as today.
 - **Rationale**: the game category exists only for a quest of the log. A quest keeps its category at the pick-up for 145
   of 149 saved quests; the others: 1434 and 1435 (R1), 6962 and 6964 ("Saisonnier" in the game, no zone in QuestieDB:
-  the giver's).
+  the giver's), which R9 settles since.
 - **Alternatives considered**: a supplement row for each quest that differs (a hand-written list, forbidden);
   learning the game category in game (saved data for 4 quests in 149).
 
@@ -38,9 +38,12 @@
 
 ## R5. Order of the categories
 
-- **Decision**: as today. Quest log and Roadbook: zones, professions and class together, then dungeon, raid and PvP;
-  the most quests first, then by name. "Turned in" first in the Roadbook tab. Available: class, professions, dungeons
-  and raids, zones, PvP; then by name.
+- **Decision** (maintainer, 2026-12-24, after the in-game check): one order in the three tabs: class, seasonal, zones,
+  dungeons, raids, PvP, professions; then by name. "Turned in" first in the Roadbook tab.
+- **Rationale**: the former order (the most quests first) mixed the class with the zones, and moved a category when
+  its number of quests changed. One comparison (`CompareCategories`) serves the three tabs (VII DRY).
+- **Alternatives considered**: the most quests first (above); the order of the game's quest log (says nothing of the quests
+  out of the log); by zone level (cities have none).
 
 ## R6. `Analyze` and the Roadbook tab
 
@@ -59,3 +62,12 @@
 
 - It changes `Custom.lua`, `Planner.lua`, `README.md` and `CLAUDE.md` too. The second branch merged takes `main`
   first and runs every test again; its version follows the first one's.
+
+## R9. Seasonal quests
+
+- **Decision**: a type of its own, "event", titled "Seasonal", recognised by QuestieDB's quest category
+  (`ns.SORT_EVENT`, already used to leave these quests out of the Available tab); after the class, before the zone.
+- **Rationale**: no new list, and no test on the game's word. Checked in game on 2026-12-24: quest 6962 has the sort -22.
+  The quests of an event get the same category in the log and out of it (6962 and 6964 were under their giver's zone).
+- **Alternatives considered**: the header of the game's quest log (a word for each language, and only for a quest of
+  the log); one category for each event (names to write by hand).
