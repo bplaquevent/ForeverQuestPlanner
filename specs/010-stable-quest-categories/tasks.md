@@ -197,10 +197,11 @@ and removes what is left of the former categories.
   `GroupByCategory`, `CompareCategories`, `Analyze().categories`; `KindNames` removed), `Custom.lua`
   (`Geo.ListCategory`), `Planner.lua` and `UI/QuestDesc.lua` (`Geo.CategoryTitle`, `Geo.TurnInLine`).
 - [X] T022 Full check green; `tools/bench_compare.sh`: 0 differences (the solver is not touched).
-- [ ] T023 In game, `tools/install.sh` then `specs/010-stable-quest-categories/quickstart.md` steps 1 to 8 (maintainer).
-- [ ] T024 Commits on the maintainer's request: `docs(spec): specify, plan and split stable quest categories`
-  (`specs/`), `feat(ui): file a quest under the same category at every stage` (code, tests, `README.md`, `CLAUDE.md`);
-  after T023, `chore(release)` with the next minor version (`ForeverQuestPlanner.toc`), merge `--no-ff` into `main`,
+- [X] T023 In game, `tools/install.sh` then `specs/010-stable-quest-categories/quickstart.md` steps 1 to 8 (maintainer).
+  Checked by the maintainer on 2026-12-24, step 9 (Phase 7) too.
+- [X] T024 Commits on the maintainer's request: `docs(spec): specify, plan and split stable quest categories`
+  (`specs/`), `fix(ui): file a quest under the same category at every stage` (code, tests, `README.md`, `CLAUDE.md`);
+  after T023, `chore(release)` with the next patch version (a correction, decided by the maintainer on 2026-12-24) (`ForeverQuestPlanner.toc`), merge `--no-ff` into `main`,
   annotated tag, push on request. If branch 009 was merged first: `main` merged here and T022 run again before.
 
 ---

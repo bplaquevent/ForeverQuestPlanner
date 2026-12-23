@@ -44,7 +44,7 @@ Available tab reads no more data than today
 | I OWASP | No input, exposure or supply chain change: not applicable |
 | II Platform docs | Header lines of `C_QuestLog.GetInfo` (`isHeader`, `title`), already captured by `Snapshot` |
 | III Lua 5.1 | Plain tables and functions; no later feature |
-| IV Protocols | Conventional Commits; `feat`: minor version at release |
+| IV Protocols | Conventional Commits; `fix`: patch version at release |
 | V Reusable components | Reuses `LogKind`, `IdKind`, `KindTitle`, `Geo.WithLevel`, `Geo.SkillNeed`; no library needed |
 | VI SOLID | The rule, its facts, the grouping and the title are apart, each with one reason to change |
 | VII DRY | One rule, one grouping, one title and one turn-in line for every tab |
